@@ -1,3 +1,7 @@
+## 2026-12-16 — #177 individual + bulk scoped persistence, PR178 DRAFT
+- Main 657ad6a8 unchanged; candidate code 6d6623c8, persistent regression 0c24f771, CI integration 70a3b52a. JS11/JS12 individual actions now use scoped verified durable transaction, clear verified warning, remove bulk marker on individual resume, preserve transient UI, reject unrelated unsaved persistent changes. Shared coordinator and JS01 untouched. No migration, merge/deploy or production data writes.
+- 76/76 assertions passed in adapted isolated JS harness executing fetched candidate and test assertions (not native Node VM or browser). Prior head 82afc5f3 had 7/7 successful workflows; new head 70a3b52a seven workflows queued/in progress, not qualified. Exact-head full browser and artifact evidence, iPhone and VoiceOver pending. PR175/142 remain draft; PR156/158 closed; PR176 registry reviewed, board membership unverified. Next: inspect exact latest CI, resolve failures and verify source-matched full-app artifacts before device acceptance.
+
 ## 2026-11-26 — #177 development candidate, UNRELEASED
 - Draft PR178, source f732152a, base 657ad6a8, no version bump. JS11 bulk pause/resume persistence correction and error classification; no production data or storage-key changes. 11/11 isolated JS harness scenarios passed; CI/browser/artifacts/device acceptance pending. Individual pause not fixed or verified. No merge/deploy.
 
