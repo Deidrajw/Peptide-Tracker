@@ -1770,6 +1770,21 @@ async function nexusBulkProtocolAction(direction, individualId=null) {
       const raw=writer.expected();
       if(typeof raw!=="string")throw Error("No verified saved protocol state. Reload before retrying.");
       const before=JSON.parse(raw);
+      // Do not discard another pending persistent edit when replacing state.
+      // Only top-level UI fields and the known render-only status promotion
+      // may differ from the verified durable snapshot.
+      const persistent=value=>{
+        const copy=JSON.parse(JSON.stringify(value));
+        for(const key of Object.keys(copy))if(key.startsWith("_"))delete copy[key];
+        return copy;
+      };
+      const visible=persistent(state), durable=persistent(before);
+      for(const p of visible.protocols||[]){
+        const saved=(durable.protocols||[]).find(q=>String(q.id)===String(p.id));
+        if(saved?.status==="active"&&p.status==="in_progress")p.status="active";
+      }
+      if(JSON.stringify(visible)!==JSON.stringify(durable))
+        throw Error("Unsaved persistent changes are pending; reload before saving.");
       const result=await writer.transaction(before,prior=>({next:mutate(prior)}));
       // Preserve current UI navigation without writing it into durable records.
       const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
