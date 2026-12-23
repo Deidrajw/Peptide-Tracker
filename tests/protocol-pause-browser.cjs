@@ -21,7 +21,9 @@ for(const width of [320,390])for(const theme of ['light','dark'])for(const kind 
    const normalized=JSON.parse(JSON.stringify(state));
    if(_demoActive)state=normalized;
    else {const w=nexusWriter(),r=w.expected();state=(await w.transaction(r===null?null:JSON.parse(r),()=>({next:normalized}))).next;_nexusLastSavedSnapshot=w.expected();}
-   document.documentElement.dataset.theme=theme;tab='protocols';state._protocolStatusFilter='all';renderBody();
+   // The first-run welcome was already open before the synthetic fixture was installed.
+   // Close it through the existing modal lifecycle; onboarding is out of scope here.
+   closeModal();document.documentElement.dataset.theme=theme;tab='protocols';state._protocolStatusFilter='all';renderBody();
  },theme);
  const snapshot=()=>page.evaluate(()=>({records:JSON.parse(JSON.stringify(state)),raw:localStorage.getItem(STORE_KEY)}));
  const initial=await snapshot();
@@ -48,7 +50,7 @@ for(const width of [320,390])for(const theme of ['light','dark'])for(const kind 
   const failed=await snapshot();assert.equal(failed.raw,end.raw);assert.equal(failed.records.protocols[1].status,'in_progress');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof state!=='undefined'&&state.protocols?.some(p=>p.id==='qa-b')&&!document.querySelector('#app').textContent.includes('LOADING…'));
-  await page.evaluate(()=>{tab='protocols';state._protocolStatusFilter='all';renderBody();});
+  await page.evaluate(()=>{closeModal();tab='protocols';state._protocolStatusFilter='all';renderBody();});
   await page.locator('.manage-proto-btn[data-id=qa-b]').click();await page.evaluate(()=>showSaveWarning());await page.locator('#mp-pause').click();await waitStatus('qa-b','paused');assert.equal(await page.locator('#nexus-storage-warning').count(),0);
  }
  results.push({width,kind,theme,result:'PASS',cases:'individual menu, bulk cancel/pause/resume, marker isolation, history, protected state'+(kind==='live'?', quota, reload and retry, warning clear':', no storage write')});console.log(JSON.stringify(results.at(-1)));
