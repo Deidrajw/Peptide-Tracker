@@ -1,3 +1,15 @@
+## 2026-12-23 — PR181 beta.7 release preparation
+- User authorized proceeding with PR181 release, conditional on verified release gates, then Quick Plans separately. Reserve beta.7 for PR181; preserve PR175/178 and their separate QA; do not merge them under this authorization. No clinical recommendations or scheduling changes in naming release.
+
+## 2026-12-23 — User accepted PR181 naming on a physical iPhone
+- User explicitly supplied seven PASS outcomes at application source 1d5f7b3f. Accept naming UX scope, not release approval, not VoiceOver/real data proof. No changes to approved UI needed. Coordinate release sequence with PR175/178; Quick Plans #179 remains separate.
+
+## 2026-12-23 — PR181 acceptance boundary
+- Optional naming approved and automated qualification passed on application/test source 1d5f7b3f005914ecb7880ffbc9feec0e7d061b0b; physical iPhone must confirm actual Review experience. No implied release approval. Do not treat naming as Quick Plans implementation; #179 remains approved and distinct. Preserve manual names, history, schedule ownership and PR178/175 lifecycle/writer coordination.
+
+## 2026-12-23 — Quick Plans and protocol names approved
+- User approved #179 compact fixed/flexible/as-needed concept and #180 optional name suggestions. Naming is local, editable, only explicit selection changes builder draft; no new wizard step, clinical claims, automatic rename, API, data migration or schedule change. Full builder preserved. Name helper reusable when #179 is implemented. Independent PR for smaller naming work to avoid lifecycle changes in PR178; coordinate before merging. No merge/deploy approval.
+
 ## 2026-11-21 — PR173 released as background-first UX under scoped consent
 - User authorized PR173 release and confirmed physical iPhone Stash/Vial Actions and Log Dose worked in isolated full-app demo. Merged app commit 169cf617; Cloudflare 16/16 exact merged-file parity #44879719038 PASS.
 - No approval for automatic stock corrections, historical inventory reconciliation, migration, rewriting old doses, or PR169. Pure historical evidence reader keeps uncertainty; physical remaining is Unknown unless separately verified. No new automatic exception handler/prompt was implemented. Separate final published-metadata parity required. VoiceOver not tested.

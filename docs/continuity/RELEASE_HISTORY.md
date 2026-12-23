@@ -1,3 +1,15 @@
+## 2026-12-23 — PR181 beta.7 release preparation
+- v0.9.27-beta.7 candidate staged for PR181; publication PENDING. Beta.6 archived using verified Cloudflare evidence. App feature source 1d5f7b3f previously qualified 8/8 CI and physical iPhone 7/7 user reported. New versioned CI and artifacts pending, no production changes.
+
+## 2026-12-23 — PR181 physical iPhone acceptance completed, UNRELEASED
+- v0.9.27-beta.6-based application source 1d5f7b3f; user-reported 7/7 naming acceptance PASS. Prior 8/8 exact-source CI and verified artifacts retained. Version bump, integrated sequencing, exact versioned QA and explicit release approval pending. No merge/deploy or saved-data changes. VoiceOver not tested.
+
+## 2026-12-23 — PR181 automated-qualified naming candidate, UNRELEASED
+- v0.9.27-beta.6-based source 1d5f7b3f005914ecb7880ffbc9feec0e7d061b0b; no version bump yet. 8/8 CI SUCCESS, 8/8 dedicated naming browser cases and 8/8 full-app matrix; synthetic math 80/80 PASS. Artifacts #17699621761/#17700255771 verified exact source and prior candidate parity. Physical acceptance pending. No code change in this documentation checkpoint, no production writes, merge or deployment. #179 not implemented.
+
+## 2026-12-23 — Issue #180 protocol name suggestions, draft candidate
+- Based on v0.9.27-beta.6 main 657ad6a8, not a new release version. Full protocol Review gains optional local naming styles, changes only draft name on selection. Quick Plans #179 still not coded. Unit PASS; browser/physical acceptance outstanding. No migration or production writes, merge or deployment.
+
 ## 2026-11-21 — v0.9.27-beta.6 FINAL PUBLICATION parity VERIFIED
 - Cloudflare independently served published manifest v0.9.27-beta.6 with PR173 merge commit 169cf617. Final publication metadata/main checkpoint 31906707a32a0c7f18cb50600ef179cae35b66a6 verified at workflow #44879888719, 16/16 exact app file SHA256 equality, zero errors, evidence artifact #14698050003 at 2026-11-21T07:21:48.530Z. Earlier PR merge parity #44879719038 also 16/16; Pages integrity #44879888730 SUCCESS. Documentation-only final note follows.
 - User-approved and iPhone accepted Stash/Vial Actions and Log Dose, beta.6 no routine historical audit prompts; internal fail-closed no-write source diagnostic. No saved data correction, physical amount inference, inventory modification or PR169 release. VoiceOver not tested.

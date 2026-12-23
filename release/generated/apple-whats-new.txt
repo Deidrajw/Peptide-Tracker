@@ -1,4 +1,3 @@
-Keep historical blend inventory diagnostics in the background
-- Remove routine historical inventory audit from Vial Actions: Historical blend source evidence is assessed internally without showing an Inventory needs review task or asking users to manually audit old dose records.
-- Preserve unknown historical physical amounts: Missing or mismatched source allocations remain unresolved; the read-only evidence engine never infers physical stock, reopens vials, rewrites historical doses or changes balances.
-- Retain Deadpool and BAC-water accounting safeguards: The released exact-vial automatic-finish and per-vial BAC-water workflows remain unchanged and passed fictional full-app, writer, mobile, WebKit and next-day regression checks.
+Find a name that fits your protocol
+- Suggest protocol names: Open naming suggestions at Review and choose from three styles, or retain your own name.
+- Keep names under your control: Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.

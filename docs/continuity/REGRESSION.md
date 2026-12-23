@@ -1,3 +1,15 @@
+## 2026-12-23 — PR181 beta.7 release preparation
+- Metadata-only release preparation: rerun exact-head full CI and artifact parity; previous application source 1d5f7b3f 8/8 CI, 8/8 naming browser matrix, 8/8 full app matrix and 7/7 user-reported physical iPhone remain recorded. VoiceOver and real-data acceptance NOT TESTED. New candidate gates pending.
+
+## 2026-12-23 — PR181 physical iPhone 7/7 USER-REPORTED PASS
+- Exact application source 1d5f7b3f. Suggest names button works PASS; all three styles PASS; selecting name populates field PASS; manually editable PASS; Back and Continue retain name PASS; saving fictional draft retains name PASS; light/dark appearance, keyboard, scrolling PASS. VoiceOver, real data and other nonreported device scenarios NOT TESTED. Existing automated 8/8 source qualification remains valid. Docs-only e46d8f9d CI 7/8 SUCCESS and build running at snapshot. No code changes or production writes.
+
+## 2026-12-23 — PR181 exact-app-source CI PASS (physical iPhone pending)
+- 8/8 workflow families SUCCESS at 1d5f7b3f005914ecb7880ffbc9feec0e7d061b0b as listed in PROJECT_STATE. Naming-specific 8/8 Chromium/WebKit x 320/390 x light/dark: real Review with fictional draft, opening and style switching preserve name, selection and manual edits, 44px target, no overflow, hide, Back/return retention, cancel with unchanged state.protocols, no page errors. Full app LIVE and DEMO 8/8 browser matrix PASS; synthetic measurement diagnostic 80/80 PASS (not clinical certification). Protocol design/Log Dose protected CI SUCCESS. Final artifact #17699621761 (573 entries), naming artifact #17700255771 (6), CRC PASS; both exact app source, 27 LIVE files match source-validated artifact #17697389545; 2-entry offline and standalone byte parity. Physical iPhone, VoiceOver, real records and final versioned publication NOT TESTED. Local Chromium unavailable; GitHub browser execution used instead.
+
+## 2026-12-23 — Issue #180 candidate checks (NOT RELEASED)
+- Local Node JS11 syntax and naming test PASS: styles, goal/compound fallbacks, original draft unchanged by generation, long/Unicode input, no storage calls, accessible disclosure wiring. 28 unchanged local app assets matched Git blob SHA1. Full build generated. Local Chromium BLOCKED missing executable; dedicated Chromium/WebKit 320/390 light/dark test saved, not yet run. Physical iPhone, save/reload, all protected workflows NOT TESTED at this checkpoint.
+
 ## 2026-11-21 — FINAL Cloudflare postpublication source-parity PASS
 - PASS beta.6 PRIMARY https://nexuspeplog.pages.dev/ live manifest status published and merge commit 169cf617; postpublication main 31906707 exact app-file parity workflow #44879888719 SUCCESS, evidence #14698050003 independently checked: 16/16 matched SHA256, zero errors, verified at 2026-11-21T07:21:48.530Z. Earlier merge-source parity #44879719038 also PASS. GitHub Pages integrity #44879888730 PASS. No claim of new physical stock accuracy or VoiceOver. PR169 remains untouched.
 
