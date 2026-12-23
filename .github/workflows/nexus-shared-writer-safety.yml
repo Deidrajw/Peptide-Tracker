@@ -111,3 +111,29 @@ jobs:
             dist/Nexus_*_OFFLINE_FULL_DEMO_OPEN_ME.zip
             dist/Nexus_*_RELEASE_MANIFEST.json
           retention-days: 30
+
+  protocol-pause-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Build and test actual fictional protocol pause UI
+        run: |
+          node tools/build-release.mjs
+          python3 -m http.server 8777 --bind 127.0.0.1 >/tmp/nexus-pause-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8777/ >/dev/null && break; sleep 1; done
+          VERSION=$(node -p "require('./release/release.json').version")
+          NEXUS_QA_DEMO="$PWD/dist/Nexus_${VERSION}_FULL_DEMO.html" NEXUS_QA_RESULTS="$PWD/dist/Nexus_protocol_pause_browser.json" node tests/protocol-pause-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Nexus-protocol-pause-browser-evidence
+          path: dist/Nexus_protocol_pause_browser.json
+          if-no-files-found: warn
