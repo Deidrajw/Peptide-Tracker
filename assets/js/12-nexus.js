@@ -402,11 +402,11 @@ function wireBody() {
   });
   document.querySelectorAll(".proto-pause").forEach(b=>b.onclick=async()=>{
     const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));
-    if(p){pauseProtocol(p);if(!await nexusCommitCurrentState())return;renderBody();}
+    if(p){if(!await nexusBulkProtocolAction("pause",p.id))return;renderBody();}
   });
   document.querySelectorAll(".proto-resume").forEach(b=>b.onclick=async()=>{
     const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));
-    if(p&&p.pausedAt){ resumeProtocol(p); if(!await nexusCommitCurrentState())return; renderBody(); }
+    if(p&&p.pausedAt){ if(!await nexusBulkProtocolAction("resume",p.id))return; renderBody(); }
   });
   document.querySelectorAll(".proto-complete").forEach(b=>b.onclick=()=>confirmAction("Mark protocol as completed?",async()=>{
     const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));

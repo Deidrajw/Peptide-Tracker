@@ -1656,13 +1656,13 @@ function manageProtocolMenu(protoId) {
   m.querySelector("#x").onclick = closeModal;
   m.querySelector("#mp-edit").onclick = () => { closeModal(); protocolBuilderModal(p); };
   const pauseBtn = m.querySelector("#mp-pause");
-  if (pauseBtn) pauseBtn.onclick = async () => { pauseProtocol(p); if(!await nexusCommitCurrentState())return;closeModal();renderBody(); };
+  if (pauseBtn) pauseBtn.onclick = async () => { if(!await nexusBulkProtocolAction("pause",p.id))return;closeModal();renderBody(); };
   const completeBtn = m.querySelector("#mp-complete");
   if (completeBtn) completeBtn.onclick = () => { closeModal(); confirmAction("Mark protocol as completed?", async () => {
     p.status="completed";if(!await nexusCommitCurrentState())return;renderBody();protocolCompletionCelebration(p.name);
   }, { confirmLabel: "Complete", cancelLabel: "Cancel", tone: "success" }); };
   const resumeBtn = m.querySelector("#mp-resume");
-  if (resumeBtn) resumeBtn.onclick = async () => { resumeProtocol(p);if(!await nexusCommitCurrentState())return;closeModal();renderBody(); };
+  if (resumeBtn) resumeBtn.onclick = async () => { if(!await nexusBulkProtocolAction("resume",p.id))return;closeModal();renderBody(); };
   m.querySelector("#mp-pastpause").onclick = () => { closeModal(); recordPastPauseModal(protoId); };
   m.querySelector("#mp-delete").onclick = () => { closeModal(); confirmAction("Delete this protocol?", async () => {
     state.protocols=(state.protocols||[]).filter(x=>String(x.id)!==String(protoId));if(!await nexusCommitCurrentState())return;renderBody();
@@ -1715,29 +1715,43 @@ function recordPastPauseModal(protoId) {
  * records their previous status. All other statuses, inventory and dose history stay intact.
  * Persistent writes use Nexus's exclusive coordinator to reject stale-tab updates.
  */
-async function nexusBulkProtocolAction(direction) {
+async function nexusBulkProtocolAction(direction, individualId=null) {
   if(!["pause","resume"].includes(direction))return false;
-  const eligible = (state.protocols||[]).filter(p=>direction==="pause"
+  const individual=individualId!==null;
+  const isEligible=p=>(!individual||String(p.id)===String(individualId))&&(direction==="pause"
     ?["active","in_progress"].includes(p.status)
-    :p.status==="paused"&&p.nexusBulkPausedFrom&&p.pausedAt);
+    :p.status==="paused"&&p.pausedAt&&(individual||p.nexusBulkPausedFrom));
+  const eligible=(state.protocols||[]).filter(isEligible);
   if(!eligible.length)return false;
   const targetIds=new Set(eligible.map(p=>String(p.id)));
+  if(targetIds.size!==eligible.length){showErrorBanner("Protocol identifiers could not be verified. Review your saved protocols before retrying.");return false;}
+  const expectedTargets=new Map(eligible.map(p=>[String(p.id),{status:p.status,pausedAt:p.pausedAt??null,bulkFrom:p.nexusBulkPausedFrom??null}]));
   const updatedAt=localDatetime();
   const mutate=prior=>{
     const next=JSON.parse(JSON.stringify(prior));
     const current=(next.protocols||[]).filter(p=>targetIds.has(String(p.id)));
-    if(current.length!==targetIds.size)throw Error("Protocol list changed. Reload before retrying.");
+    if(current.length!==targetIds.size||new Set(current.map(p=>String(p.id))).size!==targetIds.size)throw Error("Protocol list changed. Reload before retrying.");
+    const durableEligible=(next.protocols||[]).filter(isEligible);
+    if(durableEligible.length!==targetIds.size||durableEligible.some(p=>!targetIds.has(String(p.id))))throw Error("Eligible protocols changed. Reload before retrying.");
     for(const p of current){
+      const expected=expectedTargets.get(String(p.id));
+      // Rendering may promote an active protocol to in_progress without saving.
+      // Both are pause-eligible; retain its verified durable original status.
+      const statusMatches=p.status===expected.status||(direction==="pause"&&p.status==="active"&&expected.status==="in_progress");
+      if(!statusMatches||(p.pausedAt??null)!==expected.pausedAt||(p.nexusBulkPausedFrom??null)!==expected.bulkFrom)throw Error("Protocol status changed. Reload before retrying.");
       if(direction==="pause"){
         if(!["active","in_progress"].includes(p.status))throw Error("One protocol is no longer active.");
-        p.nexusBulkPausedFrom=p.status;
+        if(individual)delete p.nexusBulkPausedFrom;
+        else p.nexusBulkPausedFrom=p.status;
         p.status="paused";
         p.pausedAt=updatedAt;
       }else{
-        if(p.status!=="paused"||!p.pausedAt||!p.nexusBulkPausedFrom)throw Error("One protocol pause has changed.");
-        const priorStatus=p.nexusBulkPausedFrom;
+        if(p.status!=="paused"||!p.pausedAt||(!individual&&!p.nexusBulkPausedFrom))throw Error("One protocol pause has changed.");
+        const priorStatus=individual?"in_progress":p.nexusBulkPausedFrom;
         if(!["active","in_progress"].includes(priorStatus))throw Error("Unrecognised original protocol status.");
-        p.pauseHistory=Array.isArray(p.pauseHistory)?p.pauseHistory:[];
+        if(p.pauseHistory!=null&&!Array.isArray(p.pauseHistory))throw Error("Pause history could not be verified.");
+        if(!Number.isFinite(Date.parse(p.pausedAt))||Date.parse(updatedAt)<Date.parse(p.pausedAt))throw Error("Pause dates could not be verified.");
+        p.pauseHistory=p.pauseHistory||[];
         p.pauseHistory.push({pausedAt:p.pausedAt,resumedAt:updatedAt});
         const days=Math.max(0,Math.round((new Date(updatedAt)-new Date(p.pausedAt))/86400000));
         p.pauseDaysAccumulated=(Number(p.pauseDaysAccumulated)||0)+days;
@@ -1753,15 +1767,42 @@ async function nexusBulkProtocolAction(direction) {
       state=mutate(state);
     }else{
       const writer=nexusWriter();
-      const result=await writer.transaction(state,prior=>({next:mutate(prior)}));
-      state=result.next;
+      const raw=writer.expected();
+      if(typeof raw!=="string")throw Error("No verified saved protocol state. Reload before retrying.");
+      const before=JSON.parse(raw);
+      // Do not discard another pending persistent edit when replacing state.
+      // Only top-level UI fields and the known render-only status promotion
+      // may differ from the verified durable snapshot.
+      const persistent=value=>{
+        const copy=JSON.parse(JSON.stringify(value));
+        for(const key of Object.keys(copy))if(key.startsWith("_"))delete copy[key];
+        return copy;
+      };
+      const visible=persistent(state), durable=persistent(before);
+      for(const p of visible.protocols||[]){
+        const saved=(durable.protocols||[]).find(q=>String(q.id)===String(p.id));
+        if(saved?.status==="active"&&p.status==="in_progress")p.status="active";
+      }
+      if(JSON.stringify(visible)!==JSON.stringify(durable))
+        throw Error("Unsaved persistent changes are pending; reload before saving.");
+      const result=await writer.transaction(before,prior=>({next:mutate(prior)}));
+      // Preserve current UI navigation without writing it into durable records.
+      const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
+      state={...result.next,...transient};
       _nexusLastSavedSnapshot=writer.expected();
+      clearSaveWarningAfterVerifiedWrite();
     }
-    renderBody();
+    if(!individual)renderBody();
     return true;
   }catch(error){
     console.error("Nexus bulk protocol action rejected",error);
-    showSaveWarning();
+    if(!_demoActive&&nexusBackedDoseStorageError(error))showSaveWarning();
+    else if(typeof showErrorBanner==="function"){
+      const message=String(error?.message||"");
+      showErrorBanner(/operation already pending/i.test(message)
+        ?"Another save is in progress. No protocol change was confirmed. Check the current status before retrying."
+        :"Protocol changes were not confirmed saved. Review your latest records and reload before retrying.");
+    }
     return false;
   }
 }
