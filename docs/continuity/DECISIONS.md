@@ -1,3 +1,9 @@
+## 2026-12-23 — PR183 merged / Quick Plans draft wizard candidate
+- User explicitly approved PR183 only; merged 06b6a415, primary verified. PR184 remains draft and unapproved for release. Two-step Quick Plans create/edit draft with separate Protocol entry; existing full button unchanged. No activation, schedule/dose/inventory changes. Draft identity immutable; existing scoped writer and in-memory demo. Dev-only version beta.8-dev.1, not a reserved production release.
+
+## 2026-12-23 — Final beta.7 primary publication verified; release-gate follow-up
+- Primary Cloudflare FINAL published-metadata parity PASS 16/16 at df7044ebaa58a00a7ada92b1b17874840cad731c workflow #51439270919 evidence #17708111821, verified 2026-12-23T21:12:37.077Z. PR181 merged and deployed, 9/9 candidate CI plus exact artifacts. GitHub Pages integrity #51439270972 PASS. Postpublication build #51439270963 failed stale-release readiness guard (pending→published metadata-only transition). New tooling issue #182 / branch fix/publication-metadata-release-gate-20261223: 14 self-tests and strict local replay PASS; deliberately mutated JS02 runtime rejected. No application changes in tooling branch; draft, separate approval required. PR175/178 unchanged; Quick Plans #179 approved not implemented. ONE NEXT ACTION: qualify tooling PR, then resume Quick Plans after release safety gates reconciled.
+
 ## 2026-12-23 — Quick Plans ownership and scoped draft persistence (draft)
 - Quick Plans draft storage candidate top-level quickPlans inside existing single shared state record; actual reload migration preserves it, nested plans would erase it. Exact canonical identity, normalized legacy/full status, conservative active/planned/paused ownership, no silent transfer; draft saves only with explicit revision and shared writer CAS; no activation or amount defaults. PR183 qualified, separate approval needed. No app release authorized.
 

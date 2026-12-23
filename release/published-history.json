@@ -2,6 +2,23 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "v0.9.27-beta.7",
+      "publishedAt": "2026-12-23T21:10:10.430Z",
+      "title": "Find a name that fits your protocol",
+      "sourceCommit": "397c0abdf783ad661e90c928f333181ff4c91d14",
+      "verification": "Cloudflare published metadata 16/16 workflow #51439270919; PR183 tooling-only parity #51444069102",
+      "changes": [
+        {
+          "title": "Suggest protocol names",
+          "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name."
+        },
+        {
+          "title": "Keep names under your control",
+          "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow."
+        }
+      ]
+    },
+    {
       "version": "v0.9.27-beta.6",
       "publishedAt": "2026-11-21T07:19:54Z",
       "title": "Keep historical blend inventory diagnostics in the background",

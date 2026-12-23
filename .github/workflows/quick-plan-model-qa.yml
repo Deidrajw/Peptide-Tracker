@@ -8,6 +8,10 @@ on:
       - 'tests/quick-plan-persistence.test.cjs'
       - 'assets/js/nexus-write-coordinator.js'
       - 'assets/js/03-nexus.js'
+      - 'assets/js/11-nexus.js'
+      - 'assets/js/12-nexus.js'
+      - 'tools/quick-plan-browser-bundle.cjs'
+      - 'tests/quick-plan-browser.cjs'
       - '.github/workflows/quick-plan-model-qa.yml'
 permissions:
   contents: read
@@ -25,3 +29,29 @@ jobs:
       - run: node tests/quick-plan-model.test.cjs
       - run: node --check tools/quick-plan-persistence.cjs
       - run: node tests/quick-plan-persistence.test.cjs
+      - run: node tools/quick-plan-browser-bundle.cjs --check
+  wizard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/build-release.mjs
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.64.1
+          npx playwright install --with-deps chromium webkit
+      - run: node tests/quick-plan-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Nexus-quick-plan-wizard-candidate
+          path: |
+            dist/Nexus_*_LIVE_GitHub.zip
+            dist/Nexus_*_FULL_DEMO.html
+            dist/Nexus_*_OFFLINE_FULL_DEMO_OPEN_ME.zip
+            dist/Nexus_*_BUILD_MANIFEST.json
+          if-no-files-found: warn

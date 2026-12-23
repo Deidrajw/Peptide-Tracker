@@ -352,6 +352,8 @@ function wireBody() {
     },{confirmLabel:"Resume protocols",cancelLabel:"Cancel",tone:"success"});
   };
   const np=$("#new-protocol"); if(np) np.onclick=()=>protocolBuilderModal();
+  const quickNew=$("#nx-quick-new"); if(quickNew)quickNew.onclick=()=>nexusQuickPlanWizard();
+  document.querySelectorAll(".nx-quick-edit").forEach(btn=>btn.onclick=()=>{const p=(state.quickPlans||[]).find(x=>x.id===btn.dataset.id);if(p)nexusQuickPlanWizard(p);});
   const esp=$("#empty-setup-protocol"); if(esp) esp.onclick=()=>{tab="protocols";render();window.scrollTo(0,0);};
   document.querySelectorAll(".proto-finish-setup").forEach(b=>b.onclick=()=>{const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));if(p)protocolBuilderModal(p);});
   const canStartProtocolNow=p=>{

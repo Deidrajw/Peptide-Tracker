@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans draft wizard candidate
+- PR184 development candidate beta.8-dev.1, two-step draft create/edit integrated; no activation or release. PR183 tooling merged and primary verified. Next browser/physical QA, then activation and lifecycle integration with PR175/178.
+
 ## 2026-12-23 — Quick Plans scoped draft persistence candidate
 - 52/52 local tests, real writer and actual migrate fixtures. Draft-only persistence model not loaded in app. Next short wizard save draft and browser integration; activation remains blocked until reverse ownership guards and lifecycle coordination.
 
