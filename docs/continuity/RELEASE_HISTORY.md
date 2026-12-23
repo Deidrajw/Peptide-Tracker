@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 beta.7 merged and primary production verified
+- v0.9.27-beta.7 PR181 merged app 397c0abdf783ad661e90c928f333181ff4c91d14; published 2026-12-23T21:10:10.430Z (Cloudflare 16/16 #51438790649 / artifact #17705099762 and independent 27/27 LIVE file parity). Exact candidate ad7cc719 9/9 CI, official artifact #17704911406, 8/8 full-app browser and 80/80 synthetic math, physical iPhone 7/7 user reported. No migration or production record changes. Final postpublication metadata parity still pending.
+
 ## 2026-12-23 — PR181 beta.7 release preparation
 - v0.9.27-beta.7 candidate staged for PR181; publication PENDING. Beta.6 archived using verified Cloudflare evidence. App feature source 1d5f7b3f previously qualified 8/8 CI and physical iPhone 7/7 user reported. New versioned CI and artifacts pending, no production changes.
 

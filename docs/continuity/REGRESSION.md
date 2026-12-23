@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 beta.7 merged and primary production verified
+- PASS exact versioned candidate ad7cc719 9/9 CI, 8/8 full-app browser scenarios, 80/80 synthetic math assertions (not clinical certification), official candidate artifact #17704911406 CRC and 27/27 Git blobs; physical iPhone 7/7 reported source 1d5f7b3f, metadata-only version bump. PASS merged-source Cloudflare #51438790649, 16/16 SHA256, evidence #17705099762; separate hosted file check 27/27. VoiceOver/real-data NOT TESTED. Final publication metadata parity pending.
+
 ## 2026-12-23 — PR181 beta.7 release preparation
 - Metadata-only release preparation: rerun exact-head full CI and artifact parity; previous application source 1d5f7b3f 8/8 CI, 8/8 naming browser matrix, 8/8 full app matrix and 7/7 user-reported physical iPhone remain recorded. VoiceOver and real-data acceptance NOT TESTED. New candidate gates pending.
 

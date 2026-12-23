@@ -2,15 +2,15 @@
   "version": "v0.9.27-beta.7",
   "channel": "beta",
   "publication": {
-    "status": "pending",
-    "publishedAt": null,
-    "commit": null,
+    "status": "published",
+    "publishedAt": "2026-12-23T21:10:10.430Z",
+    "commit": "397c0abdf783ad661e90c928f333181ff4c91d14",
     "webUrl": "https://nexuspeplog.pages.dev/"
   },
   "source": {
     "baselineMainCommit": "657ad6a8f1de534f337c74420bb5f45d89bc2e6a",
     "pullRequest": 181,
-    "mergedAppCommit": null
+    "mergedAppCommit": "397c0abdf783ad661e90c928f333181ff4c91d14"
   },
   "headline": "Find a name that fits your protocol",
   "changes": [
@@ -33,7 +33,7 @@
   "limitations": [
     "Physical iPhone user-reported 7/7 PASS on application source 1d5f7b3f before metadata-only version bump. VoiceOver and real-data acceptance not tested.",
     "Quick Plans #179, pause/persistence PR178 and multi-source PR175 remain separate, unreleased workstreams.",
-    "Versioned candidate pending exact-head CI, artifact validation and verified production publication."
+    "Exact versioned candidate 9/9 GitHub CI PASS; Cloudflare merged-source parity 16/16 PASS (workflow #51438790649) and independent LIVE package parity 27/27 PASS. Final publication metadata parity requires separate verification."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

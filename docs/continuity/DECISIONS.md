@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 beta.7 merged and primary production verified
+- PR181 released under user’s scoped authorization; merge 397c0abd independently verified on primary Cloudflare. Metadata publication only after confirmed source parity. Do not merge PR175/178 or Quick Plans under this consent. No changes to dosing, inventory or schedule ownership.
+
 ## 2026-12-23 — PR181 beta.7 release preparation
 - User authorized proceeding with PR181 release, conditional on verified release gates, then Quick Plans separately. Reserve beta.7 for PR181; preserve PR175/178 and their separate QA; do not merge them under this authorization. No clinical recommendations or scheduling changes in naming release.
 
