@@ -1,3 +1,2 @@
-Find a name that fits your protocol
-- Suggest protocol names: Open naming suggestions at Review and choose from three styles, or retain your own name.
-- Keep names under your control: Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.
+Quick Plans draft setup candidate
+- Create a lightweight Quick Plan draft: Choose a compound, fixed days, flexible weekly tracking or as-needed tracking, and review a draft without creating a schedule.

@@ -1,0 +1,135 @@
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const version=require('../release/release.json').version;
+const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html')).href;
+(async()=>{
+ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
+  const browser=await engine.launch({headless:true});
+  try{for(const width of [320,390])for(const theme of ['light','dark']){
+   const page=await browser.newPage({viewport:{width,height:844}});
+   try{
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true&&typeof nexusQuickPlanWizard==='function');
+    await page.evaluate(t=>{document.documentElement.dataset.theme=t;tab='protocols';renderBody();},theme);
+    const original=await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies]));
+    assert.ok(await page.locator('#new-protocol').isVisible());
+    await page.locator('#nx-quick-new').click();
+    assert.equal(await page.locator('#nx-quick-compound').inputValue(),'');
+    await page.locator('#nx-quick-next').click();
+    assert.ok(await page.locator('#nx-quick-error').isVisible());
+    const c=await page.evaluate(()=>nexusQuickPlanCatalogue()[0]);
+    await page.locator('#nx-quick-compound').selectOption(c);
+    await page.locator('input[name="nx-quick-type"][value="fixed"]').check();
+    await page.locator('input[data-day="1"]').check();
+    await page.locator('input[name="nx-quick-type"][value="as_needed"]').check();
+    assert.equal(await page.locator('input[data-day]').count(),0);
+    await page.locator('input[name="nx-quick-type"][value="flexible"]').check();
+    assert.equal(await page.locator('#nx-quick-target').inputValue(),'');
+    await page.locator('#nx-quick-target').fill('2');
+    await page.locator('#nx-quick-next').click();
+    await page.locator('#nx-quick-name').fill('Fictional QA draft');
+    await page.locator('#nx-quick-notes').fill('isolated test');
+    await page.locator('#nx-quick-back').click();assert.equal(await page.locator('#nx-quick-target').inputValue(),'2');
+    await page.locator('#nx-quick-next').click();assert.equal(await page.locator('#nx-quick-name').inputValue(),'Fictional QA draft');
+    assert.ok((await page.locator('#nx-quick-next').boundingBox()).height>=44);
+    assert.ok(await page.evaluate(()=>{const e=document.querySelector('#nx-quick-wizard');return e.scrollWidth<=e.clientWidth+1;}));
+    await page.locator('#nx-quick-next').click();
+    await page.locator('.nx-quick-edit').waitFor();
+    const record=await page.evaluate(()=>state.quickPlans[0]);
+    assert.equal(record.status,'draft');assert.equal(record.weeklyTarget,2);assert.equal(record.revision,1);
+    assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
+    await page.locator('.nx-quick-edit').first().click();assert.ok(await page.locator('#nx-quick-compound').isDisabled());
+    await page.locator('#nx-quick-next').click();await page.locator('#nx-quick-name').fill('Do not save');await page.locator('#x').click();
+    assert.equal(await page.evaluate(()=>state.quickPlans[0].name),'Fictional QA draft');
+    await page.locator('.nx-quick-edit').first().click();await page.locator('#nx-quick-next').click();await page.locator('#nx-quick-name').fill('Edited draft');await page.locator('#nx-quick-next').click();
+    await page.waitForFunction(()=>state.quickPlans[0].revision===2);
+    assert.equal(await page.evaluate(()=>state.quickPlans[0].name),'Edited draft');
+    assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
+    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
+    assert.deepEqual(errors,[]);console.log('PASS',name,width,theme);
+   }finally{await page.close();}
+  }}finally{await browser.close();}
+ }
+ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])await runLive(engine,name);
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+// Real application writer, never the public host. Full candidate source served on an
+// ephemeral loopback server; each browser context uses only a fictional fresh state.
+async function runLive(engine,name){
+ const http=require('node:http'),fs=require('node:fs'),vm=require('node:vm');
+ const root=process.cwd(),js=fs.readFileSync(path.join(root,'assets/js/03-nexus.js'),'utf8');
+ const a=js.indexOf('function defaultState()'),b=js.indexOf('// Keeps every dose',a);
+ assert.ok(a>=0&&b>a);
+ const sandbox={};vm.createContext(sandbox);vm.runInContext(js.slice(a,b),sandbox);
+ const seed=JSON.parse(JSON.stringify(sandbox.defaultState()));seed.profile.onboardingDone=true;
+ seed.profile.name='Fictional QA';seed.settings.remindersEnabled=false;
+ const key='peptide-tracker-html-v1';
+ const server=http.createServer((req,res)=>{
+  const relative=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
+  const file=path.resolve(root,relative);
+  if(file!==path.join(root,'index.html')&&!file.startsWith(path.join(root,'assets')+path.sep)){res.writeHead(404);return res.end();}
+  try{const data=fs.readFileSync(file);const ext=path.extname(file);res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png'})[ext]||'application/octet-stream');res.end(data);}
+  catch{res.writeHead(404);res.end();}
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port+'/';
+ const browser=await engine.launch({headless:true});
+ const protectedState=s=>{const copy={...s};delete copy.quickPlans;return copy;};
+ try{for(const width of [320,390])for(const theme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:844}});
+  try{
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+   await page.addInitScript(({key,seed,origin})=>{
+    if(location.href.startsWith(origin)&&!sessionStorage.getItem('qp-test-seeded')){
+     localStorage.setItem(key,JSON.stringify(seed));sessionStorage.setItem('qp-test-seeded','yes');
+    }
+   },{key,seed,origin});
+   const ready=async()=>{
+    await page.waitForFunction(()=>typeof nexusQuickPlanWizard==='function'&&typeof state==='object'&&state.profile.onboardingDone&&document.querySelector('#app')&&!document.querySelector('#app').textContent.includes('LOADING…')&&!nexusWriter().status().inFlight&&nexusWriter().expected()===localStorage.getItem(STORE_KEY));
+    await page.evaluate(t=>{document.documentElement.dataset.theme=t;tab='protocols';renderBody();},theme);
+   };
+   const durable=()=>page.evaluate(()=>JSON.parse(localStorage.getItem(STORE_KEY)));
+   await page.goto(origin);await ready();
+   assert.equal(await page.evaluate(()=>_demoActive),false);
+   for(const type of ['fixed','flexible','as_needed']){
+    const before=await durable();
+    await page.locator('#nx-quick-new').click();
+    const compound=await page.evaluate(()=>nexusQuickPlanCatalogue()[0]);
+    await page.locator('#nx-quick-compound').selectOption(compound);
+    await page.locator('input[name="nx-quick-type"][value="'+type+'"]').check();
+    if(type==='fixed')await page.locator('input[data-day="1"]').check();
+    if(type==='flexible')await page.locator('#nx-quick-target').fill('2');
+    await page.locator('#nx-quick-next').click();
+    await page.locator('#nx-quick-name').fill('Fictional '+type);
+    await page.locator('#nx-quick-next').click();
+    await page.waitForFunction(n=>state.quickPlans?.length===n,(before.quickPlans||[]).length+1);
+    const after=await durable(),record=after.quickPlans.at(-1);
+    assert.equal(record.status,'draft');assert.equal(record.type,type);assert.equal(record.revision,1);
+    assert.deepEqual(protectedState(after),protectedState(before));
+   }
+   await page.reload();await ready();
+   assert.equal((await durable()).quickPlans.length,3);
+   await page.locator('.nx-quick-edit').first().click();await page.locator('#nx-quick-next').click();
+   await page.locator('#nx-quick-name').fill('Edited verified draft');
+   const before=await durable();
+   await page.locator('#nx-quick-next').click();await page.waitForFunction(()=>state.quickPlans[0].revision===2);
+   const after=await durable();assert.equal(after.quickPlans[0].name,'Edited verified draft');
+   assert.deepEqual(protectedState(after),protectedState(before));
+   // Simulate another same-origin tab updating a shared key while the draft form is open.
+   await page.locator('.nx-quick-edit').first().click();await page.locator('#nx-quick-next').click();
+   await page.locator('#nx-quick-name').fill('Stale form must not overwrite');
+   const external=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem(STORE_KEY));s.profile.protocolNotes='Fictional external update';const raw=JSON.stringify(s);localStorage.setItem(STORE_KEY,raw);return raw;});
+   await page.locator('#nx-quick-next').click();await page.locator('#nx-quick-error').waitFor();
+   assert.match(await page.locator('#nx-quick-error').textContent(),/changed|reload|blocked/i);
+   assert.equal(await page.evaluate(()=>localStorage.getItem(STORE_KEY)),external);
+   assert.equal(await page.evaluate(()=>state.quickPlans[0].revision),2);
+   assert.deepEqual(errors,[]);
+   console.log('PASS LIVE',name,width,theme,'all three draft types, durable reload/edit, stale rejection, all other state unchanged');
+  }finally{await page.close();}
+ }}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+}
+

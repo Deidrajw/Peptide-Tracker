@@ -1,5 +1,17 @@
+## 2026-12-23 — Quick Plans qualification boundary
+- Exact ea3bec00 automated isolated wizard verified 8/8; no implied approval or device acceptance. Before activation, preserve existing full/legacy owners without silent transfers. A new compound log, Track, tuning, or full-protocol save can create an active legacy record; never reuse those default-schedule paths for flexible or PRN Quick Plan logging. Reverse ownership checks must be enforced before mutation and under the same verified writer; distinguish historical dose container from schedule ownership explicitly, without guessing or migrating existing records. No runtime activation until PR175/178 coordination and tests. Additional LIVE browser QA is test-only; no production deployment authorized.
+
+## 2026-12-23 — PR183 merged / Quick Plans draft wizard candidate
+- User explicitly approved PR183 only; merged 06b6a415, primary verified. PR184 remains draft and unapproved for release. Two-step Quick Plans create/edit draft with separate Protocol entry; existing full button unchanged. No activation, schedule/dose/inventory changes. Draft identity immutable; existing scoped writer and in-memory demo. Dev-only version beta.8-dev.1, not a reserved production release.
+
 ## 2026-12-23 — Final beta.7 primary publication verified; release-gate follow-up
 - Primary Cloudflare FINAL published-metadata parity PASS 16/16 at df7044ebaa58a00a7ada92b1b17874840cad731c workflow #51439270919 evidence #17708111821, verified 2026-12-23T21:12:37.077Z. PR181 merged and deployed, 9/9 candidate CI plus exact artifacts. GitHub Pages integrity #51439270972 PASS. Postpublication build #51439270963 failed stale-release readiness guard (pending→published metadata-only transition). New tooling issue #182 / branch fix/publication-metadata-release-gate-20261223: 14 self-tests and strict local replay PASS; deliberately mutated JS02 runtime rejected. No application changes in tooling branch; draft, separate approval required. PR175/178 unchanged; Quick Plans #179 approved not implemented. ONE NEXT ACTION: qualify tooling PR, then resume Quick Plans after release safety gates reconciled.
+
+## 2026-12-23 — Quick Plans ownership and scoped draft persistence (draft)
+- Quick Plans draft storage candidate top-level quickPlans inside existing single shared state record; actual reload migration preserves it, nested plans would erase it. Exact canonical identity, normalized legacy/full status, conservative active/planned/paused ownership, no silent transfer; draft saves only with explicit revision and shared writer CAS; no activation or amount defaults. PR183 qualified, separate approval needed. No app release authorized.
+
+## 2026-12-23 — Quick Plans #179 pure domain foundation (draft)
+- Quick Plans foundation uses explicit fixed/flexible/as_needed kinds, local day keys, inclusive optional end; Sunday–Saturday matches existing Protocol calendar. No invented schedule or dose, no catch-up; count stable explicitly linked log IDs only, ignore reversed, reject conflicts, reserve active/planned/paused ownership. Pure code not loaded; normalized full/legacy owner completeness and pause history require integration. No release authorization.
 
 ## 2026-12-23 — PR181 beta.7 merged and primary production verified
 - PR181 released under user’s scoped authorization; merge 397c0abd independently verified on primary Cloudflare. Metadata publication only after confirmed source parity. Do not merge PR175/178 or Quick Plans under this consent. No changes to dosing, inventory or schedule ownership.

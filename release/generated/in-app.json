@@ -1,32 +1,41 @@
 {
-  "version": "v0.9.27-beta.7",
+  "version": "v0.9.27-beta.8-dev.1",
   "channel": "beta",
-  "publicationStatus": "published",
-  "publishedAt": "2026-12-23T21:10:10.430Z",
-  "title": "Find a name that fits your protocol",
+  "publicationStatus": "pending",
+  "publishedAt": null,
+  "title": "Quick Plans draft setup candidate",
   "changes": [
     {
-      "key": "optional-protocol-naming",
-      "title": "Suggest protocol names",
-      "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name.",
-      "screen": "Protocol builder / Review",
-      "kind": "ux"
-    },
-    {
-      "key": "editable-protocol-name",
-      "title": "Keep names under your control",
-      "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.",
-      "screen": "Protocol builder / Review",
+      "key": "quick-plan-drafts",
+      "title": "Create a lightweight Quick Plan draft",
+      "detail": "Choose a compound, fixed days, flexible weekly tracking or as-needed tracking, and review a draft without creating a schedule.",
+      "screen": "Protocol",
       "kind": "ux"
     }
   ],
-  "dataImpact": "No migration, automatic schedule changes, dosing advice, inventory changes, or new storage keys. Existing explicit draft save and user data remain protected. Suggestions are local and optional. Isolated demo uses fictional data.",
+  "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
-    "Physical iPhone user-reported 7/7 PASS on application source 1d5f7b3f before metadata-only version bump. VoiceOver and real-data acceptance not tested.",
-    "Quick Plans #179, pause/persistence PR178 and multi-source PR175 remain separate, unreleased workstreams.",
-    "Exact versioned candidate 9/9 GitHub CI PASS; Cloudflare merged-source parity 16/16 PASS (workflow #51438790649) and independent LIVE package parity 27/27 PASS. Final publication metadata parity requires separate verification."
+    "Draft setup only; no activation, Today or Calendar scheduling, log attribution, or lifecycle integration.",
+    "Physical iPhone and browser acceptance pending. Never deploy this development checkpoint."
   ],
   "history": [
+    {
+      "version": "v0.9.27-beta.7",
+      "publishedAt": "2026-12-23T21:10:10.430Z",
+      "title": "Find a name that fits your protocol",
+      "sourceCommit": "397c0abdf783ad661e90c928f333181ff4c91d14",
+      "verification": "Cloudflare published metadata 16/16 workflow #51439270919; PR183 tooling-only parity #51444069102",
+      "changes": [
+        {
+          "title": "Suggest protocol names",
+          "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name."
+        },
+        {
+          "title": "Keep names under your control",
+          "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow."
+        }
+      ]
+    },
     {
       "version": "v0.9.27-beta.6",
       "publishedAt": "2026-11-21T07:19:54Z",

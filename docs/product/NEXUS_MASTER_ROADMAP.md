@@ -1,3 +1,15 @@
+## 2026-12-23 — Quick Plans exact-source browser checkpoint
+- App ea3bec00 10/10 CI, dedicated isolated wizard 8/8 Chromium/WebKit, official package verified. New LIVE persistence browser test gate added; pending CI and real-device acceptance. Activation still blocked: full builder save / Start Now / Track / legacy tuning / first log can create schedule owners; coordinate PR175 canonical writer and PR178 lifecycle first. Next qualify LIVE draft gate, then physical draft acceptance and prospective ownership contract. No merge/deploy.
+
+## 2026-12-23 — Quick Plans draft wizard candidate
+- PR184 development candidate beta.8-dev.1, two-step draft create/edit integrated; no activation or release. PR183 tooling merged and primary verified. Next browser/physical QA, then activation and lifecycle integration with PR175/178.
+
+## 2026-12-23 — Quick Plans scoped draft persistence candidate
+- 52/52 local tests, real writer and actual migrate fixtures. Draft-only persistence model not loaded in app. Next short wizard save draft and browser integration; activation remains blocked until reverse ownership guards and lifecycle coordination.
+
+## 2026-12-23 — Quick Plans pure domain foundation
+- #179 local 27/27 domain model PASS; no runtime integration or production changes. Next complete normalized ownership/writer adapter, coordinate PR175/178 and PR183, then wizard. No release approval.
+
 ## 2026-12-23 — Protocol naming release
 - PR181 optional protocol names released in v0.9.27-beta.7, primary parity confirmed. #179 Quick Plans approved, implementation pending after final publication metadata parity; coordinate separate PR175/178, no overlap merge.
 
