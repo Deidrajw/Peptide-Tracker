@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 beta.7 release preparation
+- Metadata-only release preparation: rerun exact-head full CI and artifact parity; previous application source 1d5f7b3f 8/8 CI, 8/8 naming browser matrix, 8/8 full app matrix and 7/7 user-reported physical iPhone remain recorded. VoiceOver and real-data acceptance NOT TESTED. New candidate gates pending.
+
 ## 2026-12-23 — PR181 physical iPhone 7/7 USER-REPORTED PASS
 - Exact application source 1d5f7b3f. Suggest names button works PASS; all three styles PASS; selecting name populates field PASS; manually editable PASS; Back and Continue retain name PASS; saving fictional draft retains name PASS; light/dark appearance, keyboard, scrolling PASS. VoiceOver, real data and other nonreported device scenarios NOT TESTED. Existing automated 8/8 source qualification remains valid. Docs-only e46d8f9d CI 7/8 SUCCESS and build running at snapshot. No code changes or production writes.
 

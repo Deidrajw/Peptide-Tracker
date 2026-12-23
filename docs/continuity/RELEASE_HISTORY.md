@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 beta.7 release preparation
+- v0.9.27-beta.7 candidate staged for PR181; publication PENDING. Beta.6 archived using verified Cloudflare evidence. App feature source 1d5f7b3f previously qualified 8/8 CI and physical iPhone 7/7 user reported. New versioned CI and artifacts pending, no production changes.
+
 ## 2026-12-23 — PR181 physical iPhone acceptance completed, UNRELEASED
 - v0.9.27-beta.6-based application source 1d5f7b3f; user-reported 7/7 naming acceptance PASS. Prior 8/8 exact-source CI and verified artifacts retained. Version bump, integrated sequencing, exact versioned QA and explicit release approval pending. No merge/deploy or saved-data changes. VoiceOver not tested.
 

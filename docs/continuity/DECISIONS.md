@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 beta.7 release preparation
+- User authorized proceeding with PR181 release, conditional on verified release gates, then Quick Plans separately. Reserve beta.7 for PR181; preserve PR175/178 and their separate QA; do not merge them under this authorization. No clinical recommendations or scheduling changes in naming release.
+
 ## 2026-12-23 — User accepted PR181 naming on a physical iPhone
 - User explicitly supplied seven PASS outcomes at application source 1d5f7b3f. Accept naming UX scope, not release approval, not VoiceOver/real data proof. No changes to approved UI needed. Coordinate release sequence with PR175/178; Quick Plans #179 remains separate.
 
