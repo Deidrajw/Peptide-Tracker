@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 physical iPhone acceptance completed, UNRELEASED
+- v0.9.27-beta.6-based application source 1d5f7b3f; user-reported 7/7 naming acceptance PASS. Prior 8/8 exact-source CI and verified artifacts retained. Version bump, integrated sequencing, exact versioned QA and explicit release approval pending. No merge/deploy or saved-data changes. VoiceOver not tested.
+
 ## 2026-12-23 — PR181 automated-qualified naming candidate, UNRELEASED
 - v0.9.27-beta.6-based source 1d5f7b3f005914ecb7880ffbc9feec0e7d061b0b; no version bump yet. 8/8 CI SUCCESS, 8/8 dedicated naming browser cases and 8/8 full-app matrix; synthetic math 80/80 PASS. Artifacts #17699621761/#17700255771 verified exact source and prior candidate parity. Physical acceptance pending. No code change in this documentation checkpoint, no production writes, merge or deployment. #179 not implemented.
 

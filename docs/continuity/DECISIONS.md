@@ -1,3 +1,6 @@
+## 2026-12-23 — User accepted PR181 naming on a physical iPhone
+- User explicitly supplied seven PASS outcomes at application source 1d5f7b3f. Accept naming UX scope, not release approval, not VoiceOver/real data proof. No changes to approved UI needed. Coordinate release sequence with PR175/178; Quick Plans #179 remains separate.
+
 ## 2026-12-23 — PR181 acceptance boundary
 - Optional naming approved and automated qualification passed on application/test source 1d5f7b3f005914ecb7880ffbc9feec0e7d061b0b; physical iPhone must confirm actual Review experience. No implied release approval. Do not treat naming as Quick Plans implementation; #179 remains approved and distinct. Preserve manual names, history, schedule ownership and PR178/175 lifecycle/writer coordination.
 
