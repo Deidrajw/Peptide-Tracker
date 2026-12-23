@@ -1,3 +1,7 @@
+## 2026-12-23 — Protocol Pause & Persistence (#177 / PR178)
+- [Issue #177](https://github.com/Deidrajw/Peptide-Tracker/issues/177) / [draft PR #178](https://github.com/Deidrajw/Peptide-Tracker/pull/178), branch `fix/177-protocol-pause-persistence`, test/docs head `b3c26894e57e97b1a5829d9074898c91a4333b22`, unchanged application-source tested head `4929d665da53fe465197c59dd81b45713d6668e2`. P1 core workflow, Review / QA (not released). Seven prior exact-head workflows SUCCESS, native Node regression rerun PASS, complete fictional DEMO and 27/27 LIVE Git blobs independently verified; new dedicated browser job pending, physical iPhone NOT TESTED, distinct release version pending. Project #1 membership unverified: connector rejected Projects endpoint, signed-out browser 404. Check/add without duplication when authenticated.
+- Coordinate with separate PR175 (draft 0f9589a8, seven CI workflows success, JS01/05/CSS vs PR178 JS11/12; shared persistence and docs need integrated regression), PR142 (draft d99f1c98, nonmergeable and overlaps JS11/12, preserve without wholesale merge), PR156/158 merged/closed. Main remains 657ad6a8. No approvals to merge or deploy either stream. Next #177: dedicated browser CI, then physical iPhone acceptance, then versioned release gates.
+
 # Nexus — Active Workstream Registry
 
 ## 2026-11-26 — Backlog audit closed; starting new chats
