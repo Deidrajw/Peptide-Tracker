@@ -1,3 +1,6 @@
+## 2026-12-23 — PR181 acceptance boundary
+- Optional naming approved and automated qualification passed on application/test source 1d5f7b3f005914ecb7880ffbc9feec0e7d061b0b; physical iPhone must confirm actual Review experience. No implied release approval. Do not treat naming as Quick Plans implementation; #179 remains approved and distinct. Preserve manual names, history, schedule ownership and PR178/175 lifecycle/writer coordination.
+
 ## 2026-12-23 — Quick Plans and protocol names approved
 - User approved #179 compact fixed/flexible/as-needed concept and #180 optional name suggestions. Naming is local, editable, only explicit selection changes builder draft; no new wizard step, clinical claims, automatic rename, API, data migration or schedule change. Full builder preserved. Name helper reusable when #179 is implemented. Independent PR for smaller naming work to avoid lifecycle changes in PR178; coordinate before merging. No merge/deploy approval.
 
