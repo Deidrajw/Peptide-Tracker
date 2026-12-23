@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans and protocol names approved
+- User approved #179 compact fixed/flexible/as-needed concept and #180 optional name suggestions. Naming is local, editable, only explicit selection changes builder draft; no new wizard step, clinical claims, automatic rename, API, data migration or schedule change. Full builder preserved. Name helper reusable when #179 is implemented. Independent PR for smaller naming work to avoid lifecycle changes in PR178; coordinate before merging. No merge/deploy approval.
+
 ## 2026-11-21 — PR173 released as background-first UX under scoped consent
 - User authorized PR173 release and confirmed physical iPhone Stash/Vial Actions and Log Dose worked in isolated full-app demo. Merged app commit 169cf617; Cloudflare 16/16 exact merged-file parity #44879719038 PASS.
 - No approval for automatic stock corrections, historical inventory reconciliation, migration, rewriting old doses, or PR169. Pure historical evidence reader keeps uncertainty; physical remaining is Unknown unless separately verified. No new automatic exception handler/prompt was implemented. Separate final published-metadata parity required. VoiceOver not tested.
