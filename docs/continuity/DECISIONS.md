@@ -1,3 +1,6 @@
+## 2026-12-23 — Final beta.7 primary publication verified; release-gate follow-up
+- Primary Cloudflare FINAL published-metadata parity PASS 16/16 at df7044ebaa58a00a7ada92b1b17874840cad731c workflow #51439270919 evidence #17708111821, verified 2026-12-23T21:12:37.077Z. PR181 merged and deployed, 9/9 candidate CI plus exact artifacts. GitHub Pages integrity #51439270972 PASS. Postpublication build #51439270963 failed stale-release readiness guard (pending→published metadata-only transition). New tooling issue #182 / branch fix/publication-metadata-release-gate-20261223: 14 self-tests and strict local replay PASS; deliberately mutated JS02 runtime rejected. No application changes in tooling branch; draft, separate approval required. PR175/178 unchanged; Quick Plans #179 approved not implemented. ONE NEXT ACTION: qualify tooling PR, then resume Quick Plans after release safety gates reconciled.
+
 ## 2026-12-23 — PR181 beta.7 merged and primary production verified
 - PR181 released under user’s scoped authorization; merge 397c0abd independently verified on primary Cloudflare. Metadata publication only after confirmed source parity. Do not merge PR175/178 or Quick Plans under this consent. No changes to dosing, inventory or schedule ownership.
 
