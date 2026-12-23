@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans #179 pure domain foundation (draft)
+- Quick Plans #179 pure foundation only; beta.7 production unchanged. No app feature release or package produced. Local 27/27 native tests; separate draft CI pending. PR183 tooling remains separate.
+
 ## 2026-12-23 — PR181 beta.7 merged and primary production verified
 - v0.9.27-beta.7 PR181 merged app 397c0abdf783ad661e90c928f333181ff4c91d14; published 2026-12-23T21:10:10.430Z (Cloudflare 16/16 #51438790649 / artifact #17705099762 and independent 27/27 LIVE file parity). Exact candidate ad7cc719 9/9 CI, official artifact #17704911406, 8/8 full-app browser and 80/80 synthetic math, physical iPhone 7/7 user reported. No migration or production record changes. Final postpublication metadata parity still pending.
 

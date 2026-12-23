@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans #179 pure domain foundation (draft)
+- Quick Plans foundation uses explicit fixed/flexible/as_needed kinds, local day keys, inclusive optional end; Sunday–Saturday matches existing Protocol calendar. No invented schedule or dose, no catch-up; count stable explicitly linked log IDs only, ignore reversed, reject conflicts, reserve active/planned/paused ownership. Pure code not loaded; normalized full/legacy owner completeness and pause history require integration. No release authorization.
+
 ## 2026-12-23 — PR181 beta.7 merged and primary production verified
 - PR181 released under user’s scoped authorization; merge 397c0abd independently verified on primary Cloudflare. Metadata publication only after confirmed source parity. Do not merge PR175/178 or Quick Plans under this consent. No changes to dosing, inventory or schedule ownership.
 

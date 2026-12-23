@@ -1,0 +1,21 @@
+name: Nexus Quick Plans domain model QA
+on:
+  pull_request:
+    paths:
+      - 'tools/quick-plan-model.cjs'
+      - 'tests/quick-plan-model.test.cjs'
+      - '.github/workflows/quick-plan-model-qa.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tools/quick-plan-model.cjs
+      - run: node tests/quick-plan-model.test.cjs

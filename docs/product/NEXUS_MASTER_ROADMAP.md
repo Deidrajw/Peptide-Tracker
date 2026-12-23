@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans pure domain foundation
+- #179 local 27/27 domain model PASS; no runtime integration or production changes. Next complete normalized ownership/writer adapter, coordinate PR175/178 and PR183, then wizard. No release approval.
+
 ## 2026-12-23 — Protocol naming release
 - PR181 optional protocol names released in v0.9.27-beta.7, primary parity confirmed. #179 Quick Plans approved, implementation pending after final publication metadata parity; coordinate separate PR175/178, no overlap merge.
 
