@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans ownership and scoped draft persistence (draft)
+- PASS 27/27 domain + 25/25 scoped draft native tests: normalized ownership, actual migration retention, single exact shared coordinator write, stale, quota/no-lock, uncertainty, form capture, no other state mutation. Runtime wizard/storage integration, reverse owner guard, activation, actual log attribution/undo and physical iPhone NOT TESTED. PR183 6/6 and artifact #17708691253 verified, 8/8 browser. New PR184 CI pending.
+
 ## 2026-12-23 — Quick Plans #179 pure domain foundation (draft)
 - Quick Plans pure model native 27/27 PASS. Valid local dates, inclusive end, week rollover/DST, fixed matches only, no flexible/PRN calendar matches, canonical linked record counts, duplicate conflict rejection, single owner guard and nonmutation. App UI, storage, writer, pause history, browser, real iPhone NOT TESTED because not integrated.
 

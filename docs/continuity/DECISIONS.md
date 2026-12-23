@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans ownership and scoped draft persistence (draft)
+- Quick Plans draft storage candidate top-level quickPlans inside existing single shared state record; actual reload migration preserves it, nested plans would erase it. Exact canonical identity, normalized legacy/full status, conservative active/planned/paused ownership, no silent transfer; draft saves only with explicit revision and shared writer CAS; no activation or amount defaults. PR183 qualified, separate approval needed. No app release authorized.
+
 ## 2026-12-23 — Quick Plans #179 pure domain foundation (draft)
 - Quick Plans foundation uses explicit fixed/flexible/as_needed kinds, local day keys, inclusive optional end; Sunday–Saturday matches existing Protocol calendar. No invented schedule or dose, no catch-up; count stable explicitly linked log IDs only, ignore reversed, reject conflicts, reserve active/planned/paused ownership. Pure code not loaded; normalized full/legacy owner completeness and pause history require integration. No release authorization.
 

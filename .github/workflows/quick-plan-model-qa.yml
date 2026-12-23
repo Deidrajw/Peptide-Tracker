@@ -4,6 +4,10 @@ on:
     paths:
       - 'tools/quick-plan-model.cjs'
       - 'tests/quick-plan-model.test.cjs'
+      - 'tools/quick-plan-persistence.cjs'
+      - 'tests/quick-plan-persistence.test.cjs'
+      - 'assets/js/nexus-write-coordinator.js'
+      - 'assets/js/03-nexus.js'
       - '.github/workflows/quick-plan-model-qa.yml'
 permissions:
   contents: read
@@ -19,3 +23,5 @@ jobs:
           node-version: '22'
       - run: node --check tools/quick-plan-model.cjs
       - run: node tests/quick-plan-model.test.cjs
+      - run: node --check tools/quick-plan-persistence.cjs
+      - run: node tests/quick-plan-persistence.test.cjs
