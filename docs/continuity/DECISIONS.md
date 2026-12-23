@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans qualification boundary
+- Exact ea3bec00 automated isolated wizard verified 8/8; no implied approval or device acceptance. Before activation, preserve existing full/legacy owners without silent transfers. A new compound log, Track, tuning, or full-protocol save can create an active legacy record; never reuse those default-schedule paths for flexible or PRN Quick Plan logging. Reverse ownership checks must be enforced before mutation and under the same verified writer; distinguish historical dose container from schedule ownership explicitly, without guessing or migrating existing records. No runtime activation until PR175/178 coordination and tests. Additional LIVE browser QA is test-only; no production deployment authorized.
+
 ## 2026-12-23 — PR183 merged / Quick Plans draft wizard candidate
 - User explicitly approved PR183 only; merged 06b6a415, primary verified. PR184 remains draft and unapproved for release. Two-step Quick Plans create/edit draft with separate Protocol entry; existing full button unchanged. No activation, schedule/dose/inventory changes. Draft identity immutable; existing scoped writer and in-memory demo. Dev-only version beta.8-dev.1, not a reserved production release.
 

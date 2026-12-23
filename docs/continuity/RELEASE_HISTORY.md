@@ -1,3 +1,6 @@
+## 2026-12-23 — PR184 beta.8-dev.1 automated draft checkpoint (not released)
+- App source ea3bec00 10/10 exact-head workflows SUCCESS, dedicated model/wizard #51445330132 8/8 isolated browser matrix; comprehensive #51445330162 SUCCESS. Official candidate artifact #17710746431 source manifest exact, 6 outer/27 LIVE/2 offline CRC and 27/27 LIVE Git blob parity, offline HTML identical. Production remains beta.7 with PR183 main 06b6a415 parity #51444069102 and 4/4 push workflows SUCCESS. No merge, no production deploy, no data migration. Test-only follow-up extends LIVE draft verification; its CI pending. Physical iPhone NOT TESTED.
+
 ## 2026-12-23 — PR183 merged / Quick Plans draft wizard candidate
 - PR183 tooling merged 06b6a415 and Cloudflare 16/16 verified #51444069102/#17708264400, beta.7 app unchanged. PR184 beta.8-dev.1 pending, draft wizard integrated; local code checks and 52 native tests pass, artifact build; browser qualification and release not complete.
 

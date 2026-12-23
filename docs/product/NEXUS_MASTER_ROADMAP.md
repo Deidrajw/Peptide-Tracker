@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans exact-source browser checkpoint
+- App ea3bec00 10/10 CI, dedicated isolated wizard 8/8 Chromium/WebKit, official package verified. New LIVE persistence browser test gate added; pending CI and real-device acceptance. Activation still blocked: full builder save / Start Now / Track / legacy tuning / first log can create schedule owners; coordinate PR175 canonical writer and PR178 lifecycle first. Next qualify LIVE draft gate, then physical draft acceptance and prospective ownership contract. No merge/deploy.
+
 ## 2026-12-23 — Quick Plans draft wizard candidate
 - PR184 development candidate beta.8-dev.1, two-step draft create/edit integrated; no activation or release. PR183 tooling merged and primary verified. Next browser/physical QA, then activation and lifecycle integration with PR175/178.
 

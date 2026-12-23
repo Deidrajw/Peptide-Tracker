@@ -1,3 +1,6 @@
+## 2026-12-23 — Quick Plans draft wizard automated coverage
+- PR184 ea3bec00 separate Quick Plans entry and two-step Schedule/Review draft form, existing full builder intact. Automated Chromium/WebKit 320/390 light/dark isolated browser matrix 8/8 PASS including >=44px primary action, no wizard overflow, validation and Back retention. Real iPhone keyboard/safe area/VoiceOver still NOT TESTED. No activation or release.
+
 ## 2026-12-23 — Protocol naming release
 - Protocol Builder Review optional three-style naming suggestions released in beta.7; existing editable step preserved. Exact naming browser CI PASS, physical iPhone user-reported 7/7. VoiceOver not tested. Quick Plans remains separate.
 
