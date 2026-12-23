@@ -2622,11 +2622,11 @@ function nexusQuickPlanWizard(existing){
         clearSaveWarningAfterVerifiedWrite();
       }
       state=result.next;
-      if(modalEl===m)closeModal();
+      if(modalEl?.querySelector(".modal")===m)closeModal();
       renderBody();
     }catch(error){
       if(saving&&!_demoActive)showSaveWarning();
-      if(modalEl===m){saving=false;next.disabled=false;next.textContent=step===1?"Continue":"Save draft";issue(String(error?.message||"Draft could not be saved."));}
+      if(modalEl?.querySelector(".modal")===m){saving=false;next.disabled=false;next.textContent=step===1?"Continue":"Save draft";issue(String(error?.message||"Draft could not be saved."));}
     }
   };
   draw();
