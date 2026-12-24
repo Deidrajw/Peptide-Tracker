@@ -13,6 +13,7 @@ concurrency:
 permissions:
   contents: read
   pull-requests: read
+  actions: read
 env:
   NEXUS_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
@@ -29,7 +30,7 @@ jobs:
       - name: Verify browser shard orchestration (no application writes)
         run: node --test tests/nexus-browser-qa.test.mjs
       - name: Verify candidate review pack and module contracts
-        run: python3 -m unittest discover -s tests -p test_nexus_review_pack.py -v
+        run: python3 -m unittest discover -s tests -p 'test_nexus_*.py' -v
       - name: JavaScript syntax and source validation
         shell: bash
         run: |
@@ -141,6 +142,12 @@ jobs:
           NEXUS_READ_TOKEN: ${{ github.token }}
           NEXUS_PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
         run: python3 tools/nexus_review_pack.py early
+      - name: Prepare non-deploying fictional-only preview host bundle
+        run: python3 tools/nexus_host_preview.py early
+      - name: Measure historical completed CI runs (read-only)
+        env:
+          NEXUS_READ_TOKEN: ${{ github.token }}
+        run: python3 tools/nexus_ci_scorecard.py
       # Candidate artifact is not a release approval. Upload immediately after
       # source/structure validation so slow browser QA cannot strand the full-app
       # DEMO and LIVE package. Final test verdict remains a separate requirement.
@@ -182,6 +189,17 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8777/ >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8777/ >/dev/null
           node tools/nexus-browser-qa.mjs run "$NEXUS_QA_SHARD"
+      - name: Test offline launcher and locked-down HTTP preview in Chromium
+        if: matrix.shard == 'writer'
+        run: node tools/validate-host-preview.mjs
+      - name: Upload separate preview smoke evidence
+        if: always() && matrix.shard == 'writer'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexus-host-preview-smoke
+          path: host-smoke/Nexus-host-preview-smoke.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload shard report and new diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -219,6 +237,14 @@ jobs:
       - name: Build final candidate review pack (never release approval)
         if: always() && needs.source-validation.result == 'success'
         run: python3 tools/nexus_review_pack.py final
+      - uses: actions/download-artifact@v4
+        if: always() && needs.source-validation.result == 'success'
+        with:
+          name: Nexus-host-preview-smoke
+          path: dist
+      - name: Prepare final fictional-only host bundle (never deploy)
+        if: always() && needs.source-validation.result == 'success'
+        run: python3 tools/nexus_host_preview.py final
       - name: Upload demo, live ZIP, manifest and QA evidence
         if: always()
         uses: actions/upload-artifact@v4
