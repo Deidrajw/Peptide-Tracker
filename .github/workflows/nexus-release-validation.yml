@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
+  pull-requests: read
 env:
   NEXUS_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
@@ -27,6 +28,8 @@ jobs:
           node-version: '22'
       - name: Verify browser shard orchestration (no application writes)
         run: node --test tests/nexus-browser-qa.test.mjs
+      - name: Verify candidate review pack and module contracts
+        run: python3 -m unittest discover -s tests -p test_nexus_review_pack.py -v
       - name: JavaScript syntax and source validation
         shell: bash
         run: |
@@ -133,6 +136,11 @@ jobs:
           assert '<link rel="stylesheet" href="assets/css/' not in s
           print('ZIP and standalone complete-source DEMO including browser-openable package PASS')
           PY
+      - name: Build exact-source early review pack and read-only PR overlap report
+        env:
+          NEXUS_READ_TOKEN: ${{ github.token }}
+          NEXUS_PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+        run: python3 tools/nexus_review_pack.py early
       # Candidate artifact is not a release approval. Upload immediately after
       # source/structure validation so slow browser QA cannot strand the full-app
       # DEMO and LIVE package. Final test verdict remains a separate requirement.
@@ -208,6 +216,9 @@ jobs:
       - name: Consolidate exact-source qualification and browser artifacts
         if: needs.source-validation.result == 'success'
         run: node tools/nexus-browser-qa.mjs collect
+      - name: Build final candidate review pack (never release approval)
+        if: always() && needs.source-validation.result == 'success'
+        run: python3 tools/nexus_review_pack.py final
       - name: Upload demo, live ZIP, manifest and QA evidence
         if: always()
         uses: actions/upload-artifact@v4
