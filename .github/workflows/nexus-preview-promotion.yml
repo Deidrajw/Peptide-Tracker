@@ -1,0 +1,26 @@
+name: Nexus isolated preview promotion
+on:
+  push:
+    branches: [ops/nexus-preview-promotion]
+    paths: [docs/engineering/nexus-preview-promotion.json]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nexus-fictional-preview
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.repository == 'Deidrajw/Peptide-Tracker' && github.ref == 'refs/heads/ops/nexus-preview-promotion' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: nexus-fictional-preview
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact candidate and conditionally promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_PREVIEW_TOKEN: ${{ secrets.CF_PREVIEW_TOKEN }}
+        run: python3 tools/nexus_preview_promote.py

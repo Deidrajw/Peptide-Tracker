@@ -1,0 +1,10 @@
+{
+  "mode": "qualify",
+  "head": "437519f95067ec117d673c6c73bbecba41b73141",
+  "run": 51514608365,
+  "attempt": 1,
+  "artifact": 17739232513,
+  "outer_sha256": "f766ade9a27707d406a54d445d23c5daae3993b0b33941fb84b5ece0ef2865f5",
+  "package_sha256": "a388c23084e5e8b784ee01bfb08f07060c220aad3609cc97ad2a44bf49b6e9d0",
+  "demo_sha256": "0fdb90849bc16b6ebe3f43603264f8f55831045915ba560bb19e4fd3416e537c"
+}
