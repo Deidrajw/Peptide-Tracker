@@ -5,11 +5,13 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 // Explicit allowlist. Every original comprehensive browser QA command is retained.
+// Groups are workload buckets, not feature categories. Balanced using runtime
+// evidence from Actions run 51471737358; retain stable artifact/job IDs.
 export const SHARDS = Object.freeze({
-  writer: Object.freeze(['validate-cross-tab-lock','validate-nasal-exclusive-writer','validate-nasal-app-handler-browser','validate-nasal-live-preflight-ui','validate-save-ack-ui','validate-vial-safety']),
-  inventory: Object.freeze(['validate-formulation-stock','validate-retrospective-nasal','validate-combo-picker','validate-stash-actions','validate-blend-picker']),
-  experience: Object.freeze(['validate-release','validate-checkin','validate-protocol-design','validate-logdose-ui','validate-search-clear-ui','validate-stash-panels']),
-  visual: Object.freeze(['validate-trust-ui','validate-calculator-recovery-ui','validate-nasal-readonly-ui','validate-stash-cards','validate-chevron-unification','validate-plans-hierarchy','audit-measurement-math'])
+  writer: Object.freeze(['validate-plans-hierarchy','validate-combo-picker','validate-checkin','validate-search-clear-ui','validate-trust-ui','validate-cross-tab-lock','validate-vial-safety','validate-nasal-readonly-ui','validate-nasal-live-preflight-ui']),
+  inventory: Object.freeze(['validate-formulation-stock','validate-calculator-recovery-ui']),
+  experience: Object.freeze(['validate-logdose-ui','validate-nasal-app-handler-browser']),
+  visual: Object.freeze(['validate-protocol-design','validate-chevron-unification','validate-stash-cards','validate-release','validate-stash-actions','validate-retrospective-nasal','validate-blend-picker','validate-save-ack-ui','validate-stash-panels','audit-measurement-math','validate-nasal-exclusive-writer'])
 });
 export const commands = shard => {
   if (!Object.hasOwn(SHARDS, shard)) throw Error('Unknown shard: '+shard);
