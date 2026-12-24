@@ -1,5 +1,5 @@
 {
-  "mode": "qualify",
+  "mode": "deploy",
   "head": "437519f95067ec117d673c6c73bbecba41b73141",
   "run": 51514608365,
   "attempt": 1,

@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Test promotion guards without credentials
+        run: python3 tests/test_preview_promotion.py
       - name: Verify exact candidate and conditionally promote
         env:
           GH_TOKEN: ${{ github.token }}

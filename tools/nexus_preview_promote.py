@@ -1,5 +1,5 @@
 """Trusted branch only. Never execute downloaded artifact code or config."""
-import hashlib, io, json, os, re, sys, urllib.request, urllib.error, zipfile
+import hashlib, io, json, os, re, sys, urllib.request, urllib.error, urllib.parse, zipfile
 from pathlib import Path
 REPO = "Deidrajw/Peptide-Tracker"
 BRANCH = "refs/heads/ops/nexus-preview-promotion"
@@ -70,7 +70,8 @@ def access_gate():
             with request(ORIGIN+path) as r: raise RuntimeError("Unauthenticated preview returned content")
         except urllib.error.HTTPError as e:
             loc=e.headers.get("Location","")
-            require(e.code in (301,302,303,307,308) and ".cloudflareaccess.com/" in loc and loc.startswith("https://"),"Access redirect absent")
+            target=urllib.parse.urlsplit(loc)
+            require(e.code in (301,302,303,307,308) and target.scheme=="https" and (target.hostname or "").endswith(".cloudflareaccess.com") and not target.username and not target.password,"Access redirect absent")
     print("Unauthenticated Access redirects verified for three paths")
 def cf_call(suffix, token, obj=None, multipart=None):
     data= multipart[0] if multipart else (json.dumps(obj).encode() if obj is not None else None)
@@ -80,6 +81,13 @@ def cf_call(suffix, token, obj=None, multipart=None):
 def promote(parts, m):
     # No routes, DNS, Pages, Access, account settings, bindings, or secrets API calls.
     token=os.environ["CF_PREVIEW_TOKEN"]
+    # Negative capability test: read-only account-wide Pages endpoint must reject this credential.
+    try:
+        with request(f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/pages/projects",token) as r:
+            raise RuntimeError("Credential unexpectedly accepted account-wide Pages access")
+    except urllib.error.HTTPError as e:
+        require(e.code in (401,403),"Could not prove account-wide credential denial")
+    print("Account-wide Pages credential denied")
     access_gate()
     settings=cf_call("/subdomain",token)
     require(settings.get("enabled") is True and settings.get("previews_enabled") is False,"Worker hostname/alias settings not isolated")
@@ -96,14 +104,24 @@ def promote(parts, m):
     version=cf_call("/versions",token,multipart=(body,"multipart/form-data; boundary="+boundary))["id"]
     require(re.fullmatch("[a-f0-9-]{36}",version),"Invalid version ID")
     access_gate()
-    cf_call("/deployments",token,{"strategy":"percentage","versions":[{"version_id":version,"percentage":100}]})
+    latest=cf_call("/deployments",token)["deployments"][0]["versions"]
+    require(latest==prior["versions"],"Preview changed concurrently; stop before deployment")
     try:
+        cf_call("/deployments",token,{"strategy":"percentage","versions":[{"version_id":version,"percentage":100}]})
         active=cf_call("/deployments",token)["deployments"][0]["versions"]
-        require(active==[{"version_id":version,"percentage":100}],"Deployment verification failed")
+        require(len(active)==1 and active[0]["version_id"]==version and active[0]["percentage"]==100,"Deployment verification failed")
         access_gate()
+        settings=cf_call("/subdomain",token)
+        require(settings.get("enabled") is True and settings.get("previews_enabled") is False,"Alias state changed")
     except Exception:
-        cf_call("/deployments",token,{"strategy":"percentage","versions":[{"version_id":previous,"percentage":100}]})
-        raise RuntimeError("Post-deployment verification failed; preview rollback requested")
+        # Never overwrite an independently changed deployment. Roll back only our own version.
+        active=cf_call("/deployments",token)["deployments"][0]["versions"]
+        if len(active)==1 and active[0]["version_id"]==version:
+            cf_call("/deployments",token,{"strategy":"percentage","versions":[{"version_id":previous,"percentage":100}]})
+            restored=cf_call("/deployments",token)["deployments"][0]["versions"]
+            require(len(restored)==1 and restored[0]["version_id"]==previous,"Rollback not verified")
+            raise RuntimeError("Post-deployment verification failed; previous preview version restored")
+        raise RuntimeError("Deployment failed or changed concurrently; inspect preview before retry")
     print("Preview candidate version:",version,"prior:",previous)
 if __name__=="__main__":
     require(os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_REF")==BRANCH and os.environ.get("GITHUB_EVENT_NAME")=="push","Wrong workflow context")
