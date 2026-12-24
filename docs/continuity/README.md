@@ -1,0 +1,2 @@
+# Nexus continuity — start here
+Read [current state](PROJECT_STATE.md), [workstreams](WORKSTREAMS.md), [decisions](DECISIONS.md), [published ledger](RELEASE_HISTORY.md), [regression catalogue](REGRESSION.md) and [operating model](../product/NEXUS_DEVELOPMENT_CONTROL_CENTRE.md) after refreshing GitHub main. Original full history and PR176 are [preserved here](archive/2026-12-23-phase1/README.md). Snapshot is not live state. No automatic app release or loosened safety rules. 
