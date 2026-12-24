@@ -245,6 +245,20 @@ jobs:
       - name: Prepare final fictional-only host bundle (never deploy)
         if: always() && needs.source-validation.result == 'success'
         run: python3 tools/nexus_host_preview.py final
+      - name: Package final authenticated Worker candidate (no credentials or deployment)
+        if: needs.source-validation.result == 'success' && needs.browser-qa.result == 'success'
+        run: |
+          python3 tools/nexus_worker_candidate.py
+          python3 -m zipfile -e dist/Nexus-qualified-worker-candidate.zip worker-candidate
+          node tools/validate-worker-candidate.mjs worker-candidate
+      - name: Retain isolated Worker candidate separately from LIVE and QA evidence
+        if: needs.source-validation.result == 'success' && needs.browser-qa.result == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexus-qualified-worker-candidate
+          path: dist/Nexus-qualified-worker-candidate.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload demo, live ZIP, manifest and QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -262,4 +276,5 @@ jobs:
           test "$SOURCE_RESULT" = success
           test "$BROWSER_RESULT" = success
           test -f dist/Nexus-browser-qualification.json
+          test -f dist/Nexus-qualified-worker-candidate.zip
           node -e "const r=require('./dist/Nexus-browser-qualification.json'); if(!r.pass || r.reportedTests !== r.expectedTests) process.exit(1)"

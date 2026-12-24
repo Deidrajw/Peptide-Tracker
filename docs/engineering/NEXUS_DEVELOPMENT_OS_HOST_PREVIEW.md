@@ -16,3 +16,6 @@ Seven unit cases PASS locally. Read completed known workflow run/job timestamps 
 4. Revisit module refactor after PR175/178/184 owner coordination. No runtime code moved here; existing contract checks remain. GitHub Projects board access still unverified. Roadmap not fully complete.
 
 ONE NEXT ACTION: qualify new exact head and inspect host smoke + private scorecard artifacts, then seek scoped approval for separate authenticated preview hosting. Do not merge/deploy without separate approval.
+
+## 2026-12-24 continuation
+Separate preview deployed and authenticated; see `NEXUS_DEVELOPMENT_OS_PREVIEW_AUTOMATION.md` for latest checkpoint, automatic candidate packaging and promotion boundary. Previous history above retained.
