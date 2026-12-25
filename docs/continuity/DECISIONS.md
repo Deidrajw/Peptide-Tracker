@@ -25,3 +25,6 @@ One narrowly scoped presentation helper extraction; classic script order retaine
 
 ## 2026-12-25 — Phase 4B
 Continue one draft PR191 with fast-forward commits; avoid overlapping draft proliferation. Reuse the presentation-only module rather than introduce more script requests; preserve exact markup. Current open PRs #175 onward discovered dynamically; older open PRs historical unless current/reactivated, not closed. Incomplete coordination scans must report PARTIAL. Publication and adoption remain separately gated.
+
+## 2026-12-25 — Phase 4 finite exit
+No perpetual extraction. Adopt only one exact integrated PR with explicit release authorization. Prepare pending v0.9.27-beta.7.1 to distinguish from published beta.7 and independent Quick Plans beta.8 development. Prior publication is retained; generated metadata must be reconciled in future feature work. PR191-only baseline guard does not pin all feature branches. No closure/merge/deploy approved.

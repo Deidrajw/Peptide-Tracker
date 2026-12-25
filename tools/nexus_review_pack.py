@@ -25,7 +25,8 @@ def module_contract(live):
     expected=numbered[:3]+bridges+numbered[3:6]+["assets/js/nexus-compound-presentation.js"]+numbered[6:]
     need(scripts==expected, "Application script order changed; review the module contract explicitly")
     need(styles==["assets/css/"+n+".css" for n in ("nexus","nexus-disclosures","nexus-contrast","nexus-hybrid-preview")], "Application stylesheet order changed")
-    need(set(scripts+styles).issubset(names), "Missing source module")
+    icons=["assets/icons/nexus-icon-"+size+".png" for size in ("180","192","512","1024")]
+    need(names==["index.html"]+styles+scripts+icons,"LIVE inventory differs from exact approved source contract")
     return {"script_order":scripts,"stylesheet_order":styles,
             "files":[{"path":n,"bytes":len(live.read(n)),"sha256":digest(live.read(n))} for n in names],
             "note":"Static load-order and file contract only; not proof of semantic isolation or clinical safety."}

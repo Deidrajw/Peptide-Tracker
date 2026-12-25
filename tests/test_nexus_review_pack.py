@@ -13,15 +13,17 @@ class ReviewTests(unittest.TestCase):
         bridges=["assets/js/"+n+".js" for n in ("nexus-preparation-ledger","nexus-preparation-bridge","nexus-formulation-stock","nexus-prepared-dose-transaction","nexus-write-coordinator","nexus-historical-reconciliation")]
         self.scripts=numbered[:3]+bridges+numbered[3:6]+["assets/js/nexus-compound-presentation.js"]+numbered[6:]
         self.styles=["assets/css/"+n+".css" for n in ("nexus","nexus-disclosures","nexus-contrast","nexus-hybrid-preview")]
+        self.icons=["assets/icons/nexus-icon-"+n+".png" for n in ("180","192","512","1024")]
         self.live()
-        self.manifest={"version":self.v,"source_commit":self.head,"live_files":["index.html"]+self.scripts+self.styles,**self.names}
+        self.manifest={"version":self.v,"source_commit":self.head,"live_files":["index.html"]+self.styles+self.scripts+self.icons,**self.names}
         self.mp=self.d/f"Nexus_{self.v}_BUILD_MANIFEST.json"; self.mp.write_text(json.dumps(self.manifest))
         self.qa={"source":{"head":self.head,"checkout":self.checkout,"runId":"1","attempt":"1"},"pass":True,"expectedTests":24,"reportedTests":24,"errors":[],"reports":[{"shard":"writer","results":[{"script":str(i),"status":"PASS","durationMs":10} for i in range(24)]}]}
         self.qp=self.d/"Nexus-browser-qualification.json";self.qp.write_text(json.dumps(self.qa))
-    def live(self,order=None,extra=None):
+    def live(self,order=None,extra=None,missing=None):
         with zipfile.ZipFile(self.d/self.names["live_zip"],"w") as z:
             z.writestr("index.html","".join(f'<script src="{n}"></script>' for n in (order or self.scripts))+"".join(f'<link rel="stylesheet" href="{n}">' for n in self.styles))
-            for n in self.scripts+self.styles:z.writestr(n,"test")
+            for n in self.styles+self.scripts+self.icons:
+                if n!=missing:z.writestr(n,"test")
             if extra:z.writestr(extra,"bad")
     def runpack(self,stage="early"):return pack(self.d,self.head,self.checkout,"1","1",stage,{"status":"BLOCKED","overlaps":[]})
     def test_early_is_not_qualified(self):
@@ -44,6 +46,14 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.runpack()
     def test_traversal(self):
         self.live(extra="../bad")
+        with self.assertRaises(ValueError):self.runpack()
+    def test_extra_safe_path_rejected_even_if_manifest_matches(self):
+        self.live(extra="private.txt")
+        self.manifest["live_files"].append("private.txt");self.mp.write_text(json.dumps(self.manifest))
+        with self.assertRaises(ValueError):self.runpack()
+    def test_missing_icon_rejected_even_if_manifest_matches(self):
+        self.live(missing=self.icons[0])
+        self.manifest["live_files"].remove(self.icons[0]);self.mp.write_text(json.dumps(self.manifest))
         with self.assertRaises(ValueError):self.runpack()
     def test_demo_mismatch(self):
         (self.d/self.names["standalone_demo"]).write_bytes(self.demo+b"other")

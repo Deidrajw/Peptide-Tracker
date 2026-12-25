@@ -23,3 +23,6 @@ See [module boundary checkpoint](../engineering/NEXUS_PHASE4_MODULE_BOUNDARY.md)
 
 ## 2026-12-25 — Phase 4B continuation
 Main 06b6a415 unchanged; PR191 prior ff796eac qualified 9/9 + 24/24 browser and 4/4 loopback. Same draft now moves one additional read-only disclosure renderer, no new script request, and automatically discovers active PR overlap. Full [adoption route](../engineering/NEXUS_DEVELOPMENT_OS_ADOPTION.md). Next action: qualify the new exact head and validate coordination report. Existing feature drafts untouched. No release approval.
+
+## 2026-12-25 — Finite Phase 4 exit, versioned adoption rehearsal
+PR191 continues from qualified e17c74bb (9/9 workflows, 24/24 browser, 4/4 fictional loopback, artifact 17859992530). See [finite exit and adoption criteria](../engineering/NEXUS_DEVELOPMENT_OS_EXIT_AND_ADOPTION.md). Draft v0.9.27-beta.7.1 pending, previous beta.7 publication archived with evidence. No new UI layout or data/permission change. Local 41 Python, 18 readiness, exact helper contracts, 28-file source and offline CRC, strict release gate passed. New exact-head CI pending; no new iPhone acceptance. No merge/deploy/preview promotion or publication approval. Stop Phase 4 engineering once A1–A7 verified; then explicit adoption approval required.

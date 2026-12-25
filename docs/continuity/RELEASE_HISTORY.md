@@ -14,3 +14,6 @@ PR190 exact-head 52584b76 six workflows PASS, read-only Cloudflare baseline pari
 
 ## 2026-12-25 — Phase 4B engineering checkpoint, not release
 PR191 ff796eac qualification 9/9, 24/24 browser; exact final artifact 17860155947. Subsequent draft continues presentation extraction and coordination discovery. No version change, publication, merge or preview promotion.
+
+## 2026-12-25 — Pending engineering maintenance candidate
+Prior e17c74bb qualified 9/9, 24/24, final artifact 17859992530. New pending v0.9.27-beta.7.1 on PR191; beta.7 published history moved into canonical ledger using existing verified publication evidence. Not released; actual publication date/commit null. No production or preview changes.

@@ -89,6 +89,14 @@ jobs:
           else
             node tools/check-release-readiness.mjs --production
           fi
+      # A finite, exact baseline adoption check for PR191; later feature work is not pinned.
+      - name: Qualify Phase 4 adoption boundary and strict pending release preparation
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 191
+        env:
+          NEXUS_RELEASE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 tools/nexus_phase4_acceptance.py --base "$NEXUS_RELEASE_BASE" --output dist/Nexus-phase4-adoption-evidence.json
+          node tools/check-release-readiness.mjs --production
       - name: Verify Pages integrity checker against local source (NOT live deployment)
         run: python3 tools/verify-pages.py --smoke
       - name: Compare primary Cloudflare Pages files with source (required after merge)

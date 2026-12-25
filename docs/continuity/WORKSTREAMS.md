@@ -22,3 +22,6 @@ Snapshot 2026-12-24 against main `06b6a415d5992e94c5ac2f7eb30629f4b1f61214`. Lin
 
 ## 2026-12-25 — engineering overlap route
 PR191 ff796eac (prior qualified 9/9) already contains all 45 unique changed paths from PR185–190; 37 exact latest-owner blobs, eight intentional adaptations. Continue PR191 as one draft; preserve all predecessors and feature PRs. PR184 runtime overlap only index.html; clean text-level rehearsal preserves title, not combined QA. Dynamic review pack discovers open PRs #175 onward plus current; old drafts retained; PARTIAL on incomplete evidence. See [adoption route](../engineering/NEXUS_DEVELOPMENT_OS_ADOPTION.md).
+
+## 2026-12-25 — Adoption gate
+PR191 stays single integrated draft; candidate v0.9.27-beta.7.1 pending. Quick Plans PR184 now also overlaps generated release files; future rebase must reconcile publication ledger and rerun exact feature checks. No other branches updated. See [finite adoption packet](../engineering/NEXUS_DEVELOPMENT_OS_EXIT_AND_ADOPTION.md).

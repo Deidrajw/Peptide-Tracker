@@ -39,3 +39,6 @@
 
 ## 2026-12-25 — Phase 4B (same draft PR191)
 Prior qualified head ff796eac is preserved as parent; all nine workflows and 24 browser checks passed. Move the unchanged compact/expanded Today disclosure markup helper from JS07 into renamed compound-presentation module, before JS07. Byte-exact reconstruction of original JS07 and exact old icon bytes; no new script request or visual redesign. Four static disclosure call sites (two compact, two expanded), both label and SVG markup pinned, seven input cases with repeats, VM denies global state/DOM/network/storage. Existing icon and compound-history contracts pass. Local 26 Python tests and 18/18 release readiness tests pass; 28 LIVE files byte-match, offline CRC/HTML match. Exact new-head CI and physical device not yet qualified. See [adoption and coordination](NEXUS_DEVELOPMENT_OS_ADOPTION.md). No new deployment or approval.
+
+## 2026-12-25 — Finite completion
+[Exit criteria](NEXUS_DEVELOPMENT_OS_EXIT_AND_ADOPTION.md) supersede further extraction. Scoped guard pins protected runtime and history only for adoption PR191; future feature development remains independent. Local actual baseline proof and strict pending release preparation pass. New CI pending. Stop extracting additional code when exact evidence passes.

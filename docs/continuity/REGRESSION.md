@@ -32,3 +32,6 @@ Local PASS: byte-identical recombination, exact icon SVG contracts, unsupported 
 
 ## 2026-12-25 — Phase 4B
 Prior ff796eac 9/9 CI, 24/24 browser, 4/4 loopback. New candidate local: exact disclosure markup (seven repeat input cases, four consumers, isolated globals), original icon/history contracts, 26 Python tests including seven coordination cases, 18 readiness tests, 28/28 source ZIP and offline HTML/CRC. Fresh CI pending; no physical iPhone claim.
+
+## 2026-12-25 — Phase 4 exit validation
+Local 41 Python tests including exact source scope, archive rejection, pending release/history checks and package missing/extra file rejection; 18 readiness tests; icon/disclosure/status contracts, 28-source package CRC and strict release preparation pass. PR191-only exact baseline guard scoped to all asset/release paths, exact JS02 generated block boundary, eight historical archive blobs. New exact CI and physical device pending.

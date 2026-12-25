@@ -1,39 +1,31 @@
 {
-  "version": "v0.9.27-beta.7",
+  "version": "v0.9.27-beta.7.1",
   "channel": "beta",
   "publication": {
-    "status": "published",
-    "publishedAt": "2026-12-23T21:10:10.430Z",
-    "commit": "397c0abdf783ad661e90c928f333181ff4c91d14",
+    "status": "pending",
+    "publishedAt": null,
+    "commit": null,
     "webUrl": "https://nexuspeplog.pages.dev/"
   },
   "source": {
-    "baselineMainCommit": "657ad6a8f1de534f337c74420bb5f45d89bc2e6a",
-    "pullRequest": 181,
-    "mergedAppCommit": "397c0abdf783ad661e90c928f333181ff4c91d14"
+    "baselineMainCommit": "06b6a415d5992e94c5ac2f7eb30629f4b1f61214",
+    "pullRequest": 191,
+    "mergedAppCommit": null
   },
-  "headline": "Find a name that fits your protocol",
+  "headline": "A more maintainable foundation for Nexus",
   "changes": [
     {
-      "key": "optional-protocol-naming",
-      "title": "Suggest protocol names",
-      "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name.",
-      "screen": "Protocol builder / Review",
-      "kind": "ux"
-    },
-    {
-      "key": "editable-protocol-name",
-      "title": "Keep names under your control",
-      "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.",
-      "screen": "Protocol builder / Review",
-      "kind": "ux"
+      "key": "development-os-maintenance",
+      "title": "Internal reliability and maintenance",
+      "detail": "Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.",
+      "screen": "App-wide",
+      "kind": "maintenance"
     }
   ],
-  "dataImpact": "No migration, automatic schedule changes, dosing advice, inventory changes, or new storage keys. Existing explicit draft save and user data remain protected. Suggestions are local and optional. Isolated demo uses fictional data.",
+  "dataImpact": "No migration, data repair, change to dosing calculations, inventory balances, protocol schedules, or existing storage keys. Existing explicit user-confirmed actions remain unchanged. Full-app DEMO remains fictional and isolated.",
   "limitations": [
-    "Physical iPhone user-reported 7/7 PASS on application source 1d5f7b3f before metadata-only version bump. VoiceOver and real-data acceptance not tested.",
-    "Quick Plans #179, pause/persistence PR178 and multi-source PR175 remain separate, unreleased workstreams.",
-    "Exact versioned candidate 9/9 GitHub CI PASS; Cloudflare merged-source parity 16/16 PASS (workflow #51438790649) and independent LIVE package parity 27/27 PASS. Final publication metadata parity requires separate verification."
+    "Draft candidate only; not published or approved for merge. Exact candidate CI and physical-device acceptance must be verified separately.",
+    "Quick Plans PR184, pause/persistence PR178 and multi-source PR175 remain separate. Generated release metadata must be reconciled if a feature branch lands later."
   ],
   "privacyChanged": false,
   "permissionsChanged": false
