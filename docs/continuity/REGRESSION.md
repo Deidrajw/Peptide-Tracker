@@ -29,3 +29,6 @@ Phase 1 candidate. Historical case details, results and failures are preserved b
 
 ## 2026-12-25 — Phase 4 module rehearsal
 Local PASS: byte-identical recombination, exact icon SVG contracts, unsupported inputs, no state access, compound history, 19 Python tests, 28/28 source ZIP and offline HTML/CRC, wrong script order rejected. Exact-head comprehensive browser, WebKit, and mobile report pending; physical iPhone new candidate not tested. Existing physical preview acceptance applies only to cc154d7d.
+
+## 2026-12-25 — Phase 4B
+Prior ff796eac 9/9 CI, 24/24 browser, 4/4 loopback. New candidate local: exact disclosure markup (seven repeat input cases, four consumers, isolated globals), original icon/history contracts, 26 Python tests including seven coordination cases, 18 readiness tests, 28/28 source ZIP and offline HTML/CRC. Fresh CI pending; no physical iPhone claim.

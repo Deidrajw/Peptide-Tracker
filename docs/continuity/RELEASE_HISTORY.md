@@ -11,3 +11,6 @@ No new production release in Phase 1. Record future release version, app SHA, ap
 
 ## 2026-12-25 — Engineering rehearsal, not a release
 PR190 exact-head 52584b76 six workflows PASS, read-only Cloudflare baseline parity 27/27. Integrated module rehearsal builds 28-file source candidate from beta.7 without changing production. No merge, publication or release designation.
+
+## 2026-12-25 — Phase 4B engineering checkpoint, not release
+PR191 ff796eac qualification 9/9, 24/24 browser; exact final artifact 17860155947. Subsequent draft continues presentation extraction and coordination discovery. No version change, publication, merge or preview promotion.

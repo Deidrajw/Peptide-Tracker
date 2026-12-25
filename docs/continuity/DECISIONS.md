@@ -22,3 +22,6 @@ Append only genuinely new, explicit decisions with date, approval scope and issu
 
 ## 2026-12-25 — Rehearse before adoption
 One narrowly scoped presentation helper extraction; classic script order retained, no new build framework. Combined rehearsal does not supersede or authorize merging PR189/190. Version unchanged for internal qualification only; strict production release gate remains blocked until an approved candidate version and notes. Historical archives are preserved.
+
+## 2026-12-25 — Phase 4B
+Continue one draft PR191 with fast-forward commits; avoid overlapping draft proliferation. Reuse the presentation-only module rather than introduce more script requests; preserve exact markup. Current open PRs #175 onward discovered dynamically; older open PRs historical unless current/reactivated, not closed. Incomplete coordination scans must report PARTIAL. Publication and adoption remain separately gated.

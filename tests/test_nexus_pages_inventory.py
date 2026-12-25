@@ -50,9 +50,9 @@ class PagesInventoryTests(unittest.TestCase):
         self.assertEqual(len(expected), 27)
 
     def test_additional_module_is_included(self):
-        new = "assets/js/nexus-compound-menu-icon.js"
+        new = "assets/js/nexus-compound-presentation.js"
         self.file(new)
-        self.scripts.insert(self.scripts.index("assets/js/08-nexus.js"), new)
+        self.scripts.insert(self.scripts.index("assets/js/07-nexus.js"), new)
         self.index()
         self.assertIn(new, pages.source_inventory(self.root))
         self.assertEqual(len(pages.source_inventory(self.root)), 28)
@@ -87,9 +87,9 @@ class PagesInventoryTests(unittest.TestCase):
             pages.source_inventory(self.root)
 
     def test_stale_previously_omitted_asset_rejected(self):
-        new = "assets/js/nexus-compound-menu-icon.js"
+        new = "assets/js/nexus-compound-presentation.js"
         self.file(new)
-        self.scripts.insert(self.scripts.index("assets/js/08-nexus.js"), new)
+        self.scripts.insert(self.scripts.index("assets/js/07-nexus.js"), new)
         self.index()
         hosted = Path(self.tmp.name) / "hosted"
         shutil.copytree(self.root, hosted)

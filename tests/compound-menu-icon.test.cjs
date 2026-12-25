@@ -9,13 +9,13 @@ const root = process.env.NEXUS_CHARACTERIZATION_ROOT || path.resolve(__dirname, 
 const jsDir = path.join(root, 'assets/js');
 const owner = '08-nexus.js';
 const source = fs.readFileSync(path.join(jsDir, owner), 'utf8');
-const moduleOwner = 'nexus-compound-menu-icon.js';
+const moduleOwner = 'nexus-compound-presentation.js';
 const helper = fs.readFileSync(path.join(jsDir, moduleOwner), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="assets\/js\/([^"]+)"><\/script>/g)].map(m => m[1]);
 assert.equal(scripts.length, 19, 'Exactly 19 ordered app scripts');
 assert.equal(scripts.filter(x => x === moduleOwner).length, 1, 'Module loaded once');
-assert.equal(scripts.indexOf(moduleOwner) + 1, scripts.indexOf(owner), 'Load module immediately before consumer');
+assert.equal(scripts.indexOf(moduleOwner) + 1, scripts.indexOf('07-nexus.js'), 'Load module immediately before first consumer');
 
 // Execute the actual isolated function with no application dependencies.
 // Explicitly deny browser/state access even if a later refactor introduces it.
@@ -53,7 +53,7 @@ for (const [kind, shape] of Object.entries(shapes)) {
 for (const kind of ['', 'unknown', 'CALENDAR', undefined, null, '<img src=x onerror=alert(1)>']) {
   assert.equal(render(kind), prefix + suffix, 'Ordinary unsupported key must not emit input');
 }
-assert.deepEqual(Object.getOwnPropertyNames(context).sort(), [...initialGlobals, 'nxCompoundMenuIcon'].sort(), 'No leaked globals');
+assert.deepEqual(Object.getOwnPropertyNames(context).sort(), [...initialGlobals, 'nxCompoundMenuIcon', 'nxTodayDisclosureInner'].sort(), 'No leaked globals');
 
 // Verify the five existing static call sites and their action hooks. Keep
 // presentation and action ownership separate: this is not a click test.
@@ -89,3 +89,29 @@ assert.equal(references.length, 6, 'One definition + five static references; rev
 assert.ok(references.filter(item => item.file === owner).length === 5 && references.filter(item => item.file === moduleOwner).length === 1, 'Unexpected cross-module consumer');
 assert.ok(references.find(item => item.file === moduleOwner).line.includes('function nxCompoundMenuIcon(kind)'));
 console.log('PASS: 6 exact SVGs, 6 repeat calls, 6 unsupported inputs, isolated globals, 5 static action hooks and complete JS call-site inventory');
+
+// Phase 4B: independently pinned exact collapsed and expanded markup.
+// Same VM denies DOM, state, network and storage access. The function is read-only.
+const disclosure = expanded => {
+  context.expanded = expanded;
+  try { return vm.runInContext('nxTodayDisclosureInner(expanded)', context, { timeout: 1000 }); }
+  finally { delete context.expanded; }
+};
+const collapsed = '<span class="nx-today-disclosure-text">View details</span><svg class="nx-today-disclosure-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const expanded = '<span class="nx-today-disclosure-text">Hide details</span><svg class="nx-today-disclosure-icon nx-today-disclosure-icon-up" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+for (const [input,expected] of [[false,collapsed],[true,expanded],[undefined,collapsed],[0,collapsed],['',collapsed],[1,expanded],['<img src=x>',expanded]]) {
+  assert.equal(disclosure(input),expected);
+  assert.equal(disclosure(input),expected);
+}
+const disclosureRefs=[];
+for(const file of fs.readdirSync(jsDir).filter(n=>n.endsWith('.js')).sort()){
+  for(const line of fs.readFileSync(path.join(jsDir,file),'utf8').split('\n')){
+    for(const _ of line.matchAll(/\bnxTodayDisclosureInner\b/g)) disclosureRefs.push({file,line});
+  }
+}
+assert.equal(disclosureRefs.length,5,'One definition plus four static disclosure references');
+assert.equal(disclosureRefs.filter(x=>x.file===moduleOwner&&x.line.includes('function nxTodayDisclosureInner(expanded)')).length,1);
+assert.equal(disclosureRefs.filter(x=>x.file==='07-nexus.js'&&x.line.includes('nxTodayDisclosureInner(false)')&&x.line.includes('nx-compact-disclosure')).length,2);
+assert.equal(disclosureRefs.filter(x=>x.file===owner&&x.line.includes('nxTodayDisclosureInner(true)')&&x.line.includes('compound-collapse-btn')&&x.line.includes('min-height:44px')).length,2);
+assert.deepEqual(Object.getOwnPropertyNames(context).sort(), [...initialGlobals,'nxCompoundMenuIcon','nxTodayDisclosureInner'].sort());
+console.log('PASS: exact collapsed/expanded markup, 7 deterministic input cases, four call sites, action hooks, isolated globals');

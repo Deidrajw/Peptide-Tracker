@@ -20,3 +20,6 @@ Updated 2026-12-24 | Integrated Development OS 2.0 rehearsal candidate; not adop
 
 ## 2026-12-25 — Phase 4 extraction rehearsal
 See [module boundary checkpoint](../engineering/NEXUS_PHASE4_MODULE_BOUNDARY.md). New integrated draft based on PR189 plus PR190 hardening; independent of existing branches. Main and published version unchanged. Next action: verify six exact-head workflows and matching 28-file candidate artifact before further extraction. No production release approval.
+
+## 2026-12-25 — Phase 4B continuation
+Main 06b6a415 unchanged; PR191 prior ff796eac qualified 9/9 + 24/24 browser and 4/4 loopback. Same draft now moves one additional read-only disclosure renderer, no new script request, and automatically discovers active PR overlap. Full [adoption route](../engineering/NEXUS_DEVELOPMENT_OS_ADOPTION.md). Next action: qualify the new exact head and validate coordination report. Existing feature drafts untouched. No release approval.

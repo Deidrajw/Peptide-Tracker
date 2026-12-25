@@ -11,7 +11,7 @@ class ReviewTests(unittest.TestCase):
         with zipfile.ZipFile(self.d/self.names["offline_demo_zip"],"w") as z:z.writestr("index.html",self.demo);z.writestr("README_OPEN_FIRST.txt","open")
         numbered=[f"assets/js/{i:02}-nexus.js" for i in range(1,13)]
         bridges=["assets/js/"+n+".js" for n in ("nexus-preparation-ledger","nexus-preparation-bridge","nexus-formulation-stock","nexus-prepared-dose-transaction","nexus-write-coordinator","nexus-historical-reconciliation")]
-        self.scripts=numbered[:3]+bridges+numbered[3:7]+["assets/js/nexus-compound-menu-icon.js"]+numbered[7:]
+        self.scripts=numbered[:3]+bridges+numbered[3:6]+["assets/js/nexus-compound-presentation.js"]+numbered[6:]
         self.styles=["assets/css/"+n+".css" for n in ("nexus","nexus-disclosures","nexus-contrast","nexus-hybrid-preview")]
         self.live()
         self.manifest={"version":self.v,"source_commit":self.head,"live_files":["index.html"]+self.scripts+self.styles,**self.names}
@@ -52,4 +52,43 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(overlaps([{"number":1,"paths":["a","b"]},{"number":2,"paths":["b","c"]}]),[{"prs":[1,2],"paths":["b"]}])
     def test_no_token(self):
         self.assertEqual(workstreams("owner/repo",None,0)["status"],"BLOCKED")
+class CoordinationTests(unittest.TestCase):
+    def row(self,n,h="a"*40):
+        return {"number":n,"state":"open","head":{"sha":h},"base":{"sha":"b"*40},"changed_files":1,"draft":True}
+    def fake(self,rows,change=False,missing=False):
+        by={r["number"]:r for r in rows};lists=[0]
+        def get(path):
+            if path.startswith("/pulls?"):
+                lists[0]+=1
+                return rows+[self.row(250)] if change and lists[0]>1 else rows
+            n=int(path.split("/")[2])
+            if "/files?" in path:
+                return [] if missing else [{"filename":"index.html"}]
+            return by[n]
+        return get
+    def test_discovers_new_prs_and_excludes_historical(self):
+        rows=[self.row(n) for n in (169,175,190,191,200)]
+        report=inspect_workstreams(self.fake(rows),191)
+        self.assertEqual(report["status"],"OBSERVED")
+        self.assertEqual([p["number"] for p in report["prs"]],[175,190,191,200])
+        self.assertEqual(len(report["overlaps"]),6)
+    def test_older_current_can_be_reactivated(self):
+        report=inspect_workstreams(self.fake([self.row(169),self.row(175)]),169)
+        self.assertEqual([p["number"] for p in report["prs"]],[169,175])
+    def test_list_changes_report_partial(self):
+        self.assertEqual(inspect_workstreams(self.fake([self.row(191)],change=True),191)["status"],"PARTIAL")
+    def test_missing_files_report_partial(self):
+        self.assertEqual(inspect_workstreams(self.fake([self.row(191)],missing=True),191)["status"],"PARTIAL")
+    def test_discovery_error_report_partial(self):
+        def broken(_):raise OSError("offline")
+        self.assertEqual(inspect_workstreams(broken,191)["status"],"PARTIAL")
+    def test_current_missing_report_partial(self):
+        self.assertEqual(inspect_workstreams(self.fake([self.row(175)]),191)["status"],"PARTIAL")
+    def test_pagination_and_truncation(self):
+        rows=[self.row(n) for n in range(300,200,-1)]
+        def paged(p):return rows if p.endswith("page=1") else [self.row(200)]
+        self.assertEqual(len(discover_open_workstreams(paged,200)),101)
+        def never_ends(p):
+            page=int(p.split("page=")[-1]);return [self.row(n) for n in range(page*1000,page*1000+100)]
+        with self.assertRaises(ValueError):discover_open_workstreams(never_ends,191)
 if __name__=="__main__":unittest.main()

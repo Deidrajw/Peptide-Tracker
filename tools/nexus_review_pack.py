@@ -4,7 +4,10 @@ from urllib.request import Request, urlopen
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 VERSION = re.compile(r"^v\d+\.\d+\.\d+(?:-[a-z][a-z0-9.-]*)?$")
-ACTIVE = (175, 178, 184, 176, 185, 186)
+# Current Development OS workstream epoch. Older open drafts are historical
+# unless explicitly reactivated; include the current PR regardless of number.
+ACTIVE_EPOCH_START = 175
+DISCOVERY_PAGE_CAP = 10
 def digest(b): return hashlib.sha256(b).hexdigest()
 def need(ok, message):
     if not ok: raise ValueError(message)
@@ -19,7 +22,7 @@ def module_contract(live):
     styles=re.findall(r'<link rel="stylesheet" href="(assets/css/[^"]+)"\s*>',index)
     numbered=[f"assets/js/{i:02}-nexus.js" for i in range(1,13)]
     bridges=["assets/js/"+n+".js" for n in ("nexus-preparation-ledger","nexus-preparation-bridge","nexus-formulation-stock","nexus-prepared-dose-transaction","nexus-write-coordinator","nexus-historical-reconciliation")]
-    expected=numbered[:3]+bridges+numbered[3:7]+["assets/js/nexus-compound-menu-icon.js"]+numbered[7:]
+    expected=numbered[:3]+bridges+numbered[3:6]+["assets/js/nexus-compound-presentation.js"]+numbered[6:]
     need(scripts==expected, "Application script order changed; review the module contract explicitly")
     need(styles==["assets/css/"+n+".css" for n in ("nexus","nexus-disclosures","nexus-contrast","nexus-hybrid-preview")], "Application stylesheet order changed")
     need(set(scripts+styles).issubset(names), "Missing source module")
@@ -33,18 +36,35 @@ def overlaps(items):
             paths=sorted(set(a["paths"])&set(b["paths"]))
             if paths: result.append({"prs":[a["number"],b["number"]],"paths":paths})
     return result
-def workstreams(repo, token, current):
-    if not token or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo or ""):
-        return {"status":"BLOCKED","reason":"No scoped GitHub read token/repository","prs":[],"overlaps":[]}
-    def get(rel):
-        with urlopen(Request("https://api.github.com/repos/"+repo+rel,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","User-Agent":"nexus-review-pack"}),timeout=12) as r:
-            return json.load(r)
+def discover_open_workstreams(get, current):
+    """Bounded read-only open-PR discovery; never silently truncate the list."""
+    found={}
+    seen=set()
+    for page in range(1,DISCOVERY_PAGE_CAP+1):
+        batch=get(f"/pulls?state=open&sort=created&direction=desc&per_page=100&page={page}")
+        need(isinstance(batch,list) and len(batch)<=100,"Invalid open-PR page")
+        for p in batch:
+            n=p["number"]
+            need(type(n) is int and n>0 and n not in seen and p["state"]=="open","Invalid or duplicated open PR")
+            seen.add(n)
+            if n>=ACTIVE_EPOCH_START or n==current:
+                h,b=p["head"]["sha"],p["base"]["sha"]
+                need(SHA.fullmatch(h) and SHA.fullmatch(b),"Invalid discovery source identity")
+                found[n]=(h,b)
+        if len(batch)<100:
+            return found
+    raise ValueError("Open PR discovery page cap exceeded")
+def inspect_workstreams(get,current):
     rows=[]; errors=[]
-    for number in sorted(set(ACTIVE)|({current} if current else set())):
+    try:
+        snapshot=discover_open_workstreams(get,current)
+        if current: need(current in snapshot,"Current PR missing from open list")
+    except Exception as e:
+        return {"status":"PARTIAL","errors":[f"Discovery: {type(e).__name__}"],"prs":[],"overlaps":[]}
+    for number,identity in sorted(snapshot.items()):
         try:
             p=get(f"/pulls/{number}")
-            need(SHA.fullmatch(p["head"]["sha"]), "Invalid head")
-            if p["state"]!="open": continue
+            need(p["state"]=="open" and (p["head"]["sha"],p["base"]["sha"])==identity,"PR changed after discovery")
             need(p["changed_files"]<=3000,"GitHub file list cap exceeded")
             files=[]
             for page in range(1,32):
@@ -52,12 +72,24 @@ def workstreams(repo, token, current):
                 files+=batch
                 if len(batch)<100: break
             q=get(f"/pulls/{number}")
-            need(q["head"]["sha"]==p["head"]["sha"] and q["base"]["sha"]==p["base"]["sha"] and len(files)==p["changed_files"],"PR changed during inspection or file list incomplete")
+            need(q["state"]=="open" and (q["head"]["sha"],q["base"]["sha"])==identity and len(files)==p["changed_files"]==q["changed_files"],"PR changed during inspection or file list incomplete")
+            need(len({f["filename"] for f in files})==len(files),"Duplicate file list")
             paths=sorted({v for f in files for v in (f["filename"],f.get("previous_filename")) if v})
-            rows.append({"number":number,"head":p["head"]["sha"],"base":p["base"]["sha"],"paths":paths,"draft":p["draft"]})
+            rows.append({"number":number,"head":identity[0],"base":identity[1],"paths":paths,"draft":p["draft"]})
         except Exception as e:
             errors.append(f"PR {number}: {type(e).__name__}")
-    return {"status":"PARTIAL" if errors else "OBSERVED","errors":errors,"prs":rows,"overlaps":overlaps(rows),"scope":"Tracked active PRs and current candidate only. File overlap is a coordination signal, not proof of a merge conflict. No branches edited."}
+    try:
+        need(discover_open_workstreams(get,current)==snapshot,"Active PR set or source changed during review")
+    except Exception as e:
+        errors.append(f"Recheck: {type(e).__name__}")
+    return {"status":"PARTIAL" if errors else "OBSERVED","errors":errors,"prs":rows,"overlaps":overlaps(rows),"scope":"All open PRs #175 onward plus current; older drafts historical unless reactivated. File overlap is a coordination signal, not proof of a merge conflict. No branches edited."}
+def workstreams(repo, token, current):
+    if not token or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo or ""):
+        return {"status":"BLOCKED","reason":"No scoped GitHub read token/repository","prs":[],"overlaps":[]}
+    def get(rel):
+        with urlopen(Request("https://api.github.com/repos/"+repo+rel,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","User-Agent":"nexus-review-pack"}),timeout=12) as r:
+            return json.load(r)
+    return inspect_workstreams(get,current)
 def pack(dist, head, checkout, run, attempt, stage, coordination):
     need(SHA.fullmatch(head) and SHA.fullmatch(checkout),"Invalid source identity")
     manifests=list(dist.glob("Nexus_*_BUILD_MANIFEST.json"))
