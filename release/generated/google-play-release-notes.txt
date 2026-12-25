@@ -1,3 +1,2 @@
-Find a name that fits your protocol
-- Suggest protocol names: Open naming suggestions at Review and choose from three styles, or retain your own name.
-- Keep names under your control: Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.
+A more maintainable foundation for Nexus
+- Internal reliability and maintenance: Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.
