@@ -1,41 +1,69 @@
 {
-  "version": "v0.9.27-beta.6",
+  "version": "v0.9.27-beta.7.1",
   "channel": "beta",
   "publicationStatus": "published",
-  "publishedAt": "2026-11-21T07:19:54Z",
-  "title": "Keep historical blend inventory diagnostics in the background",
+  "publishedAt": "2026-12-25T17:58:11.565Z",
+  "title": "A more maintainable foundation for Nexus",
   "changes": [
     {
-      "key": "background-first-historical-reader",
-      "title": "Remove routine historical inventory audit from Vial Actions",
-      "detail": "Historical blend source evidence is assessed internally without showing an Inventory needs review task or asking users to manually audit old dose records.",
-      "screen": "Stash / Vial Actions",
-      "kind": "ux"
-    },
-    {
-      "key": "fail-closed-source-evidence",
-      "title": "Preserve unknown historical physical amounts",
-      "detail": "Missing or mismatched source allocations remain unresolved; the read-only evidence engine never infers physical stock, reopens vials, rewrites historical doses or changes balances.",
-      "screen": "Stash / Inventory / Dose history",
-      "kind": "safety"
-    },
-    {
-      "key": "protected-regressions",
-      "title": "Retain Deadpool and BAC-water accounting safeguards",
-      "detail": "The released exact-vial automatic-finish and per-vial BAC-water workflows remain unchanged and passed fictional full-app, writer, mobile, WebKit and next-day regression checks.",
-      "screen": "Stash / Log Dose / Prepare Dose",
-      "kind": "test"
+      "key": "development-os-maintenance",
+      "title": "Internal reliability and maintenance",
+      "detail": "Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.",
+      "screen": "App-wide",
+      "kind": "maintenance"
     }
   ],
-  "dataImpact": "No migration, automatic stock correction, historical inventory reconciliation, reattribution, vial reopening or overwrite. Existing localStorage key peptide-tracker-html-v1 and records preserved. Ordinary user-confirmed doses continue to log as before. Isolated full-app DEMO uses fictional in-memory data with no production sync/import/writes.",
+  "dataImpact": "No migration, data repair, change to dosing calculations, inventory balances, protocol schedules, or existing storage keys. Existing explicit user-confirmed actions remain unchanged. Full-app DEMO remains fictional and isolated.",
   "limitations": [
-    "Read-only diagnostic evidence is internal; no automatic stock-repair or on-demand exception prompt system is introduced.",
-    "Unknown physical vial contents cannot be established by incomplete historic logs; already-finished historical vials remain untouched.",
-    "PR169 multi-source Review/Undo remains a separate unmerged draft.",
-    "User confirmed physical iPhone review of Stash/Vial Actions and Log Dose with no issues. VoiceOver and real historical physical-stock accuracy were not tested.",
-    "Cloudflare primary exact merged-source parity verified 16/16 at commit 169cf617bd5e9750df6ed4c8fc8f69b3bc9454e2 (workflow #44879719038); publication metadata parity requires separate final verification."
+    "Verified Cloudflare primary and GitHub Pages 28/28 source parity at merged application commit; automated candidate CI 9/9 and user-reported physical iPhone acceptance 5/5 on isolated fictional preview. VoiceOver and real user data were not tested.",
+    "Quick Plans PR184, pause/persistence PR178 and multi-source PR175 remain separate. Generated release metadata must be reconciled if a feature branch lands later."
   ],
   "history": [
+    {
+      "version": "v0.9.27-beta.7",
+      "publishedAt": "2026-12-23T21:10:10.430Z",
+      "title": "Find a name that fits your protocol",
+      "sourceCommit": "397c0abdf783ad661e90c928f333181ff4c91d14",
+      "verification": "Cloudflare final metadata parity 16/16 workflow #51439270919; independent primary source parity 27/27 PR190 qualification #51812530145.",
+      "changes": [
+        {
+          "key": "optional-protocol-naming",
+          "title": "Suggest protocol names",
+          "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name.",
+          "screen": "Protocol builder / Review",
+          "kind": "ux"
+        },
+        {
+          "key": "editable-protocol-name",
+          "title": "Keep names under your control",
+          "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.",
+          "screen": "Protocol builder / Review",
+          "kind": "ux"
+        }
+      ],
+      "dataImpact": "No migration, automatic schedule changes, dosing advice, inventory changes, or new storage keys. Existing explicit draft save and user data remain protected. Suggestions are local and optional. Isolated demo uses fictional data."
+    },
+    {
+      "version": "v0.9.27-beta.6",
+      "publishedAt": "2026-11-21T07:19:54Z",
+      "title": "Keep historical blend inventory diagnostics in the background",
+      "sourceCommit": "169cf617bd5e9750df6ed4c8fc8f69b3bc9454e2",
+      "verification": "Cloudflare 16/16 exact merged-source parity #44879719038; final published metadata 16/16 #44879888719",
+      "changes": [
+        {
+          "title": "Remove routine historical inventory audit from Vial Actions",
+          "detail": "Historical blend source evidence is assessed internally without showing an Inventory needs review task or asking users to manually audit old dose records."
+        },
+        {
+          "title": "Preserve unknown historical physical amounts",
+          "detail": "Missing or mismatched source allocations remain unresolved; the read-only evidence engine never infers physical stock, reopens vials, rewrites historical doses or changes balances."
+        },
+        {
+          "title": "Retain Deadpool and BAC-water accounting safeguards",
+          "detail": "The released exact-vial automatic-finish and per-vial BAC-water workflows remain unchanged and passed fictional full-app, writer, mobile, WebKit and next-day regression checks."
+        }
+      ]
+    },
     {
       "version": "v0.9.27-beta.5",
       "publishedAt": "2026-11-17T06:49:09Z",

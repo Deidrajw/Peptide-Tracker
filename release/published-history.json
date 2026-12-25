@@ -2,6 +2,51 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "v0.9.27-beta.7",
+      "publishedAt": "2026-12-23T21:10:10.430Z",
+      "title": "Find a name that fits your protocol",
+      "sourceCommit": "397c0abdf783ad661e90c928f333181ff4c91d14",
+      "verification": "Cloudflare final metadata parity 16/16 workflow #51439270919; independent primary source parity 27/27 PR190 qualification #51812530145.",
+      "changes": [
+        {
+          "key": "optional-protocol-naming",
+          "title": "Suggest protocol names",
+          "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name.",
+          "screen": "Protocol builder / Review",
+          "kind": "ux"
+        },
+        {
+          "key": "editable-protocol-name",
+          "title": "Keep names under your control",
+          "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.",
+          "screen": "Protocol builder / Review",
+          "kind": "ux"
+        }
+      ],
+      "dataImpact": "No migration, automatic schedule changes, dosing advice, inventory changes, or new storage keys. Existing explicit draft save and user data remain protected. Suggestions are local and optional. Isolated demo uses fictional data."
+    },
+    {
+      "version": "v0.9.27-beta.6",
+      "publishedAt": "2026-11-21T07:19:54Z",
+      "title": "Keep historical blend inventory diagnostics in the background",
+      "sourceCommit": "169cf617bd5e9750df6ed4c8fc8f69b3bc9454e2",
+      "verification": "Cloudflare 16/16 exact merged-source parity #44879719038; final published metadata 16/16 #44879888719",
+      "changes": [
+        {
+          "title": "Remove routine historical inventory audit from Vial Actions",
+          "detail": "Historical blend source evidence is assessed internally without showing an Inventory needs review task or asking users to manually audit old dose records."
+        },
+        {
+          "title": "Preserve unknown historical physical amounts",
+          "detail": "Missing or mismatched source allocations remain unresolved; the read-only evidence engine never infers physical stock, reopens vials, rewrites historical doses or changes balances."
+        },
+        {
+          "title": "Retain Deadpool and BAC-water accounting safeguards",
+          "detail": "The released exact-vial automatic-finish and per-vial BAC-water workflows remain unchanged and passed fictional full-app, writer, mobile, WebKit and next-day regression checks."
+        }
+      ]
+    },
+    {
       "version": "v0.9.27-beta.5",
       "publishedAt": "2026-11-17T06:49:09Z",
       "title": "Safeguard exact premixed-vial status during daily dose logging",

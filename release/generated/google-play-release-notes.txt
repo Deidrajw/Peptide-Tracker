@@ -1,4 +1,2 @@
-Keep historical blend inventory diagnostics in the background
-- Remove routine historical inventory audit from Vial Actions: Historical blend source evidence is assessed internally without showing an Inventory needs review task or asking users to manually audit old dose records.
-- Preserve unknown historical physical amounts: Missing or mismatched source allocations remain unresolved; the read-only evidence engine never infers physical stock, reopens vials, rewrites historical doses or changes balances.
-- Retain Deadpool and BAC-water accounting safeguards: The released exact-vial automatic-finish and per-vial BAC-water workflows remain unchanged and passed fictional full-app, writer, mobile, WebKit and next-day regression checks.
+A more maintainable foundation for Nexus
+- Internal reliability and maintenance: Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.
