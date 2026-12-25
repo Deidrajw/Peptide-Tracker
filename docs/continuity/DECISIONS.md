@@ -19,3 +19,6 @@ Phase 1 candidate. Full pre-Phase-1 record preserved byte-for-byte: [DECISIONS a
 
 ## Changes to decisions
 Append only genuinely new, explicit decisions with date, approval scope and issue/PR reference. Do not copy build progress here. Use the archive for previous decisions and retain every superseded entry. Original PR176 policies preserved in [Control Centre archive](archive/2026-12-23-phase1/pr176/NEXUS_DEVELOPMENT_CONTROL_CENTRE.md).
+
+## 2026-12-25 — Rehearse before adoption
+One narrowly scoped presentation helper extraction; classic script order retained, no new build framework. Combined rehearsal does not supersede or authorize merging PR189/190. Version unchanged for internal qualification only; strict production release gate remains blocked until an approved candidate version and notes. Historical archives are preserved.

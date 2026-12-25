@@ -6,7 +6,7 @@ const VERSION = JSON.parse(fs.readFileSync('release/release.json','utf8')).versi
 execFileSync(process.execPath, ['tools/generate-release-notes.mjs', '--check'], {stdio:'inherit'});
 const DIST = 'dist';
 const ORDERED_APP_JS = Array.from({length: 12}, (_, i) => 'assets/js/' + String(i + 1).padStart(2, '0') + '-nexus.js');
-const JS = [...ORDERED_APP_JS.slice(0,3), 'assets/js/nexus-preparation-ledger.js', 'assets/js/nexus-preparation-bridge.js', 'assets/js/nexus-formulation-stock.js', 'assets/js/nexus-prepared-dose-transaction.js', 'assets/js/nexus-write-coordinator.js', 'assets/js/nexus-historical-reconciliation.js', ...ORDERED_APP_JS.slice(3)];
+const JS = [...ORDERED_APP_JS.slice(0,3), 'assets/js/nexus-preparation-ledger.js', 'assets/js/nexus-preparation-bridge.js', 'assets/js/nexus-formulation-stock.js', 'assets/js/nexus-prepared-dose-transaction.js', 'assets/js/nexus-write-coordinator.js', 'assets/js/nexus-historical-reconciliation.js', ...ORDERED_APP_JS.slice(3,7), 'assets/js/nexus-compound-menu-icon.js', ...ORDERED_APP_JS.slice(7)];
 const CSS = ['assets/css/nexus.css', 'assets/css/nexus-disclosures.css', 'assets/css/nexus-contrast.css', 'assets/css/nexus-hybrid-preview.css'];
 const ICONS = ['assets/icons/nexus-icon-180.png', 'assets/icons/nexus-icon-192.png', 'assets/icons/nexus-icon-512.png', 'assets/icons/nexus-icon-1024.png'];
 const LIVE_FILES = ['index.html', ...CSS, ...JS, ...ICONS];
@@ -16,6 +16,10 @@ fs.mkdirSync(DIST, {recursive: true});
 
 const html = fs.readFileSync('index.html', 'utf8');
 if (!html.includes('<title>Nexus · '+VERSION+'</title>')) throw Error('Displayed app title version differs from release/release.json');
+const listedJS = [...html.matchAll(/<script src="(assets\/js\/[^"]+)"\s*><\/script>/g)].map(m => m[1]);
+const listedCSS = [...html.matchAll(/<link rel="stylesheet" href="(assets\/css\/[^"]+)"\s*>/g)].map(m => m[1]);
+if (JSON.stringify(listedJS) !== JSON.stringify(JS)) throw Error('App script inventory or order differs from release contract');
+if (JSON.stringify(listedCSS) !== JSON.stringify(CSS)) throw Error('App stylesheet inventory or order differs from release contract');
 const styles = CSS.map(file => fs.readFileSync(file, 'utf8')
   .split('\n').filter(line => !line.trimStart().startsWith('@import')).join('\n')).join('\n');
 let demo = html;

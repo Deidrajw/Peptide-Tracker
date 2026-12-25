@@ -11,7 +11,7 @@ class ReviewTests(unittest.TestCase):
         with zipfile.ZipFile(self.d/self.names["offline_demo_zip"],"w") as z:z.writestr("index.html",self.demo);z.writestr("README_OPEN_FIRST.txt","open")
         numbered=[f"assets/js/{i:02}-nexus.js" for i in range(1,13)]
         bridges=["assets/js/"+n+".js" for n in ("nexus-preparation-ledger","nexus-preparation-bridge","nexus-formulation-stock","nexus-prepared-dose-transaction","nexus-write-coordinator","nexus-historical-reconciliation")]
-        self.scripts=numbered[:3]+bridges+numbered[3:]
+        self.scripts=numbered[:3]+bridges+numbered[3:7]+["assets/js/nexus-compound-menu-icon.js"]+numbered[7:]
         self.styles=["assets/css/"+n+".css" for n in ("nexus","nexus-disclosures","nexus-contrast","nexus-hybrid-preview")]
         self.live()
         self.manifest={"version":self.v,"source_commit":self.head,"live_files":["index.html"]+self.scripts+self.styles,**self.names}

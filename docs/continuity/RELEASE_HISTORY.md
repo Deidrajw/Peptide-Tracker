@@ -8,3 +8,6 @@ Phase 1 candidate. Pre-cutover ledger preserved in full, byte-for-byte: [histori
 | Earlier versions | [Complete preserved ledger](archive/2026-12-23-phase1/main/RELEASE_HISTORY.md) | Historical evidence remains authoritative at its exact version and test date. |
 
 No new production release in Phase 1. Record future release version, app SHA, approved PR, exact candidate checks/artifacts, primary Cloudflare parity workflow, publication metadata, data impact and scope/limits of device acceptance. Do not label a branch candidate or merge as deployed.
+
+## 2026-12-25 — Engineering rehearsal, not a release
+PR190 exact-head 52584b76 six workflows PASS, read-only Cloudflare baseline parity 27/27. Integrated module rehearsal builds 28-file source candidate from beta.7 without changing production. No merge, publication or release designation.

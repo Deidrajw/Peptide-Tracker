@@ -19,7 +19,7 @@ def module_contract(live):
     styles=re.findall(r'<link rel="stylesheet" href="(assets/css/[^"]+)"\s*>',index)
     numbered=[f"assets/js/{i:02}-nexus.js" for i in range(1,13)]
     bridges=["assets/js/"+n+".js" for n in ("nexus-preparation-ledger","nexus-preparation-bridge","nexus-formulation-stock","nexus-prepared-dose-transaction","nexus-write-coordinator","nexus-historical-reconciliation")]
-    expected=numbered[:3]+bridges+numbered[3:]
+    expected=numbered[:3]+bridges+numbered[3:7]+["assets/js/nexus-compound-menu-icon.js"]+numbered[7:]
     need(scripts==expected, "Application script order changed; review the module contract explicitly")
     need(styles==["assets/css/"+n+".css" for n in ("nexus","nexus-disclosures","nexus-contrast","nexus-hybrid-preview")], "Application stylesheet order changed")
     need(set(scripts+styles).issubset(names), "Missing source module")

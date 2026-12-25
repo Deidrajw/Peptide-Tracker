@@ -17,3 +17,6 @@ Updated 2026-12-24 | Integrated Development OS 2.0 rehearsal candidate; not adop
 - Project #1: 14/14 open issues and eight scoped open PRs verified on existing board on 2026-12-24; new items default Todo, no issue state/PR disposition or existing field changes.
 
 **One next action (ops):** qualify the integrated rehearsal exact head, inspect artifacts and request separate explicit adoption approval only after successful checks. App workstreams continue independently; no production deployment or PR merge.
+
+## 2026-12-25 — Phase 4 extraction rehearsal
+See [module boundary checkpoint](../engineering/NEXUS_PHASE4_MODULE_BOUNDARY.md). New integrated draft based on PR189 plus PR190 hardening; independent of existing branches. Main and published version unchanged. Next action: verify six exact-head workflows and matching 28-file candidate artifact before further extraction. No production release approval.

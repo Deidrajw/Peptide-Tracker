@@ -12,7 +12,7 @@ import {execFileSync} from 'node:child_process';
 
 const manifestPath='release/release.json';
 const changedSource=path=>path==='index.html' ||
-  /^assets\/(?:js\/\d\d-nexus\.js|css\/.*\.css|icons\/)/.test(path);
+  /^assets\/(?:js\/[^/]+\.js$|css\/.*\.css|icons\/)/.test(path);
 const noteFingerprint=m=>JSON.stringify({
   version:m.version,headline:m.headline,changes:m.changes,dataImpact:m.dataImpact,
   limitations:m.limitations,privacyChanged:m.privacyChanged,permissionsChanged:m.permissionsChanged
@@ -131,6 +131,10 @@ function test(){
   const checks=[
     [validate(m,prev,['assets/js/12-nexus.js'],true).issues.length===0,'valid release change'],
     [validate(prev,prev,['assets/js/12-nexus.js'],true).issues.length>0,'stale notes blocked'],
+    [validate(prev,prev,['assets/js/nexus-compound-menu-icon.js'],true).issues.length>0,'new named module with stale notes blocked'],
+    [validate(prev,prev,['assets/js/nexus-write-coordinator.js'],true).issues.length>0,'existing named module with stale notes blocked'],
+    [validate(m,prev,['assets/js/nexus-compound-menu-icon.js'],true).issues.length===0,'versioned named module accepted'],
+    [validate(prev,prev,['assets/js/nexus-compound-menu-icon.js'],false).warnings.length>0,'named module draft warning'],
     [validate(prev,prev,['assets/css/nexus.css'],false).warnings.length>0,'draft warning'],
     [validate(prev,prev,['docs/continuity/PROJECT_STATE.md'],true).issues.length===0,'docs-only accepted'],
     [validate({...m,changes:[{key:'a',title:'Short'}]},prev,['index.html'],true).issues.length>0,'incomplete item blocked'],
