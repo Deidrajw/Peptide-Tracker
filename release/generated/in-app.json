@@ -1,8 +1,8 @@
 {
   "version": "v0.9.27-beta.7.1",
   "channel": "beta",
-  "publicationStatus": "pending",
-  "publishedAt": null,
+  "publicationStatus": "published",
+  "publishedAt": "2026-12-25T17:58:11.565Z",
   "title": "A more maintainable foundation for Nexus",
   "changes": [
     {
@@ -15,7 +15,7 @@
   ],
   "dataImpact": "No migration, data repair, change to dosing calculations, inventory balances, protocol schedules, or existing storage keys. Existing explicit user-confirmed actions remain unchanged. Full-app DEMO remains fictional and isolated.",
   "limitations": [
-    "Draft candidate only; not published or approved for merge. Exact candidate CI and physical-device acceptance must be verified separately.",
+    "Verified Cloudflare primary and GitHub Pages 28/28 source parity at merged application commit; automated candidate CI 9/9 and user-reported physical iPhone acceptance 5/5 on isolated fictional preview. VoiceOver and real user data were not tested.",
     "Quick Plans PR184, pause/persistence PR178 and multi-source PR175 remain separate. Generated release metadata must be reconciled if a feature branch lands later."
   ],
   "history": [

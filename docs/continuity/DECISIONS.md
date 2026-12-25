@@ -28,3 +28,6 @@ Continue one draft PR191 with fast-forward commits; avoid overlapping draft prol
 
 ## 2026-12-25 — Phase 4 finite exit
 No perpetual extraction. Adopt only one exact integrated PR with explicit release authorization. Prepare pending v0.9.27-beta.7.1 to distinguish from published beta.7 and independent Quick Plans beta.8 development. Prior publication is retained; generated metadata must be reconciled in future feature work. PR191-only baseline guard does not pin all feature branches. No closure/merge/deploy approved.
+
+## 2026-12-25 — Explicit PR191-only adoption approval
+User reported exact fictional preview 5/5 PASS and explicitly approved merging PR191 and deploying beta.7.1 subject to final checks. Squash merge retained all other PRs open and history/branches intact; no other release or merge authority. Development OS engineering stops; feature-driven maintenance only. Publication after verified source parity, no migration or user record changes.

@@ -1,4 +1,14 @@
 # Nexus — current project state
+Updated 2026-12-25 | Development OS 2.0 adopted; v0.9.27-beta.7.1 primary app deployment verified.
+
+## Verified baseline and next action
+- User explicitly authorized PR191 only after exact candidate 63f6bb11417e004b2d27f7703eb4dbbc2fb49391 9/9 workflows, 24/24 browser, 4/4 fictional loopback, artifact 17861393232; [physical iPhone 5/5](https://github.com/Deidrajw/Peptide-Tracker/pull/191#issuecomment-8072796567) on Worker 6468ba79. VoiceOver/real records not tested.
+- PR191 squash merged 9e0668ccc194af87d56f8cfac7199970c9d4e9b5; entire Git tree equals qualified head (including eight preserved historical archives). 28/28 Git blobs and independent HTTPS source bytes matched both primary https://nexuspeplog.pages.dev/ and secondary https://deidrajw.github.io/Peptide-Tracker/ at 2026-12-25T17:58:11.565Z; [primary workflow](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/51825418493) SUCCESS, artifact 17864575425; [Pages integrity](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/51825418468) and [Pages deployment](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/51825417423) SUCCESS. Publication metadata-only finalization follows verified app deployment; final served metadata parity still to verify.
+- PR175,176,178,184,185–190 remain open at original heads. No existing feature branch, data schema, storage, clinical math, or user records modified by release. No charges or hosting configuration changes. Separate preview unchanged.
+**One next action:** verify final publication-only metadata parity; then continue feature development, starting with refreshing PR175/178/184 against latest main, without merging any additional PR. Reconcile Quick Plans release ledger before feature qualification; no new Development OS phase.
+
+## Preserved historical rehearsal snapshots
+# Nexus — current project state
 Updated 2026-12-24 | Integrated Development OS 2.0 rehearsal candidate; not adopted until explicitly approved and merged.
 
 ## Current baseline

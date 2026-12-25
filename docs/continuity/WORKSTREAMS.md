@@ -25,3 +25,6 @@ PR191 ff796eac (prior qualified 9/9) already contains all 45 unique changed path
 
 ## 2026-12-25 — Adoption gate
 PR191 stays single integrated draft; candidate v0.9.27-beta.7.1 pending. Quick Plans PR184 now also overlaps generated release files; future rebase must reconcile publication ledger and rerun exact feature checks. No other branches updated. See [finite adoption packet](../engineering/NEXUS_DEVELOPMENT_OS_EXIT_AND_ADOPTION.md).
+
+## 2026-12-25 — Adoption complete at app merge; feature work resumes after final metadata parity
+PR191 sole squash merge 9e0668ccc194af87d56f8cfac7199970c9d4e9b5; all ten other scoped open PRs remain unchanged. PR176 and PR185–190 are historical/overlap drafts retained, not additional merge candidates. PR175, PR178, PR184 remain independent feature branches. Refresh against this new baseline, reconcile release metadata/ledger for PR184, qualify shared writer and lifecycle changes before Quick Plans attribution/activation. No merge approval for them; no more OS roadmap expansion.
