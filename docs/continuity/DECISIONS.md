@@ -31,3 +31,6 @@ No perpetual extraction. Adopt only one exact integrated PR with explicit releas
 
 ## 2026-12-25 — Explicit PR191-only adoption approval
 User reported exact fictional preview 5/5 PASS and explicitly approved merging PR191 and deploying beta.7.1 subject to final checks. Squash merge retained all other PRs open and history/branches intact; no other release or merge authority. Development OS engineering stops; feature-driven maintenance only. Publication after verified source parity, no migration or user record changes.
+
+## PR175 existing approved decisions retained
+The original PR175 [decision record](archive/2026-12-25-pr175/DECISIONS.md) remains authoritative for three-step guided physical Log Dose, exact-source selection and all-or-nothing multi-source Undo. No new approval inferred; existing older unsupported history remains fail-closed. No production merge/deploy approval.
