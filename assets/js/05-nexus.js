@@ -1859,13 +1859,18 @@ function doseModal(name, existing, occTime, formChoice) {
     // dose. Never present that stale amount as a real shortage once the chosen
     // exact vial is known to cover the entire dose. Locked/confirmed draws are
     // retained for proper multi-vial reconciliation.
+    // The guided source stage must still disclose the explicitly chosen exact
+    // vial when no allocation editor or picker is needed. This is read-only.
+    const selectedSourceReadout=()=>guidedSources&&!needsKitPicker&&ak&&akVial&&Number.isFinite(akRemaining)
+      ?'<div id="nx-dose-selected-source" class="nx-dose-source-readout" role="status"><span class="nx-dose-source-dot" aria-hidden="true"></span><div><strong>'+esc(ak.name)+' · Vial '+esc(String(akVial.sequenceNumber||"?"))+'</strong><small>'+esc(mgToUnit(akRemaining,c.unit).toFixed(2)+" "+c.unit+" remaining · Selected")+'</small></div></div>'
+      :"";
     if (!multiMode && !lockedDraw && akVial && shortBy<=0.001 && rows.length<=1) {
-      rows=[];multiMode=false;panel.innerHTML="";
+      rows=[];multiMode=false;panel.innerHTML=selectedSourceReadout();
       const toggle=m.querySelector("#toggle-multi");
       if(toggle)toggle.textContent="+ Use multiple vials";
       return;
     }
-    if (!multiMode && shortBy <= 0.001) { panel.innerHTML=""; return; }
+    if (!multiMode && shortBy <= 0.001) { panel.innerHTML=selectedSourceReadout(); return; }
     if (rows.length===1 && !rows[0].finished && akVial &&
         String(rows[0].kitId)===String(ak.id) && String(rows[0].vialId)===String(akVial.id)) {
       rows[0].mg=Math.round(Math.min(neededMg,akRemaining)*100)/100;

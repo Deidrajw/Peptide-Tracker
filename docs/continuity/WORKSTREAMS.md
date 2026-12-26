@@ -31,3 +31,5 @@ PR191 sole squash merge 9e0668ccc194af87d56f8cfac7199970c9d4e9b5; all ten other 
 
 ## 2026-12-25 — Fresh feature baseline
 Main 7b9c1527844fc54beffe533b3a24d990d1c6803c, 4/4 publication push workflows success, final metadata parity #51825710238. PR175 begins reviewed integration from 0f9589a8eaa5271c3b335be2e0a944d1341100cf; 22 ahead/10 behind before integration, 7/7 historical. PR178 4865a7ce 16 ahead/10 behind, safety cancelled; PR184 c8200ecd 6 ahead/2 behind, 10/10 historical; both untouched. Only PR175's four continuity paths conflict with current main; archive exact old blobs and use 10 non-overlap source/test/engineering blobs on current main. Next: exact new-head PR175 CI/artifacts, then dedicated actual device acceptance; no release version or merge authorization. PR178/184 remain independently scoped.
+
+- PR175 integrated head c009e09108dca8cafef901f5816c42980c0cb691 qualified 8/8 workflows, final artifact 17864779593, 24/24 browser scripts. Narrow single-source readout correction and actual Undo tap assertion now in this same draft; fresh CI required. PR178/PR184 unchanged. No closure/merge/deployment approved.

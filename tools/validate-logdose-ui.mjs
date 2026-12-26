@@ -223,6 +223,16 @@ try {
       'Stash-confirmed legacy vial still triggers Log Dose fallback');
     ensure(await page.locator('#nx-dose-inventory-status').count()===1,
       'Single Stash-verified vial not automatically recognized');
+    await setDose(page,2);
+    await page.locator('#nx-dose-review-open').click();
+    const selectedReadout=page.locator('#nx-dose-selected-source');
+    ensure(await selectedReadout.isVisible(),'Single verified source stage must not be blank');
+    const selectedText=await selectedReadout.innerText();
+    ensure(selectedText.includes('Vial 1')&&selectedText.includes('6.25 mg remaining')&&!selectedText.includes('10788'),
+      'Single exact source readout must show its human-readable vial and remaining balance without raw IDs');
+    const noWriteYet=await stateSnapshot(page);
+    ensure(noWriteYet.entries.length===0&&noWriteYet.kits[0].remaining[0]===6.25,
+      'Single-source readout must not write or debit stock');
     await page.evaluate(()=>closeModal());
     verified.push('stash-first-method-setup-preserves-stock-and-unblocks-single-source-dose');
     await seed(page,theme);
@@ -903,7 +913,14 @@ try {
     ensure(Math.abs(sameKitSaved.kits[0].remaining[0])<0.01&&
       Math.abs(sameKitSaved.kits[0].remaining[1]-3)<0.01,
       'Same-kit two-vial exact allocation balances incorrect');
-    verified.push('same-kit dual open vial selection and exact two-source debit');
+    // Exercise the actual user-facing Undo toast, not only the internal planner.
+    await page.locator('#undo-btn').waitFor({state:'visible',timeout:5000});
+    await page.locator('#undo-btn').click();
+    await page.waitForFunction(()=>state.peptides.Retatrutide.doses.length===0,null,{timeout:5000});
+    const sameKitUndone=await stateSnapshot(page);
+    ensure(sameKitUndone.entries.length===0&&sameKitUndone.kits[0].remaining[0]===1&&sameKitUndone.kits[0].remaining[1]===5&&sameKitUndone.kits[0].statuses.every(s=>s==='open'),
+      'Actual UI Undo must restore both original exact vial balances and remove one dose record');
+    verified.push('same-kit dual open vial selection, exact two-source debit and actual UI Undo');
 
 
     // D: Recording a prepared syringe changes prepared remaining count,
