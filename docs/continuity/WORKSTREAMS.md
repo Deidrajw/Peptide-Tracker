@@ -45,3 +45,6 @@ Main d81ab927f65afc90ab93753bbaa066b746d19466 final metadata parity independentl
 
 ## 2026-12-30 — PR178 functional acceptance complete
 Main d81ab927 final metadata 4/4 CI. PR178 f3e2747a 8/8 CI and [10/10 user-reported physical iPhone incl VoiceOver](https://github.com/Deidrajw/Peptide-Tracker/pull/178#issuecomment-8225134320); canonical artifact 18216711391 verified. Pending beta.7.3 metadata-only prep, fresh CI required, no new feature work or release authorization. PR184 c8200ecd unchanged; after PR178 release reconcile Quick Plans and continue activation/attribution.
+
+## 2026-12-30 — PR178 approved release
+Only PR178 squash merged 29efb6060b22772db627b916d2a0e0a231700424 from 5662cf56, v0.9.27-beta.7.3; 9/9 candidate CI, 10/10 scoped user physical, independent both-host 28/28. Final generated metadata parity separate. PR184 c8200ecd untouched; next resume Quick Plans on actual published main, reconcile prior ledger and JS11/12 overlap before qualification. No authority to merge/deploy other drafts.

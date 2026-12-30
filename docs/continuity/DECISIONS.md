@@ -46,3 +46,6 @@ Original PR178 decisions preserved exactly in [archive](archive/2026-12-30-pr178
 
 ## 2026-12-30 — PR178 device acceptance
 [User-reported physical iPhone 10/10 including VoiceOver](https://github.com/Deidrajw/Peptide-Tracker/pull/178#issuecomment-8225134320) at exact fictional app source f3e2747a807991d77f4b056dc506082bf9efc0a6; no observations. Acceptance explicitly does not authorize merge or deploy. Pending distinct beta.7.3 metadata only; preserve functionality, approved beta.7.2 release and PR184's beta.8 development identifier. No new product behaviour or data migration approved.
+
+## 2026-12-30 — Explicit PR178-only release approval
+User explicitly approved merging PR178 only and deploying beta.7.3 subject to final safety checks and independent primary/secondary source parity. Exact versioned candidate 5662cf566879b4baf18a41f8defc6ce9a9473ffe, user-reported fictional 10/10 physical acceptance, sole squash 29efb6060b22772db627b916d2a0e0a231700424; both hosts independently verified 28/28. No new product behaviour beyond accepted pause fix, migration, real-record writes, preview promotion, or PR184 changes. No other merge or deploy approval.
