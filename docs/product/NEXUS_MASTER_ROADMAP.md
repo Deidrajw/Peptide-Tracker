@@ -1,3 +1,6 @@
+## 2026-12-23 — Protocol naming release
+- PR181 optional protocol names released in v0.9.27-beta.7, primary parity confirmed. #179 Quick Plans approved, implementation pending after final publication metadata parity; coordinate separate PR175/178, no overlap merge.
+
 ## 2026-11-11 — Issue157 engineering & iPhone accepted (UNRELEASED)
 - PR158 stacked on draft PR156; final application source dcc59f98; six exact-app-source GitHub workflows individually SUCCESS at docs-only descendant 2c0d5f92; official full-app LIVE/isolated DEMO artifact #13809602041 source/ZIP checked. User-reported physical iPhone regression 8/8 PASS, including same-compound historical preservation. Await separate explicit merge/deploy authorization; main unchanged, Cloudflare candidate parity unverified. No need to redo Issue157 approved UI. Future protocol-first multi-compound UX #145 remains a distinct priority after authorized release handling.
 

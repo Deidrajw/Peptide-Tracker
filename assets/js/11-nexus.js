@@ -847,6 +847,42 @@ function stackComplexity(compounds) {
   return {label:"High",color:"#ff7c7c",score:4};
 }
 
+// Optional draft-only name suggestions, reusable by future Quick Plans.
+function nexusProtocolNameSuggestions(proto, style="descriptive") {
+  const clean=value=>Array.from(String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim()).slice(0,80).join("");
+  const names=[...new Set((Array.isArray(proto?.compounds)?proto.compounds:[]).map(c=>clean(c?.name)).filter(Boolean))];
+  const label=names.length===1?names[0]:names.length===2?names.join(" + "):names.length>2?names.slice(0,2).join(" + ")+" + "+(names.length-2)+" more":"";
+  const short=value=>Array.from(clean(value)).slice(0,54).join("").trim();
+  const base=short(proto?.goal)||short(label)||"Research";
+  const options=style==="creative"?["Project Aurora","Project Solstice","Project Horizon","Project Atlas"]:
+    style==="research"?["Research — "+base,base+" / Study Plan",base+" — Research Cycle"]:
+    [base+" Protocol",base+" Plan",label&&short(label)!==base?short(label)+" Plan":base+" Cycle"];
+  return [...new Set(options.map(clean).filter(Boolean))];
+}
+function nexusWireProtocolNameSuggestions(root,proto) {
+  const input=root.querySelector("#pb-name"),toggle=root.querySelector("#pb-name-suggest"),panel=root.querySelector("#pb-name-panel"),list=root.querySelector("#pb-name-options");
+  if(!input||!toggle||!panel||!list)return;
+  const modes=[...panel.querySelectorAll("[data-name-style]")];
+  let style="descriptive";
+  const mark=(el,active)=>{el.setAttribute("aria-pressed",String(active));el.style.borderColor=active?"#A78BFA":"var(--border)";el.style.fontWeight=active?"700":"400";};
+  const update=()=>{for(const option of list.children)mark(option,input.value===option.textContent);};
+  const paint=()=>{
+    modes.forEach(b=>mark(b,b.dataset.nameStyle===style));
+    list.replaceChildren();
+    nexusProtocolNameSuggestions(proto,style).forEach(name=>{
+      const b=document.createElement("button");
+      b.type="button";b.className="inp";b.style.cssText="width:100%;min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:10px 12px;cursor:pointer;font-size:13px";
+      b.textContent=name;
+      b.onclick=()=>{input.value=name;input.dispatchEvent(new Event("input",{bubbles:true}));};
+      list.appendChild(b);
+    });
+    update();
+  };
+  toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden)paint();};
+  modes.forEach(b=>b.onclick=()=>{style=b.dataset.nameStyle;paint();});
+  input.addEventListener("input",update);
+}
+
 function protocolBuilderModal(existing, renewalCompound) {
   let proto = existing ? JSON.parse(JSON.stringify(existing)) : {
     id:uid(), name:"", goalId:"", goal:"", status:"draft", startDate:localDate(),
@@ -1067,6 +1103,18 @@ function protocolBuilderModal(existing, renewalCompound) {
       const dosesPerWeek=proto.schedule.dosesPerDay*(proto.schedule.days?.length||1);
       return prog+`
       <label for="pb-name" class="field-label">PROTOCOL NAME</label><input id="pb-name" class="inp nx-pb-name" autocomplete="off" placeholder="Protocol name *" value="${esc(proto.name)}" style="width:100%;margin-bottom:8px">
+      <div style="margin-bottom:10px">
+        <button id="pb-name-suggest" type="button" aria-expanded="false" aria-controls="pb-name-panel" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:9px;color:var(--t1);background:var(--surface-2);font-size:13px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></svg>Suggest names
+        </button>
+        <div id="pb-name-panel" hidden style="margin-top:8px">
+          <div role="group" aria-label="Naming style" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+            ${[["descriptive","Descriptive"],["creative","Creative"],["research","Research"]].map(([key,label])=>`<button type="button" data-name-style="${key}" aria-pressed="${key==="descriptive"}" style="flex:1;min-width:80px;min-height:44px;padding:8px 6px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--t1);font-size:12px">${label}</button>`).join("")}
+          </div>
+          <div id="pb-name-options" style="display:grid;gap:6px" aria-label="Suggested protocol names"></div>
+          <p class="nx-muted" style="font-size:11px;margin:6px 0 0">Choose a name or edit it yourself. Suggestions do not change your plan.</p>
+        </div>
+      </div>
       <textarea id="pb-notes" class="inp" placeholder="Notes (optional)" style="width:100%;min-height:50px;resize:vertical;margin-bottom:12px">${esc(proto.notes||"")}</textarea>
       <label for="pb-personal-goal" class="field-label">LINK A PERSONAL GOAL (OPTIONAL)</label>
       <select id="pb-personal-goal" class="inp" style="width:100%;min-height:44px;margin-bottom:6px">
@@ -1246,6 +1294,7 @@ function protocolBuilderModal(existing, renewalCompound) {
       ph.schedule.times[+b.dataset.i]=b.value;
     });
     m.querySelector("#pb-name")?.addEventListener("input",e=>{proto.name=e.target.value;});
+    nexusWireProtocolNameSuggestions(m,proto);
     m.querySelector("#pb-notes")?.addEventListener("input",e=>{proto.notes=e.target.value;});
   }
 

@@ -1,3 +1,6 @@
+## 2026-12-23 — Protocol naming release
+- Protocol Builder Review optional three-style naming suggestions released in beta.7; existing editable step preserved. Exact naming browser CI PASS, physical iPhone user-reported 7/7. VoiceOver not tested. Quick Plans remains separate.
+
 ## 2026-11-11 — Issue157 accepted iPhone design coverage (draft release)
 - Approved compact phase timeline/focused editor, safe Remove confirmation, visible Start Now and coherent statuses passed user-reported real iPhone tests. All eight functional cases PASS and GitHub 6/6 final-source CI PASS with 8 LIVE/DEMO 320/390 light/dark scenarios; app source dcc59f98. Existing DS2 design preserved. Physical VoiceOver/Dynamic Type not separately tested. PR158 stacked draft on PR156, no production deployment or merge approval; independent Cloudflare parity remains pending.
 

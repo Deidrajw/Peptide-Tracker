@@ -1,48 +1,46 @@
 {
-  "version": "v0.9.27-beta.6",
+  "version": "v0.9.27-beta.7.2",
   "channel": "beta",
   "publication": {
     "status": "published",
-    "publishedAt": "2026-11-21T07:19:54Z",
-    "commit": "169cf617bd5e9750df6ed4c8fc8f69b3bc9454e2",
+    "publishedAt": "2026-12-30T05:51:06.331Z",
+    "commit": "c1df4b1468584eae9959c20ed4f0da888e74609c",
     "webUrl": "https://nexuspeplog.pages.dev/"
   },
   "source": {
-    "baselineMainCommit": "c551d363e3b16eeb038579ff6bf864b677d0dc1e",
-    "pullRequest": 173,
-    "mergedAppCommit": "169cf617bd5e9750df6ed4c8fc8f69b3bc9454e2"
+    "baselineMainCommit": "7b9c1527844fc54beffe533b3a24d990d1c6803c",
+    "pullRequest": 175,
+    "mergedAppCommit": "c1df4b1468584eae9959c20ed4f0da888e74609c"
   },
-  "headline": "Keep historical blend inventory diagnostics in the background",
+  "headline": "Clearer vial selection and safer dose Undo",
   "changes": [
     {
-      "key": "background-first-historical-reader",
-      "title": "Remove routine historical inventory audit from Vial Actions",
-      "detail": "Historical blend source evidence is assessed internally without showing an Inventory needs review task or asking users to manually audit old dose records.",
-      "screen": "Stash / Vial Actions",
+      "key": "guided-log-dose",
+      "title": "Review each dose before saving",
+      "detail": "Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.",
+      "screen": "Log Dose",
       "kind": "ux"
     },
     {
-      "key": "fail-closed-source-evidence",
-      "title": "Preserve unknown historical physical amounts",
-      "detail": "Missing or mismatched source allocations remain unresolved; the read-only evidence engine never infers physical stock, reopens vials, rewrites historical doses or changes balances.",
-      "screen": "Stash / Inventory / Dose history",
+      "key": "exact-multi-source-undo",
+      "title": "Restore both vial balances with Undo",
+      "detail": "New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.",
+      "screen": "Log Dose / Stash",
       "kind": "safety"
     },
     {
-      "key": "protected-regressions",
-      "title": "Retain Deadpool and BAC-water accounting safeguards",
-      "detail": "The released exact-vial automatic-finish and per-vial BAC-water workflows remain unchanged and passed fictional full-app, writer, mobile, WebKit and next-day regression checks.",
-      "screen": "Stash / Log Dose / Prepare Dose",
-      "kind": "test"
+      "key": "source-protection",
+      "title": "Keep unverified historical sources protected",
+      "detail": "Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.",
+      "screen": "Log Dose / History",
+      "kind": "safety"
     }
   ],
-  "dataImpact": "No migration, automatic stock correction, historical inventory reconciliation, reattribution, vial reopening or overwrite. Existing localStorage key peptide-tracker-html-v1 and records preserved. Ordinary user-confirmed doses continue to log as before. Isolated full-app DEMO uses fictional in-memory data with no production sync/import/writes.",
+  "dataImpact": "Existing storage key, existing records, historical balances, backup format and protocol schedules are retained. No migration or automatic correction. New explicitly confirmed eligible physical dose records include additive exact source checkpoints; Undo verifies all sources before writing. Full-app DEMO uses fictional isolated storage.",
   "limitations": [
-    "Read-only diagnostic evidence is internal; no automatic stock-repair or on-demand exception prompt system is introduced.",
-    "Unknown physical vial contents cannot be established by incomplete historic logs; already-finished historical vials remain untouched.",
-    "PR169 multi-source Review/Undo remains a separate unmerged draft.",
-    "User confirmed physical iPhone review of Stash/Vial Actions and Log Dose with no issues. VoiceOver and real historical physical-stock accuracy were not tested.",
-    "Cloudflare primary exact merged-source parity verified 16/16 at commit 169cf617bd5e9750df6ed4c8fc8f69b3bc9454e2 (workflow #44879719038); publication metadata parity requires separate final verification."
+    "Candidate a9ea8c19 passed 9/9 workflows, 24/24 browser scripts and 4/4 fictional host smoke; user-reported physical iPhone 9/9 including VoiceOver at unchanged accepted feature source 7ebfdd89. No real user records tested. Verified primary Cloudflare and secondary GitHub Pages 28/28 application source parity at merged app commit; final generated metadata parity tracked separately.",
+    "Historical multi-source records without exact checkpoints, changed sources, and unsupported prepared or blend reversals remain gated. Synthetic calculator assertions are not clinical validation.",
+    "PR178 pause persistence and PR184 Quick Plans stay separate; neither is included."
   ],
   "privacyChanged": false,
   "permissionsChanged": false
