@@ -43,3 +43,6 @@ User explicitly authorized merging PR175 only and deploying beta.7.2 conditional
 
 ## PR178 refreshed lifecycle scope (existing approved decisions)
 Original PR178 decisions preserved exactly in [archive](archive/2026-12-30-pr178/DECISIONS.md). Continue individual and bulk pause/resume through durable verified scoped writer; preserve individually paused protocols, stock/dose/history, and current approved naming/Log Dose. No new approval or release designation. Explicit user direction 2026-12-30: preserve PR184 at c8200ecd; no other PR merge/deploy.
+
+## 2026-12-30 — PR178 device acceptance
+[User-reported physical iPhone 10/10 including VoiceOver](https://github.com/Deidrajw/Peptide-Tracker/pull/178#issuecomment-8225134320) at exact fictional app source f3e2747a807991d77f4b056dc506082bf9efc0a6; no observations. Acceptance explicitly does not authorize merge or deploy. Pending distinct beta.7.3 metadata only; preserve functionality, approved beta.7.2 release and PR184's beta.8 development identifier. No new product behaviour or data migration approved.

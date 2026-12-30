@@ -1,39 +1,69 @@
 {
-  "version": "v0.9.27-beta.7.2",
+  "version": "v0.9.27-beta.7.3",
   "channel": "beta",
-  "publicationStatus": "published",
-  "publishedAt": "2026-12-30T05:51:06.331Z",
-  "title": "Clearer vial selection and safer dose Undo",
+  "publicationStatus": "pending",
+  "publishedAt": null,
+  "title": "More reliable protocol pauses and resumes",
   "changes": [
     {
-      "key": "guided-log-dose",
-      "title": "Review each dose before saving",
-      "detail": "Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.",
-      "screen": "Log Dose",
-      "kind": "ux"
-    },
-    {
-      "key": "exact-multi-source-undo",
-      "title": "Restore both vial balances with Undo",
-      "detail": "New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.",
-      "screen": "Log Dose / Stash",
+      "key": "verified-protocol-pause",
+      "title": "Pause and resume with verified saves",
+      "detail": "Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.",
+      "screen": "Protocols",
       "kind": "safety"
     },
     {
-      "key": "source-protection",
-      "title": "Keep unverified historical sources protected",
-      "detail": "Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.",
-      "screen": "Log Dose / History",
+      "key": "independent-pause-isolation",
+      "title": "Keep independently paused protocols paused",
+      "detail": "Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.",
+      "screen": "Protocols",
+      "kind": "safety"
+    },
+    {
+      "key": "pause-history-protection",
+      "title": "Preserve your history during protocol changes",
+      "detail": "Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.",
+      "screen": "Protocols / Today / Calendar",
       "kind": "safety"
     }
   ],
-  "dataImpact": "Existing storage key, existing records, historical balances, backup format and protocol schedules are retained. No migration or automatic correction. New explicitly confirmed eligible physical dose records include additive exact source checkpoints; Undo verifies all sources before writing. Full-app DEMO uses fictional isolated storage.",
+  "dataImpact": "No storage key or schema migration, automatic correction, change to dosage calculations or inventory deductions. Explicit verified pause/resume actions update only eligible protocol lifecycle records and linked pause history. Fictional isolated DEMO does not write or sync live data.",
   "limitations": [
-    "Candidate a9ea8c19 passed 9/9 workflows, 24/24 browser scripts and 4/4 fictional host smoke; user-reported physical iPhone 9/9 including VoiceOver at unchanged accepted feature source 7ebfdd89. No real user records tested. Verified primary Cloudflare and secondary GitHub Pages 28/28 application source parity at merged app commit; final generated metadata parity tracked separately.",
-    "Historical multi-source records without exact checkpoints, changed sources, and unsupported prepared or blend reversals remain gated. Synthetic calculator assertions are not clinical validation.",
-    "PR178 pause persistence and PR184 Quick Plans stay separate; neither is included."
+    "Functional source f3e2747a: 8/8 CI, 8/8 dedicated pause browser scenarios, 24/24 comprehensive browser scripts, 80/80 synthetic math, 4/4 fictional loopback; user-reported physical iPhone 10/10 including VoiceOver. No real records tested; synthetic tests are not clinical certification.",
+    "This pending release metadata candidate requires fresh exact-head qualification and separate explicit release authorization. PR184 Quick Plans remains separate."
   ],
   "history": [
+    {
+      "version": "v0.9.27-beta.7.2",
+      "publishedAt": "2026-12-30T05:51:06.331Z",
+      "title": "Clearer vial selection and safer dose Undo",
+      "sourceCommit": "c1df4b1468584eae9959c20ed4f0da888e74609c",
+      "verification": "PR175 application merge c1df4b14 independently verified both hosts 28/28; final published main d81ab927 both hosts 28/28, Cloudflare workflow #52690532018 16/16 artifact 18215059513; final comprehensive CI #52690532027 success.",
+      "changes": [
+        {
+          "key": "guided-log-dose",
+          "title": "Review each dose before saving",
+          "detail": "Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.",
+          "screen": "Log Dose",
+          "kind": "ux"
+        },
+        {
+          "key": "exact-multi-source-undo",
+          "title": "Restore both vial balances with Undo",
+          "detail": "New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.",
+          "screen": "Log Dose / Stash",
+          "kind": "safety"
+        },
+        {
+          "key": "source-protection",
+          "title": "Keep unverified historical sources protected",
+          "detail": "Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.",
+          "screen": "Log Dose / History",
+          "kind": "safety"
+        }
+      ],
+      "dataImpact": "Existing storage key, existing records, historical balances, backup format and protocol schedules are retained. No migration or automatic correction. New explicitly confirmed eligible physical dose records include additive exact source checkpoints; Undo verifies all sources before writing. Full-app DEMO uses fictional isolated storage."
+    },
     {
       "version": "v0.9.27-beta.7.1",
       "publishedAt": "2026-12-25T17:58:11.565Z",

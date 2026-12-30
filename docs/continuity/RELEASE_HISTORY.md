@@ -36,3 +36,6 @@ PR175 accepted app source `7ebfdd89b927362613774aec7860f53bcf94c6de` 8/8 CI, 24/
 
 ## 2026-12-30 — Final beta.7.2 metadata parity
 Published main d81ab927f65afc90ab93753bbaa066b746d19466: [Cloudflare #52690532018](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/52690532018) SUCCESS, immutable artifact 18215059513 verified true 16/16; independent HTTP bytes 28/28 both hosts against source artifact 18214883325. Main comprehensive #52690532027 pending at checkpoint. No new release. PR178 integration only, historical branch ledger [archived](archive/2026-12-30-pr178/RELEASE_HISTORY.md).
+
+## 2026-12-30 — beta.7.2 final CI confirmation; PR178 pending candidate (not a publication)
+Main d81ab927 all four final push workflows SUCCESS, including #52690532027. PR178 f3e2747a 8/8 CI, artifact 18216711391 verified, [physical iPhone 10/10](https://github.com/Deidrajw/Peptide-Tracker/pull/178#issuecomment-8225134320). Pending beta.7.3 metadata prepared only; published beta.7.2 preserved in canonical history. No release or deployment authorization, no published date or app commit assigned.
