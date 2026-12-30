@@ -1,5 +1,5 @@
 # Nexus — current project state
-Updated 2026-12-25 | Development OS 2.0 adopted; PR175 development integration only.
+Updated 2026-12-29 | Development OS 2.0 adopted; PR175 pending v0.9.27-beta.7.2 candidate.
 
 ## Verified production baseline
 - Main `7b9c1527844fc54beffe533b3a24d990d1c6803c`, published v0.9.27-beta.7.1; PR191 application merge 9e0668ccc194af87d56f8cfac7199970c9d4e9b5. Both hosts 28/28 direct app-source parity recorded at app merge; user-reported fictional physical preview 5/5 (not VoiceOver or real records).
@@ -14,6 +14,10 @@ Updated 2026-12-25 | Development OS 2.0 adopted; PR175 development integration o
 - Integrated head c009e09108dca8cafef901f5816c42980c0cb691: 8/8 exact-head CI, 24/24 browser scripts, 80/80 synthetic math, 4/4 fictional loopback; final artifact 17864779593 independently CRC checked (593 entries), 28/28 LIVE blob parity; standalone and offline HTML byte-identical to source-validated artifact 17864693101. Review coverage OBSERVED, zero errors. Final published main parity artifact 17864341899 verified true, 16/16 files at 7b9c1527.
 - Actual CI light/dark screenshots revealed blank single verified-vial Step 2 despite successful save and review. Narrow presentation-only fix shows selected exact vial label and remaining quantity when allocation editor/picker not needed; no change to stock logic or source eligibility. Added existing 320/390 light/dark LIVE/DEMO browser assertions for readout/no-write plus actual same-kit two-source Undo toast and exact restore. Syntax and native writer tests pass locally; browser executable missing locally, new exact-head CI pending. Prior head is qualified but visual issue means not release ready; not physical iPhone accepted.
 
-**One next action:** qualify the fresh PR175 single-source visual readout and actual UI Undo browser assertions at the new head, retrieve final artifacts, then physical iPhone acceptance. Then qualify PR178 separately and reconcile PR184 metadata/activation dependencies.
+**One next action:** qualify the versioned pending release candidate with fresh exact-head CI and verify official full-app artifacts; only then request separate scoped merge/deploy authorization.
 
 Prior Development OS rehearsal evidence is retained in main at `7b9c1527844fc54beffe533b3a24d990d1c6803c`; current operating rules and previously adopted release evidence remain in Decisions, Regression, Release History and Workstreams.
+
+## 2026-12-29 — physical acceptance and version preparation
+- Exact app source `7ebfdd89b927362613774aec7860f53bcf94c6de`: 8/8 GitHub workflows PASS, comprehensive #51890217695 (24/24 browser, 80/80 synthetic math, 4/4 loopback), final canonical artifact 17890105391 independently verified 28/28 exact LIVE sources, CRC, standalone/offline equality. [User-reported physical iPhone acceptance](https://github.com/Deidrajw/Peptide-Tracker/pull/175#issuecomment-8210355955) **9/9 including VoiceOver**, no observations. Fictional DEMO only; no actual production records tested or release approval.
+- Pending version **v0.9.27-beta.7.2** distinct from Quick Plans beta.8-dev.1, canonical notes/history regenerated; only app title and generated JS02 release block differ from accepted source, no business logic, CSS, eligibility, transaction or storage change. Previous published beta.7.1 retained in published-history with parity evidence. Fresh exact-head qualification pending. No merged application commit or published date assigned. PR178 and PR184 untouched.

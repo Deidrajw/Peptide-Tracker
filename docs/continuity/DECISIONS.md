@@ -34,3 +34,6 @@ User reported exact fictional preview 5/5 PASS and explicitly approved merging P
 
 ## PR175 existing approved decisions retained
 The original PR175 [decision record](archive/2026-12-25-pr175/DECISIONS.md) remains authoritative for three-step guided physical Log Dose, exact-source selection and all-or-nothing multi-source Undo. No new approval inferred; existing older unsupported history remains fail-closed. No production merge/deploy approval.
+
+## 2026-12-29 — PR175 feature acceptance scope
+[User-reported 9/9 physical iPhone and VoiceOver acceptance](https://github.com/Deidrajw/Peptide-Tracker/pull/175#issuecomment-8210355955) applies to fictional DEMO source `7ebfdd89b927362613774aec7860f53bcf94c6de` and explicitly does not authorize merge or deployment. Release preparation chooses beta.7.2 to avoid the separate Quick Plans beta.8-dev.1 identifier; no change to accepted functional behaviour. Preserve exact-source checkpoint limitations and fail closed for unknown historic amounts. Separate scoped release authority required.

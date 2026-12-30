@@ -2,6 +2,23 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "v0.9.27-beta.7.1",
+      "publishedAt": "2026-12-25T17:58:11.565Z",
+      "title": "A more maintainable foundation for Nexus",
+      "sourceCommit": "9e0668ccc194af87d56f8cfac7199970c9d4e9b5",
+      "verification": "PR191 verified primary and secondary app source 28/28 at merged app commit; final published metadata parity 16/16, workflow #51825710238 at 7b9c1527; artifact 17864341899.",
+      "changes": [
+        {
+          "key": "development-os-maintenance",
+          "title": "Internal reliability and maintenance",
+          "detail": "Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.",
+          "screen": "App-wide",
+          "kind": "maintenance"
+        }
+      ],
+      "dataImpact": "No migration, data repair, change to dosing calculations, inventory balances, protocol schedules, or existing storage keys. Existing explicit user-confirmed actions remain unchanged. Full-app DEMO remains fictional and isolated."
+    },
+    {
       "version": "v0.9.27-beta.7",
       "publishedAt": "2026-12-23T21:10:10.430Z",
       "title": "Find a name that fits your protocol",
