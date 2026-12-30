@@ -1,4 +1,15 @@
 # Nexus — current project state
+Updated 2026-12-30 | Development OS 2.0 adopted; v0.9.27-beta.7.2 app release verified.
+
+## Verified production and next action
+- PR175 sole approved squash merge `c1df4b1468584eae9959c20ed4f0da888e74609c` from candidate `a9ea8c19e329d30cbcd25b4b12ad74e4a9eca61b`; entire 272-blob tree exact match. Last baseline `7b9c1527844fc54beffe533b3a24d990d1c6803c` / beta.7.1. Candidate 9/9 workflows, 24/24 comprehensive browser, 80/80 synthetic math (not clinical validation), 4/4 fictional loopback, final artifact 18212931419 (593 CRC entries, 28/28 app sources). [User reported iPhone 9/9 including VoiceOver](https://github.com/Deidrajw/Peptide-Tracker/pull/175#issuecomment-8210355955) at accepted feature source 7ebfdd89, unchanged functional scope; no real user records tested.
+- Both [primary Cloudflare](https://nexuspeplog.pages.dev/) and [secondary GitHub Pages](https://deidrajw.github.io/Peptide-Tracker/) independently verified 28/28 HTTP bytes against merged app commit at 2026-12-30T05:52:03.893533Z. Dedicated [primary workflow](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/52689886013) SUCCESS, artifact 18215293831, 16/16 exact source verified at 05:51:06.331Z; secondary initially 23/28 during rollout, later 28/28. Publication records the first verified primary parity timestamp. No data migration, automatic historical repair, clinical certification, personal-data writes, hosting config or preview promotion.
+- Publication-only finalization uses generated JS02 block and canonical manifest/status with all accepted functionality unchanged. Refresh actual main and check its final parity workflow and direct source bytes before calling finalized metadata verified. Final exact-head evidence is recorded in [PR175](https://github.com/Deidrajw/Peptide-Tracker/pull/175).
+- PR178 draft `4865a7ceedb2a1006ad6f569a1ab19b33f7b175b` and PR184 draft `c8200ecd146813f43d93dee01fc7ae2754e49f0e` untouched. Preserve all saved records and original historical PRs. PR178's cancelled writer safety is unresolved; PR184's activation and attribution absent and canonical release ledger requires reconciliation.
+**One next action:** after final metadata parity, refresh PR178 against actual published main and complete exact-head lifecycle safety qualification independently. Do not merge/deploy PR178 or PR184 without separate explicit approval.
+
+## Previous checkpoint (historical, superseded by above)
+# Nexus — current project state
 Updated 2026-12-29 | Development OS 2.0 adopted; PR175 pending v0.9.27-beta.7.2 candidate.
 
 ## Verified production baseline

@@ -37,3 +37,6 @@ The original PR175 [decision record](archive/2026-12-25-pr175/DECISIONS.md) rema
 
 ## 2026-12-29 — PR175 feature acceptance scope
 [User-reported 9/9 physical iPhone and VoiceOver acceptance](https://github.com/Deidrajw/Peptide-Tracker/pull/175#issuecomment-8210355955) applies to fictional DEMO source `7ebfdd89b927362613774aec7860f53bcf94c6de` and explicitly does not authorize merge or deployment. Release preparation chooses beta.7.2 to avoid the separate Quick Plans beta.8-dev.1 identifier; no change to accepted functional behaviour. Preserve exact-source checkpoint limitations and fail closed for unknown historic amounts. Separate scoped release authority required.
+
+## 2026-12-30 — Explicit PR175-only release approval
+User explicitly authorized merging PR175 only and deploying beta.7.2 conditional on final safety and independent Cloudflare parity. Approved exact candidate a9ea8c19, sole squash merge c1df4b1468584eae9959c20ed4f0da888e74609c; both hosts 28/28 independently verified. Preserve PR178 and PR184 and all records; final publication metadata-only, no other PR merge, hosting config or data migrations authorized.
