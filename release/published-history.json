@@ -2,21 +2,106 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "v0.9.27-beta.7.3",
+      "publishedAt": "2026-12-30T19:27:21.651Z",
+      "title": "More reliable protocol pauses and resumes",
+      "sourceCommit": "29efb6060b22772db627b916d2a0e0a231700424",
+      "verification": "Both hosts independently verified 28/28 against 4c1e0fce; application merge #52823370018 PASS; final metadata #52823801146 attempt 3 all source/browser jobs passed, independent exact-attempt strict collector 24/24 PASS; official artifact consolidation failed selecting older visual artifact. No official green claim.",
+      "changes": [
+        {
+          "key": "verified-protocol-pause",
+          "title": "Pause and resume with verified saves",
+          "detail": "Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.",
+          "screen": "Protocols",
+          "kind": "safety"
+        },
+        {
+          "key": "independent-pause-isolation",
+          "title": "Keep independently paused protocols paused",
+          "detail": "Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.",
+          "screen": "Protocols",
+          "kind": "safety"
+        },
+        {
+          "key": "pause-history-protection",
+          "title": "Preserve your history during protocol changes",
+          "detail": "Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.",
+          "screen": "Protocols / Today / Calendar",
+          "kind": "safety"
+        }
+      ]
+    },
+    {
+      "version": "v0.9.27-beta.7.2",
+      "publishedAt": "2026-12-30T05:51:06.331Z",
+      "title": "Clearer vial selection and safer dose Undo",
+      "sourceCommit": "c1df4b1468584eae9959c20ed4f0da888e74609c",
+      "verification": "PR175 application merge c1df4b14 independently verified both hosts 28/28; final published main d81ab927 both hosts 28/28, Cloudflare workflow #52690532018 16/16 artifact 18215059513; final comprehensive CI #52690532027 success.",
+      "changes": [
+        {
+          "key": "guided-log-dose",
+          "title": "Review each dose before saving",
+          "detail": "Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.",
+          "screen": "Log Dose",
+          "kind": "ux"
+        },
+        {
+          "key": "exact-multi-source-undo",
+          "title": "Restore both vial balances with Undo",
+          "detail": "New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.",
+          "screen": "Log Dose / Stash",
+          "kind": "safety"
+        },
+        {
+          "key": "source-protection",
+          "title": "Keep unverified historical sources protected",
+          "detail": "Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.",
+          "screen": "Log Dose / History",
+          "kind": "safety"
+        }
+      ],
+      "dataImpact": "Existing storage key, existing records, historical balances, backup format and protocol schedules are retained. No migration or automatic correction. New explicitly confirmed eligible physical dose records include additive exact source checkpoints; Undo verifies all sources before writing. Full-app DEMO uses fictional isolated storage."
+    },
+    {
+      "version": "v0.9.27-beta.7.1",
+      "publishedAt": "2026-12-25T17:58:11.565Z",
+      "title": "A more maintainable foundation for Nexus",
+      "sourceCommit": "9e0668ccc194af87d56f8cfac7199970c9d4e9b5",
+      "verification": "PR191 verified primary and secondary app source 28/28 at merged app commit; final published metadata parity 16/16, workflow #51825710238 at 7b9c1527; artifact 17864341899.",
+      "changes": [
+        {
+          "key": "development-os-maintenance",
+          "title": "Internal reliability and maintenance",
+          "detail": "Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.",
+          "screen": "App-wide",
+          "kind": "maintenance"
+        }
+      ],
+      "dataImpact": "No migration, data repair, change to dosing calculations, inventory balances, protocol schedules, or existing storage keys. Existing explicit user-confirmed actions remain unchanged. Full-app DEMO remains fictional and isolated."
+    },
+    {
       "version": "v0.9.27-beta.7",
       "publishedAt": "2026-12-23T21:10:10.430Z",
       "title": "Find a name that fits your protocol",
       "sourceCommit": "397c0abdf783ad661e90c928f333181ff4c91d14",
-      "verification": "Cloudflare published metadata 16/16 workflow #51439270919; PR183 tooling-only parity #51444069102",
+      "verification": "Cloudflare final metadata parity 16/16 workflow #51439270919; independent primary source parity 27/27 PR190 qualification #51812530145.",
       "changes": [
         {
+          "key": "optional-protocol-naming",
           "title": "Suggest protocol names",
-          "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name."
+          "detail": "Open naming suggestions at Review and choose from three styles, or retain your own name.",
+          "screen": "Protocol builder / Review",
+          "kind": "ux"
         },
         {
+          "key": "editable-protocol-name",
           "title": "Keep names under your control",
-          "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow."
+          "detail": "Select a suggestion to populate the editable name field. Navigation preserves the chosen name; saving still uses the existing explicit draft workflow.",
+          "screen": "Protocol builder / Review",
+          "kind": "ux"
         }
-      ]
+      ],
+      "dataImpact": "No migration, automatic schedule changes, dosing advice, inventory changes, or new storage keys. Existing explicit draft save and user data remain protected. Suggestions are local and optional. Isolated demo uses fictional data."
     },
     {
       "version": "v0.9.27-beta.6",

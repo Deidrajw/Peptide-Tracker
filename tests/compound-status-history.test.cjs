@@ -47,3 +47,6 @@ assert.ok(root.includes('clearSaveWarningAfterVerifiedWrite()'), 'Verified save 
 assert.ok(ui.includes('else if(type==="checkin"){ dailyModal(); }'), 'Reminder check-in routes through safe dailyModal');
 assert.ok(!ui.includes('else if(type==="checkin"){ todayLogSheet(); }'), 'Reminder must not call sheet without a record');
 console.log('PASS: fictional pause confirmation contract, immutable dated status audit, resume, dose/stock/protocol preservation and UI wiring');
+
+// Keep the presentation-only boundary in the existing source-validation job.
+require('./compound-menu-icon.test.cjs');
