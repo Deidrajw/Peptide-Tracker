@@ -1,31 +1,46 @@
 {
-  "version": "v0.9.27-beta.7.1",
+  "version": "v0.9.27-beta.7.2",
   "channel": "beta",
   "publication": {
-    "status": "published",
-    "publishedAt": "2026-12-25T17:58:11.565Z",
-    "commit": "9e0668ccc194af87d56f8cfac7199970c9d4e9b5",
+    "status": "pending",
+    "publishedAt": null,
+    "commit": null,
     "webUrl": "https://nexuspeplog.pages.dev/"
   },
   "source": {
-    "baselineMainCommit": "06b6a415d5992e94c5ac2f7eb30629f4b1f61214",
-    "pullRequest": 191,
-    "mergedAppCommit": "9e0668ccc194af87d56f8cfac7199970c9d4e9b5"
+    "baselineMainCommit": "7b9c1527844fc54beffe533b3a24d990d1c6803c",
+    "pullRequest": 175,
+    "mergedAppCommit": null
   },
-  "headline": "A more maintainable foundation for Nexus",
+  "headline": "Clearer vial selection and safer dose Undo",
   "changes": [
     {
-      "key": "development-os-maintenance",
-      "title": "Internal reliability and maintenance",
-      "detail": "Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.",
-      "screen": "App-wide",
-      "kind": "maintenance"
+      "key": "guided-log-dose",
+      "title": "Review each dose before saving",
+      "detail": "Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.",
+      "screen": "Log Dose",
+      "kind": "ux"
+    },
+    {
+      "key": "exact-multi-source-undo",
+      "title": "Restore both vial balances with Undo",
+      "detail": "New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.",
+      "screen": "Log Dose / Stash",
+      "kind": "safety"
+    },
+    {
+      "key": "source-protection",
+      "title": "Keep unverified historical sources protected",
+      "detail": "Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.",
+      "screen": "Log Dose / History",
+      "kind": "safety"
     }
   ],
-  "dataImpact": "No migration, data repair, change to dosing calculations, inventory balances, protocol schedules, or existing storage keys. Existing explicit user-confirmed actions remain unchanged. Full-app DEMO remains fictional and isolated.",
+  "dataImpact": "Existing storage key, existing records, historical balances, backup format and protocol schedules are retained. No migration or automatic correction. New explicitly confirmed eligible physical dose records include additive exact source checkpoints; Undo verifies all sources before writing. Full-app DEMO uses fictional isolated storage.",
   "limitations": [
-    "Verified Cloudflare primary and GitHub Pages 28/28 source parity at merged application commit; automated candidate CI 9/9 and user-reported physical iPhone acceptance 5/5 on isolated fictional preview. VoiceOver and real user data were not tested.",
-    "Quick Plans PR184, pause/persistence PR178 and multi-source PR175 remain separate. Generated release metadata must be reconciled if a feature branch lands later."
+    "User-reported fictional physical iPhone acceptance 9/9 including VoiceOver at 7ebfdd89; prior exact-head CI 8/8 and 24/24 browser scripts. Release metadata-only candidate requires fresh exact-head qualification and publication approval. No real user records tested.",
+    "Historical multi-source records without exact checkpoints, changed sources, and unsupported prepared or blend reversals remain gated. Synthetic calculator assertions are not clinical validation.",
+    "PR178 pause persistence and PR184 Quick Plans stay separate; neither is included. Publication pending."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

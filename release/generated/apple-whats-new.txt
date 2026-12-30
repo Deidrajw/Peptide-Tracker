@@ -1,2 +1,4 @@
-A more maintainable foundation for Nexus
-- Internal reliability and maintenance: Consolidate existing compound presentation helpers and strengthen source-package verification and automated engineering checks without redesigning screens or changing logging behaviour.
+Clearer vial selection and safer dose Undo
+- Review each dose before saving: Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.
+- Restore both vial balances with Undo: New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.
+- Keep unverified historical sources protected: Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.
