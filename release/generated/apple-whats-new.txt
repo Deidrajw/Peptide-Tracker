@@ -1,4 +1,4 @@
-Clearer vial selection and safer dose Undo
-- Review each dose before saving: Follow Details, Select vials and Review. See the exact single vial and remaining inventory, or independently select multiple eligible open vials and review projected balances before confirming.
-- Restore both vial balances with Undo: New eligible multi-vial physical dose records retain exact before and after source checkpoints. Undo verifies all original sources and restores them atomically or leaves all records unchanged.
-- Keep unverified historical sources protected: Insufficient or stale source selections and historic records without exact checkpoints cannot trigger unsupported stock deductions or reversals. Cancelling the draft does not deduct inventory.
+More reliable protocol pauses and resumes
+- Pause and resume with verified saves: Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.
+- Keep independently paused protocols paused: Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.
+- Preserve your history during protocol changes: Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.
