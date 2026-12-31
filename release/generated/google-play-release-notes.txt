@@ -5,3 +5,4 @@ Quick Protocol draft setup candidate
 - Clearer schedule validation: Reuse the Full Protocol inline validation treatment, show field-specific instructions, and clear stale feedback when the schedule is edited. The full validation and save guards remain in place.
 - Separate Quick Protocol history from recurring schedules: Add dormant history-only record recognition and no-cadence read guards. No activation or new logging route is enabled.
 - Explicit Quick Protocol attribution transaction: Connect internal untracked and physical-vial commits to the existing exclusive writer. No user-facing activation or logging entry point.
+- Preserve exact Quick Protocol history and source on correction: Internal explicit edit and Undo for untracked and exact physical records; preserve attribution, verify original source checkpoint and use atomic persistence. No user-facing activation or logging entry point.

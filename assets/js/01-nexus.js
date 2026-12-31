@@ -510,7 +510,7 @@ async function nexusCommitBackedPhysicalDose(entry,quickIntent){
  * Validate every original source in a deep-cloned snapshot BEFORE restoring any.
  * The existing caller commits the result under the exclusive CAS/readback writer.
  */
-function nexusPlanUndoMultiSourceBackedDose(snapshot,entry){
+function nexusPlanUndoMultiSourceBackedDose(snapshot,entry,quickValidated=false){
   const fail=m=>{throw Error(m)};
   const {name,doseId,nativeUnit,builtin}=entry;
   if(!name||doseId==null||!["mg","mcg"].includes(nativeUnit))fail("Valid exact dose and mass unit required");
@@ -520,7 +520,7 @@ function nexusPlanUndoMultiSourceBackedDose(snapshot,entry){
   if(index<0)fail("Original dose missing or already reversed");
   if(index!==record.doses.length-1)fail("Only the latest dose can be reversed");
   const old=record.doses[index];
-  if(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined)fail("Quick Protocol correction requires attribution review");
+  if(!quickValidated&&(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined))fail("Quick Protocol correction requires attribution review");
   if(old.trackingMode!=="backed"||old.isBlendDose||old.fromPreparedId||
      !Array.isArray(old.allocations)||old.allocations.length<2)
     fail("Unsupported multi-source historical record");
@@ -583,7 +583,7 @@ function nexusPlanUndoMultiSourceBackedDose(snapshot,entry){
  * exact physical source. Old prepared/blend/unknown-source histories fail closed.
  * No vial substitution or automatic historical source attribution is allowed.
  */
-function nexusPlanBackedDoseChange(snapshot,entry){
+function nexusPlanBackedDoseChange(snapshot,entry,quickValidated=false){
   const fail=m=>{throw Error(m)};
   const next=JSON.parse(JSON.stringify(snapshot));
   const {name,doseId,operation,patch={},nativeUnit,builtin}=entry;
@@ -594,9 +594,9 @@ function nexusPlanBackedDoseChange(snapshot,entry){
   const index=record?.doses?.findIndex(d=>String(d.id)===String(doseId))??-1;
   if(index<0)fail("Original dose missing");
   const old=record.doses[index];
-  if(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined||patch.quickPlanId!==undefined||patch.quickPlanLocalDate!==undefined)fail("Quick Protocol correction requires attribution review");
+  if((!quickValidated&&(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined))||patch.quickPlanId!==undefined||patch.quickPlanLocalDate!==undefined)fail("Quick Protocol correction requires attribution review");
   if(operation==="undo"&&Array.isArray(old.allocations)&&old.allocations.length>=2)
-    return nexusPlanUndoMultiSourceBackedDose(snapshot,entry);
+    return nexusPlanUndoMultiSourceBackedDose(snapshot,entry,quickValidated);
   if(old.trackingMode!=="backed"||old.isBlendDose||old.fromPreparedId||
      !Array.isArray(old.allocations)||old.allocations.length!==1)fail("Unsupported historic source: review manually");
   if(index!==record.doses.length-1)fail("Only the most recent dose can be corrected through this safety path");
@@ -641,11 +641,110 @@ function nexusPlanBackedDoseChange(snapshot,entry){
     beforeMg:originalMg,afterMg:nextMg,previousDose:JSON.parse(JSON.stringify(old))});
   return {next,operation,dose:nextDose,source:{kitId:kit.id,vialId:vial.id,remainingMg:vial.remainingMg}};
 }
-async function nexusCommitBackedDoseChange(entry){
+// Intent is independent from the patch. Explicit original record and revision are
+// compared inside the same lock; correction never moves attribution or time.
+function nexusPlanQuickDoseCorrection(prior,entry,intent,backed){
+  const fail=m=>{throw Error(m)};
+  const {name,builtin,doseId,operation,patch={}}=entry;
+  if(!intent||typeof intent!=="object"||Array.isArray(intent)||Object.keys(intent).some(k=>!["planId","expectedRevision","expectedDose"].includes(k))||
+     !["edit","undo"].includes(operation)||typeof name!=="string"||builtin!==!!PEPTIDES[name]||
+     typeof intent.planId!=="string"||!Number.isSafeInteger(intent.expectedRevision)||
+     !patch||typeof patch!=="object"||Array.isArray(patch)||Object.keys(patch).some(k=>!["dose","notes"].includes(k))||
+     (operation==="undo"&&Object.keys(patch).length)||("notes" in patch&&typeof patch.notes!=="string")||
+     ("dose" in patch&&(!["number","string"].includes(typeof patch.dose)||!Number.isFinite(Number(patch.dose))||Number(patch.dose)<=0)))
+    fail("Explicit Quick Protocol correction and original record required");
+  const bucket=builtin?"peptides":"customPeptides",record=prior[bucket]?.[name];
+  const old=record?.doses?.find(d=>String(d.id)===String(doseId));
+  const plan=prior.quickPlans?.find(p=>p.id===intent.planId);
+  if(!old||old.quickPlanId!==intent.planId||!plan||plan.status!=="active"||
+     plan.compoundKey!==name||plan.revision!==intent.expectedRevision||
+     JSON.stringify(old)!==JSON.stringify(intent.expectedDose))
+    fail("Original dose or plan changed; reopen before correction");
+  const raw=Number(prior.settings?.dayRolloverHour),rollover=raw>0&&raw<=12?raw:0;
+  if(old.quickPlanLocalDate!==shiftedDayKey(new Date(),rollover))
+    fail("Quick Protocol corrections currently require the original logical day");
+  const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{})])];
+  const before=NexusQuickPlans.tracking.attributed(prior,catalogue);
+  const identity=JSON.stringify([bucket,name,String(doseId)]);
+  if(before.filter(r=>r.id===identity).length!==1)fail("Original attribution cannot be verified");
+  let result;
+  if(backed){
+    // Require the original physical checkpoint even for single-vial corrections.
+    // Existing ordinary historical correction rules remain unchanged.
+    if(old.trackingMode!=="backed"||!Array.isArray(old.allocations)||!old.allocations.length)fail("Exact original physical source required");
+    const divisor=entry.nativeUnit==="mcg"?1000:entry.nativeUnit==="mg"?1:0;
+    if(!divisor)fail("Verified original mass unit required");
+    let total=0;const seen=new Set();
+    for(const a of old.allocations){
+      const key=String(a.kitId)+":"+String(a.vialId);
+      if(seen.has(key))fail("Duplicate exact physical source");seen.add(key);
+      const kits=(prior.supplies||[]).filter(k=>String(k.id)===String(a.kitId));
+      const kit=kits.length===1?kits[0]:null;
+      const vials=(kit?.vials||[]).filter(v=>String(v.id)===String(a.vialId));
+      const vial=vials.length===1?vials[0]:null;
+      const mass=Number(a.amount)/divisor,capacity=Number(vial?.vialMg||kit?.vialMg);
+      if(!kit||kit.name!==name||!vial||!Number.isFinite(capacity)||capacity<=0||
+         !Number.isFinite(a.beforeRemainingMg)||!Number.isFinite(a.afterRemainingMg)||
+         !Number.isFinite(mass)||mass<=0||Math.abs(a.beforeRemainingMg-a.afterRemainingMg-mass)>0.000001||
+         a.beforeRemainingMg>capacity+0.000001||a.afterRemainingMg<0||
+         !Number.isFinite(vial.remainingMg)||Math.abs(vial.remainingMg-a.afterRemainingMg)>0.000001||
+         !["open","active","empty"].includes(a.afterStatus)||vial.status!==a.afterStatus)
+        fail("Original physical checkpoint changed or missing");
+      total+=mass;
+    }
+    if(Math.abs(total-Number(old.dose)/divisor)>0.000001||!Number.isFinite(Number(old.dose)))fail("Original dose allocation mismatch");
+    result=nexusPlanBackedDoseChange(prior,entry,true);
+    // For a supported single-source edit, advance its checkpoint so subsequent
+    // Undo verifies the edited debit against the same original vial.
+    if(operation==="edit"){
+      const a=result.dose.allocations[0],kit=result.next.supplies.find(k=>String(k.id)===String(a.kitId));
+      const vial=kit.vials.find(v=>String(v.id)===String(a.vialId));
+      a.afterRemainingMg=vial.remainingMg;a.afterStatus=vial.status;
+    }
+  }else{
+    if(old.trackingMode!=="untracked"||old.allocations?.length||old.kitId!=null||old.fromPreparedId!=null||old.isBlendDose)
+      fail("Original untracked record required");
+    const next=JSON.parse(JSON.stringify(prior)),target=next[bucket][name];
+    const index=target.doses.findIndex(d=>String(d.id)===String(doseId));
+    const changed=operation==="undo"?null:{...target.doses[index],...patch};
+    if(changed)target.doses[index]=changed;else target.doses.splice(index,1);
+    next.nexusDoseAudit=next.nexusDoseAudit||[];
+    next.nexusDoseAudit.push({id:String(doseId)+":quick-untracked:"+operation+":"+String(next.nexusDoseAudit.length+1),doseId:old.id,compound:name,operation,previousDose:JSON.parse(JSON.stringify(old))});
+    result={next,operation,dose:changed};
+  }
+  const after=NexusQuickPlans.tracking.attributed(result.next,catalogue);
+  const expected=operation==="undo"?before.filter(r=>r.id!==identity):before;
+  if(JSON.stringify(after)!==JSON.stringify(expected)||JSON.stringify(result.next.quickPlans)!==JSON.stringify(prior.quickPlans)||
+     (result.dose&&(result.dose.quickPlanId!==old.quickPlanId||result.dose.quickPlanLocalDate!==old.quickPlanLocalDate||result.dose.date!==old.date||result.dose.id!==old.id)))
+    fail("Correction changed protocol attribution or history identity");
+  return result;
+}
+async function nexusCommitQuickUntrackedDoseChange(entry,intent){
   try{
-    if(_demoActive){const result=nexusPlanBackedDoseChange(state,entry);state=result.next;return result;}
+    const command=JSON.parse(JSON.stringify(entry)),captured=JSON.parse(JSON.stringify(intent));
+    const plan=prior=>nexusPlanQuickDoseCorrection(prior,command,captured,false);
+    if(_demoActive){const result=plan(state);state=result.next;return result;}
+    const writer=nexusWriter(),expected=writer.expected();
+    if(typeof expected!=="string")throw Error("Verified saved state unavailable");
+    const result=await writer.transaction(JSON.parse(expected),plan);
+    state=result.next;_nexusLastSavedSnapshot=writer.expected();return result;
+  }catch(e){
+    console.error("Nexus Quick Protocol untracked correction rejected",e);
+    if(!_demoActive&&nexusBackedDoseStorageError(e))showSaveWarning();
+    else if(typeof showErrorBanner==="function")showErrorBanner("Quick Protocol correction was not saved. Review the original record.");
+    return null;
+  }
+}
+async function nexusCommitBackedDoseChange(entry,quickIntent){
+  try{
+    const intent=quickIntent==null?null:JSON.parse(JSON.stringify(quickIntent));
+    if(intent!==null)entry=JSON.parse(JSON.stringify(entry));
+    const plan=prior=>intent!==null?nexusPlanQuickDoseCorrection(prior,entry,intent,true):nexusPlanBackedDoseChange(prior,entry);
+    if(_demoActive){const result=plan(state);state=result.next;return result;}
     const writer=nexusWriter();
-    const result=await writer.transaction(state,prior=>nexusPlanBackedDoseChange(prior,entry));
+    const expected=intent!==null?writer.expected():null;
+    if(intent!==null&&typeof expected!=="string")throw Error("Verified saved state unavailable");
+    const result=await writer.transaction(intent!==null?JSON.parse(expected):state,plan);
     state=result.next;_nexusLastSavedSnapshot=writer.expected();return result;
   }catch(e){
     console.error("Nexus exclusive backed dose correction rejected",e);

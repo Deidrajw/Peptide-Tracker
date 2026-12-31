@@ -160,7 +160,7 @@ async function removeShortcut(page){
         const name=Object.keys(PEPTIDES)[0],day=localDate();
         state.peptides={};state.customPeptides={};state.protocols=[];
         state.quickPlans=[{id:'qp-browser-fictional',revision:1,status:'active',compoundKey:name,type:'flexible',weeklyTarget:2,startDate:day,endDate:null}];
-        state.supplies=[{id:101,name,activeKit:true,preparationMethod:'Injectable',vials:[{id:102,status:'open',remainingMg:4}]}];
+        state.supplies=[{id:101,name,activeKit:true,preparationMethod:'Injectable',vials:[{id:102,status:'open',remainingMg:4,vialMg:4}]}];
         const intent={planId:'qp-browser-fictional',expectedRevision:1};
         const log={id:501,date:localDatetime(),dose:'1',trackingMode:'untracked'};
         const before=JSON.stringify(state);
@@ -170,9 +170,19 @@ async function removeShortcut(page){
         const backed=await nexusCommitBackedPhysicalDose({name,builtin:true,dose:{...log,id:502,trackingMode:'backed',method:'SubQ'},method:'SubQ',steps:[{kitId:101,vialId:102,mg:1}],nativeUnit:'mg',expectedMassMg:1},intent);
         const data=state.peptides[name];
         const projection=NexusQuickPlans.tracking.projectDay(state,{day,asOf:day},nexusQuickPlanCatalogue());
-        return {rejected,unchanged,untracked,backed:backed?.dose?.quickPlanId,remaining:state.supplies[0].vials[0].remainingMg,status:data?.status,progress:projection.tracking[0].progress.count,nextDue:nextDueDate(data),demo:_demoActive};
+        const result={rejected,unchanged,untracked,backed:backed?.dose?.quickPlanId,remaining:state.supplies[0].vials[0].remainingMg,status:data?.status,progress:projection.tracking[0].progress.count,nextDue:nextDueDate(data),demo:_demoActive};
+        const correction=(id,operation,patch={})=>({name,builtin:true,doseId:id,operation,nativeUnit:'mg',patch});
+        const original=id=>({...intent,expectedDose:state.peptides[name].doses.find(d=>d.id===id)});
+        const edited=await nexusCommitBackedDoseChange(correction(502,'edit',{dose:'2'}),original(502));
+        result.edited=edited?.dose?.quickPlanId;result.editedStock=state.supplies[0].vials[0].remainingMg;
+        result.backedUndo=!!await nexusCommitBackedDoseChange(correction(502,'undo'),original(502));
+        result.untrackedEdit=!!await nexusCommitQuickUntrackedDoseChange(correction(501,'edit',{dose:'2'}),original(501));
+        result.untrackedUndo=!!await nexusCommitQuickUntrackedDoseChange(correction(501,'undo'),original(501));
+        result.finalStock=state.supplies[0].vials[0].remainingMg;
+        result.finalProgress=NexusQuickPlans.tracking.projectDay(state,{day,asOf:day},nexusQuickPlanCatalogue()).tracking[0].progress.count;
+        return result;
       });
-      assert.deepEqual(result,{rejected:false,unchanged:true,untracked:true,backed:'qp-browser-fictional',remaining:3,status:'log_only',progress:2,nextDue:null,demo:true});
+      assert.deepEqual(result,{rejected:false,unchanged:true,untracked:true,backed:'qp-browser-fictional',remaining:3,status:'log_only',progress:2,nextDue:null,demo:true,edited:'qp-browser-fictional',editedStock:2,backedUndo:true,untrackedEdit:true,untrackedUndo:true,finalStock:4,finalProgress:0});
       console.log('PASS full-app DEMO explicit Quick Protocol writer fixture',name);
     }
     assert.deepEqual(errors,[]);console.log('PASS',name,width,theme);

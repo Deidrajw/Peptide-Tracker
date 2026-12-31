@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.7",
+  "version": "v0.9.27-beta.8-dev.8",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -55,11 +55,18 @@
       "detail": "Connect internal untracked and physical-vial commits to the existing exclusive writer. No user-facing activation or logging entry point.",
       "screen": "Log Dose",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-scoped-correction",
+      "title": "Preserve exact Quick Protocol history and source on correction",
+      "detail": "Internal explicit edit and Undo for untracked and exact physical records; preserve attribution, verify original source checkpoint and use atomic persistence. No user-facing activation or logging entry point.",
+      "screen": "Log Dose / History",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
-    "Draft setup only; explicit Quick Protocol logging is an internal writer contract, no UI activation or real user logging route. Tagged edit/Undo blocked pending correction qualification. Other writers, actual full-app browser fixture and lifecycle/reader integration remain incomplete.",
+    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet.",
     "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending."
   ],
   "privacyChanged": false,

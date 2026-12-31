@@ -6,9 +6,9 @@ const src=fs.readFileSync('assets/js/01-nexus.js','utf8');
 const bundle=fs.readFileSync('assets/js/11-nexus.js','utf8');
 const dates=fs.readFileSync('assets/js/04-nexus.js','utf8');
 const slice=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i);return s.slice(i,j);};
-const seed=()=>({peptides:{},customPeptides:{},protocols:[],plans:{},settings:{dayRolloverHour:4},quickPlans:[{id:'qp-a',revision:2,status:'active',type:'flexible',weeklyTarget:2,compoundKey:A,startDate:today,endDate:null}],supplies:[{id:1,name:A,activeKit:true,preparationMethod:'Injectable',vials:[{id:2,status:'open',remainingMg:4}]}],dailyLogs:[{id:100}]});
+const seed=()=>({peptides:{},customPeptides:{},protocols:[],plans:{},settings:{dayRolloverHour:4},quickPlans:[{id:'qp-a',revision:2,status:'active',type:'flexible',weeklyTarget:2,compoundKey:A,startDate:today,endDate:null}],supplies:[{id:1,name:A,activeKit:true,preparationMethod:'Injectable',vials:[{id:2,status:'open',remainingMg:4,vialMg:4}]}],dailyLogs:[{id:100}]});
 const intent={planId:'qp-a',expectedRevision:2},dose={id:9,date:today+'T12:00',dose:'1',trackingMode:'untracked'};
-const entry={name:A,builtin:true,dose:{...dose,trackingMode:'backed'},method:'SubQ',steps:[{kitId:1,vialId:2,mg:1}],nativeUnit:'mg',expectedMassMg:1};
+const entry={name:A,builtin:true,dose:{...dose,trackingMode:'backed',method:'SubQ'},method:'SubQ',steps:[{kitId:1,vialId:2,mg:1}],nativeUnit:'mg',expectedMassMg:1};
 function harness(s,{demo=false,quota=false,lock=null}={}){
  let raw=JSON.stringify(s),writes=0;
  const c=vm.createContext({raw,stateJSON:raw,_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
@@ -22,7 +22,9 @@ function harness(s,{demo=false,quota=false,lock=null}={}){
   c.inputJSON=JSON.stringify(d);c.intentJSON=JSON.stringify(i??null);c.editing=editing;c.name=d.name||A;
   return vm.runInContext(kind==='untracked'?'nexusCommitUntrackedDose(name,JSON.parse(inputJSON),editing,JSON.parse(intentJSON))':'nexusCommitBackedPhysicalDose(JSON.parse(inputJSON),JSON.parse(intentJSON))',c);
  }
- return {call,raw:()=>JSON.parse(raw),state:()=>clone(vm.runInContext('state',c)),writes:()=>writes,external:v=>{raw=JSON.stringify(v)},c};
+ function correct(kind,patch={},operation='edit',expected=null){const current=JSON.parse(raw);const old=(demo?clone(vm.runInContext('state',c)):current).peptides[A]?.doses?.find(d=>d.id===9);c.correction=JSON.stringify({name:A,builtin:true,doseId:9,operation,nativeUnit:'mg',patch});c.correctionIntent=JSON.stringify(expected??{...intent,expectedDose:old});return vm.runInContext(kind==='backed'?'nexusCommitBackedDoseChange(JSON.parse(correction),JSON.parse(correctionIntent))':'nexusCommitQuickUntrackedDoseChange(JSON.parse(correction),JSON.parse(correctionIntent))',c);}
+ function progress(){return vm.runInContext(`NexusQuickPlans.tracking.projectDay(state,{day:'2026-12-30',asOf:'2026-12-30'},['Fictional A','Fictional B']).tracking[0].progress.count`,c);}
+ return {call,correct,progress,raw:()=>JSON.parse(raw),state:()=>clone(vm.runInContext('state',c)),writes:()=>writes,external:v=>{raw=JSON.stringify(v)},c};
 }
 let count=0;
 async function test(n,f){await f();count++;console.log('PASS '+n);}
@@ -63,9 +65,43 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
  await test('DEMO uses same plan, never touches real storage',async()=>{
   const h=harness(seed(),{demo:true});const r=await h.call('backed',entry);assert.equal(r.dose.quickPlanId,'qp-a');assert.equal(h.state().supplies[0].vials[0].remainingMg,3);assert.equal(h.writes(),0);assert.deepEqual(h.raw(),seed());
  });
- await test('tagged backed correction and undo blocked pending scoped attribution correction',async()=>{
+ await test('ordinary tagged backed correction and undo still blocked without explicit intent',async()=>{
   const h=harness(seed());await h.call('backed',entry);const saved=h.raw();
   for(const operation of ['edit','undo']){h.c.correction=JSON.stringify({name:A,builtin:true,doseId:9,operation,nativeUnit:'mg',patch:{dose:'2'}});assert.equal(await vm.runInContext('nexusCommitBackedDoseChange(JSON.parse(correction))',h.c),null);assert.deepEqual(h.raw(),saved);assert.equal(h.writes(),1);}
+ });
+ await test('explicit backed edit preserves attribution and exact checkpoint; Undo restores same vial and count',async()=>{
+  const h=harness(seed());await h.call('backed',entry);assert.equal(h.progress(),1);
+  const edited=await h.correct('backed',{dose:'2',notes:'Fictional correction'});assert.ok(edited);
+  assert.equal(h.raw().supplies[0].vials[0].remainingMg,2);
+  assert.equal(h.raw().peptides[A].doses[0].allocations[0].afterRemainingMg,2);
+  assert.equal(h.raw().peptides[A].doses[0].allocations[0].beforeRemainingMg,4);
+  assert.equal(h.progress(),1);assert.equal(h.raw().nexusDoseAudit[0].previousDose.quickPlanId,'qp-a');
+  const undone=await h.correct('backed',{},'undo');assert.ok(undone);assert.equal(h.raw().supplies[0].vials[0].remainingMg,4);assert.equal(h.progress(),0);assert.equal(h.raw().peptides[A].doses.length,0);assert.equal(h.writes(),3);
+  assert.equal(await h.correct('backed',{},'undo'),null);assert.equal(h.writes(),3);
+ });
+ await test('explicit untracked edit and Undo preserve stock, original day, identity and progress',async()=>{
+  const h=harness(seed());await h.call('untracked');assert.equal(h.progress(),1);
+  const edited=await h.correct('untracked',{dose:'2'});assert.ok(edited);assert.equal(edited.dose.quickPlanId,'qp-a');assert.equal(edited.dose.quickPlanLocalDate,today);assert.equal(h.progress(),1);
+  assert.ok(await h.correct('untracked',{},'undo'));assert.equal(h.progress(),0);assert.deepEqual(h.raw().supplies,seed().supplies);assert.equal(h.writes(),3);
+ });
+ await test('multi-source Undo is atomic; split edit is unsupported',async()=>{
+  const s=seed();s.supplies[0].vials.push({id:3,status:'open',remainingMg:4,vialMg:4});
+  const e={...entry,dose:{...entry.dose,dose:'2'},steps:[{kitId:1,vialId:2,mg:1},{kitId:1,vialId:3,mg:1}],expectedMassMg:2};
+  const h=harness(s);assert.ok(await h.call('backed',e));const saved=h.raw();assert.equal(await h.correct('backed',{dose:'3'}),null);assert.deepEqual(h.raw(),saved);assert.ok(await h.correct('backed',{},'undo'));assert.deepEqual(h.raw().supplies,s.supplies);assert.equal(h.progress(),0);
+ });
+ await test('wrong revision, wrong original, tag/date/source patch, excess correction and double undo reject',async()=>{
+  const h=harness(seed());await h.call('backed',entry);const saved=h.raw(),old=saved.peptides[A].doses[0];
+  for(const [p,i] of [[{dose:'2'},{...intent,expectedRevision:1,expectedDose:old}],[{dose:'2'},{...intent,expectedDose:{...old,notes:'stale'}}],[{quickPlanId:'other'},null],[{date:'2026-12-31'},null],[{method:'IM'},null],[{dose:'20'},null]]){assert.equal(await h.correct('backed',p,'edit',i),null);assert.deepEqual(h.raw(),saved);assert.equal(h.writes(),1);}
+ });
+ await test('changed exact vial checkpoint stops reversal, even when another vial exists',async()=>{
+  const h=harness(seed());await h.call('backed',entry);const s=h.raw();s.supplies[0].vials[0].remainingMg=2;s.supplies[0].vials.push({id:3,status:'open',remainingMg:4,vialMg:4});
+  const q=harness(s);assert.equal(await q.correct('backed',{},'undo'),null);assert.deepEqual(q.raw(),s);assert.equal(q.writes(),0);
+ });
+ await test('stale tab, quota failure, and DEMO isolation for correction',async()=>{
+  const h=harness(seed());await h.call('backed',entry);const s=h.raw(),other=clone(s);other.dailyLogs.push({id:201});h.external(other);
+  assert.equal(await h.correct('backed',{},'undo'),null);assert.deepEqual(h.raw(),other);assert.equal(h.writes(),1);
+  const q=harness(s,{quota:true});assert.equal(await q.correct('backed',{},'undo'),null);assert.deepEqual(q.raw(),s);assert.deepEqual(q.state(),s);assert.equal(q.writes(),0);
+  const d=harness(s,{demo:true});assert.ok(await d.correct('backed',{},'undo'));assert.equal(d.progress(),0);assert.equal(d.writes(),0);assert.deepEqual(d.raw(),s);
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});
