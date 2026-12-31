@@ -57,7 +57,20 @@ async function removeShortcut(page){
     await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
     await configureShortcut(page);
     await protocols(page);
-    const capture=stage=>page.screenshot({path:path.join(evidence,name+"-"+width+"-"+theme+"-"+stage+".png")});
+    // Capture the settled product state, never an intermediate entrance frame.
+    const capture=async stage=>{
+     await page.evaluate(()=>document.fonts.ready.then(()=>true));
+     await page.waitForFunction(expectSheet=>{
+      const sheet=document.querySelector('.modal-bg > .modal');
+      if(!expectSheet)return !sheet;
+      if(!sheet)return false;
+      return [sheet,sheet.parentElement].every(e=>{
+       const style=getComputedStyle(e);
+       return Number(style.opacity) >= .999 && !e.getAnimations().some(a=>a.pending || a.playState==='running');
+      });
+     },stage!=='draft-card');
+     await page.screenshot({animations:'disabled',path:path.join(evidence,name+"-"+width+"-"+theme+"-"+stage+".png")});
+    };
     const original=await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies]));
     assert.ok(await page.locator('#new-protocol').isVisible());
     assert.equal(await page.locator('#nx-quick-new').count(),0,'no hidden duplicate quick create button');
