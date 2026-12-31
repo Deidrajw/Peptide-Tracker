@@ -15,7 +15,7 @@ function harness(mode="normal",shared=null){
  const lock=shared?.lock|| (async(_n,fn)=>{if(mode==="pending"){entered();await gate;}return fn()});
  const writer=create({initialSnapshot:store.raw,read:()=>store.raw,write:v=>{store.writes++;if(mode==="quota"){const e=Error("quota");e.name="QuotaExceededError";throw e;}if(mode!=="readback")store.raw=v;},lock});
  const ctx={state:JSON.parse(store.raw),_demoActive:mode==="demo",_nexusLastSavedSnapshot:store.raw,nexusWriter:()=>writer,localDatetime:()=>"2026-12-16T07:00",showSaveWarning:()=>warnings++,clearSaveWarningAfterVerifiedWrite:()=>clears++,showErrorBanner:m=>banners.push(m),renderBody:()=>renders++,console:{error:()=>{}}};
- vm.createContext(ctx);vm.runInContext(classifier+"\n"+handler,ctx);
+ vm.createContext(ctx);vm.runInContext(js01.slice(js01.indexOf("function nexusPlanOrdinaryTransition("),js01.indexOf("/* Transitional exclusive CAS"))+classifier+"\n"+handler,ctx);
  return {ctx,store,writer,release,started,run:(d,id=null)=>ctx.nexusBulkProtocolAction(d,id),stats:()=>({warnings,clears,banners,renders})};
 }
 const saved=h=>JSON.parse(h.store.raw);

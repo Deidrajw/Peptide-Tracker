@@ -4,6 +4,7 @@ const A='Fictional A',B='Fictional B',today='2026-12-30';
 const clone=v=>JSON.parse(JSON.stringify(v));
 const src=fs.readFileSync('assets/js/01-nexus.js','utf8');
 const bundle=fs.readFileSync('assets/js/11-nexus.js','utf8');
+const schedule=fs.readFileSync("assets/js/03-nexus.js","utf8");
 const dates=fs.readFileSync('assets/js/04-nexus.js','utf8');
 const slice=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i);return s.slice(i,j);};
 const seed=()=>({peptides:{},customPeptides:{},protocols:[],plans:{},settings:{dayRolloverHour:4},quickPlans:[{id:'qp-a',revision:2,status:'active',type:'flexible',weeklyTarget:2,compoundKey:A,startDate:today,endDate:null}],supplies:[{id:1,name:A,activeKit:true,preparationMethod:'Injectable',vials:[{id:2,status:'open',remainingMg:4,vialMg:4}]}],dailyLogs:[{id:100}]});
@@ -11,13 +12,16 @@ const intent={planId:'qp-a',expectedRevision:2},dose={id:9,date:today+'T12:00',d
 const entry={name:A,builtin:true,dose:{...dose,trackingMode:'backed',method:'SubQ'},method:'SubQ',steps:[{kitId:1,vialId:2,mg:1}],nativeUnit:'mg',expectedMassMg:1};
 function harness(s,{demo=false,quota=false,lock=null}={}){
  let raw=JSON.stringify(s),writes=0;
- const c=vm.createContext({raw,stateJSON:raw,_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
- vm.runInContext(`const OriginalDate=Date; Date=class extends OriginalDate {constructor(...a){super(...(a.length?a:['2026-12-30T19:00:00Z']))}static now(){return new OriginalDate('2026-12-30T19:00:00Z').getTime();}};let state=JSON.parse(stateJSON);`,c);
+ const c=vm.createContext({raw,stateJSON:raw,_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},clearSaveWarningAfterVerifiedWrite:()=>{},renderBody:()=>{},localDatetime:()=>today+"T12:00:00.000Z",read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
+ vm.runInContext(`const OriginalDate=Date; Date=class extends OriginalDate {constructor(...a){super(...(a.length?a:['2026-12-30T19:00:00Z']))}static now(){return new OriginalDate('2026-12-30T19:00:00Z').getTime();}};let state=JSON.parse(stateJSON); _nexusLastSavedSnapshot=stateJSON;`,c);
  vm.runInContext(fs.readFileSync('assets/js/nexus-write-coordinator.js','utf8'),c);
  vm.runInContext('const writer=NexusWriteCoordinator.create({read,write,lock,initialSnapshot:raw});function nexusWriter(){return writer;}',c);
  vm.runInContext(slice(dates,'const shiftedDayKey =','const dayKey =')+';const dayKey=d=>shiftedDayKey(d,4)',c);
  vm.runInContext(slice(bundle,'// BEGIN GENERATED QUICK PLANS DOMAIN','// END GENERATED QUICK PLANS DOMAIN'),c);
+ vm.runInContext(slice(src,'function nexusPlanOrdinaryTransition(','// Explicit Quick Protocol attribution'),c);
  vm.runInContext(slice(src,'function nexusPlanQuickAwareDose(','function enterDemoMode('),c);
+ vm.runInContext(slice(schedule,'function isInStack(','// Full-library compound browser:')+slice(schedule,'function convertBuilderSchedule(','// Read-only protocol association:'),c);
+ vm.runInContext(slice(bundle,'async function nexusBulkProtocolAction(','\nfunction protocolsView()'),c);
  function call(kind,d=dose,i=intent,editing=false){
   c.inputJSON=JSON.stringify(d);c.intentJSON=JSON.stringify(i??null);c.editing=editing;c.name=d.name||A;
   return vm.runInContext(kind==='untracked'?'nexusCommitUntrackedDose(name,JSON.parse(inputJSON),editing,JSON.parse(intentJSON))':'nexusCommitBackedPhysicalDose(JSON.parse(inputJSON),JSON.parse(intentJSON))',c);
@@ -102,6 +106,43 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   assert.equal(await h.correct('backed',{},'undo'),null);assert.deepEqual(h.raw(),other);assert.equal(h.writes(),1);
   const q=harness(s,{quota:true});assert.equal(await q.correct('backed',{},'undo'),null);assert.deepEqual(q.raw(),s);assert.deepEqual(q.state(),s);assert.equal(q.writes(),0);
   const d=harness(s,{demo:true});assert.ok(await d.correct('backed',{},'undo'));assert.equal(d.progress(),0);assert.equal(d.writes(),0);assert.deepEqual(d.raw(),s);
+ });
+ await test('actual Track and Full Protocol sync cannot durably create another owner; rollback restores exact previous state',async()=>{
+  for(const status of ['planned','active','paused']){
+   for(const action of ['initCompoundTracking("Fictional A")','state.protocols.push({id:8,status:"active",compounds:[{name:"Fictional A"}]});syncProtocolToCompoundData(state.protocols[0])']){
+    const s=seed();s.quickPlans[0].status=status;const h=harness(s);
+    vm.runInContext(action,h.c);assert.equal(await vm.runInContext('nexusCommitCurrentState()',h.c),false);assert.equal(h.writes(),0);assert.deepEqual(h.raw(),s);assert.deepEqual(h.state(),s);
+   }
+  }
+ });
+ await test('unrelated Track, historical Full/Legacy overlap and ordinary draft save stay supported',async()=>{
+  for(const status of ['draft','active']){
+   const s=seed();s.quickPlans[0].status=status;s.protocols.push({id:8,status:'active',compounds:[{name:B}]});s.peptides[B]={status:'active',doses:[]};
+   const h=harness(s);vm.runInContext(status==='draft'?'initCompoundTracking("Fictional A")':'state.dailyLogs.push({id:101})',h.c);
+   assert.equal(await vm.runInContext('nexusCommitCurrentState()',h.c),true);assert.equal(h.writes(),1);assert.deepEqual(h.raw().quickPlans,s.quickPlans);
+  }
+ });
+ await test('ordinary save cannot insert, delete or change Quick records or nested collection',async()=>{
+  for(const action of ['delete state.quickPlans','state.quickPlans[0].revision++','state.plans.quickPlans=[]','state.quickPlans.push({...state.quickPlans[0],id:"qp-b"})']){
+   const h=harness(seed());vm.runInContext(action,h.c);assert.equal(await vm.runInContext('nexusCommitCurrentState()',h.c),false);assert.deepEqual(h.raw(),seed());assert.deepEqual(h.state(),seed());assert.equal(h.writes(),0);
+  }
+  const s=seed();delete s.quickPlans;const h=harness(s);h.c.inject=JSON.stringify(seed().quickPlans);vm.runInContext('state.quickPlans=JSON.parse(inject)',h.c);assert.equal(await vm.runInContext('nexusCommitCurrentState()',h.c),false);assert.deepEqual(h.raw(),s);
+ });
+ await test('actual scoped status resume and Full pause/resume refuse conflicting imported ownership; unrelated pauses persist',async()=>{
+  const resume='nexusCommitScopedStateChange({kind:"compound-status",name:"Fictional A",builtin:true,from:"paused",to:"active",at:"2026-12-30T12:00:00.000Z"})';
+  const s=seed();s.peptides[A]={status:'paused',doses:[]};const h=harness(s);assert.equal(await vm.runInContext(resume,h.c),false);assert.equal(h.writes(),0);assert.deepEqual(h.state(),s);
+  for(const conflicted of [true,false]){
+   const t=seed();t.protocols.push({id:8,status:'paused',pausedAt:'2026-12-29T12:00:00.000Z',compounds:[{name:conflicted?A:B}]});const q=harness(t);
+   assert.equal(await vm.runInContext('nexusBulkProtocolAction("resume",8)',q.c),!conflicted);assert.equal(q.writes(),conflicted?0:1);assert.deepEqual(q.raw().quickPlans,t.quickPlans);
+   if(conflicted)assert.deepEqual(q.raw(),t);
+  }
+ });
+ await test('ordinary guarded save rejects stale tabs and quota failure without modifying saved records',async()=>{
+  for(const quota of [true,false]){
+   const h=harness(seed(),{quota});const other=seed();other.dailyLogs.push({id:202});if(!quota)h.external(other);
+   vm.runInContext('state.dailyLogs.push({id:201})',h.c);
+   assert.equal(await vm.runInContext('nexusCommitCurrentState()',h.c),false);assert.equal(h.writes(),0);assert.deepEqual(h.raw(),quota?seed():other);assert.deepEqual(h.state(),seed());
+  }
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});

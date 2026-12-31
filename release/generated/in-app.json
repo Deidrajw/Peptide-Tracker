@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.8",
+  "version": "v0.9.27-beta.8-dev.9",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
@@ -53,11 +53,18 @@
       "detail": "Internal explicit edit and Undo for untracked and exact physical records; preserve attribution, verify original source checkpoint and use atomic persistence. No user-facing activation or logging entry point.",
       "screen": "Log Dose / History",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-ordinary-ownership-gate",
+      "title": "Prevent competing schedule ownership",
+      "detail": "Ordinary LIVE saves, scoped status changes and Full Protocol pause/resume check reserved Quick Protocol ownership under the existing exclusive writer. No activation or new UI route enabled.",
+      "screen": "Protocol / Discover / Today",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
-    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet.",
+    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves and explicit restore paths are not yet gated; complete all specialized writers and cadence readers before activation.",
     "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending."
   ],
   "history": [

@@ -38,7 +38,7 @@ function assertQuickOwnership(snapshot,catalog){
 }
 // For an ordinary, non-Quick operation, the Quick collection must be unchanged
 // and the proposed result must not create an additional owner. Call inside the
-// same lock before any write; this is only a pure contract, not a wired guard.
+// same lock before any ordinary schedule write; scoped runtime callers use this contract.
 function assertOrdinaryTransition(prior,next,catalog){
  quickList(prior);quickList(next);
  if(own(prior,'quickPlans')!==own(next,'quickPlans')||

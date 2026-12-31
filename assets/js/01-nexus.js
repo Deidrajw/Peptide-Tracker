@@ -100,6 +100,20 @@ async function nexusEraseSavedState() {
 }
 // The synchronous saveState gateway was retired: app writes require awaited exclusive readback.
 
+// Ordinary schedule writes may not create a competing owner or modify Quick
+// records. Keep legacy snapshots with no Quick collection on the existing path.
+function nexusPlanOrdinaryTransition(prior,next){
+ const hasQuick=value=>value!=null&&(Object.prototype.hasOwnProperty.call(value,"quickPlans")||
+   Object.prototype.hasOwnProperty.call(value.plans||{},"quickPlans"));
+ if(!hasQuick(prior)&&!hasQuick(next))return {next};
+ if(prior===null)throw Error("Quick Protocol records require explicit creation or reviewed restore");
+ const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),
+   ...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{}),
+   ...Object.keys(next.peptides||{}),...Object.keys(next.customPeptides||{})])];
+ NexusQuickPlans.assertOrdinaryTransition(prior,next,catalogue);
+ return {next};
+}
+
 /* Transitional exclusive CAS for reviewed legacy handlers whose validated
  * mutation is already applied to app state. Snapshot the proposed state before
  * awaiting the shared lock, never silently merge another tab's changes.
@@ -112,7 +126,7 @@ async function nexusCommitCurrentState(){
   const raw=writer.expected();
   const before=raw===null?null:JSON.parse(raw);
   const proposed=JSON.parse(JSON.stringify(state));
-  const result=await writer.transaction(before,()=>({next:proposed}));
+  const result=await writer.transaction(before,prior=>nexusPlanOrdinaryTransition(prior,proposed));
   state=result.next;
   _nexusLastSavedSnapshot=writer.expected();
   return true;
@@ -257,7 +271,7 @@ function nexusPlanScopedStateChange(snapshot,operation){
 }
 async function nexusCommitScopedStateChange(operation){
  if(_demoActive){
-  const result=nexusPlanScopedStateChange(state,operation);
+  const result=nexusPlanOrdinaryTransition(state,nexusPlanScopedStateChange(state,operation).next);
   state=result.next;return true;
  }
  try{
@@ -278,7 +292,7 @@ async function nexusCommitScopedStateChange(operation){
   const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
   // Expected durable bytes are checked against live storage inside the same
   // exclusive lock. Another tab's edits can never be silently rebased.
-  const result=await writer.transaction(durable,snapshot=>nexusPlanScopedStateChange(snapshot,operation));
+  const result=await writer.transaction(durable,snapshot=>nexusPlanOrdinaryTransition(snapshot,nexusPlanScopedStateChange(snapshot,operation).next));
   state={...result.next,...transient};_nexusLastSavedSnapshot=writer.expected();
   if(typeof clearSaveWarningAfterVerifiedWrite==="function")clearSaveWarningAfterVerifiedWrite();
   return true;

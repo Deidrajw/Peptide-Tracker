@@ -1813,7 +1813,7 @@ async function nexusBulkProtocolAction(direction, individualId=null) {
   };
   try{
     if(_demoActive){
-      state=mutate(state);
+      state=nexusPlanOrdinaryTransition(state,mutate(state)).next;
     }else{
       const writer=nexusWriter();
       const raw=writer.expected();
@@ -1834,7 +1834,7 @@ async function nexusBulkProtocolAction(direction, individualId=null) {
       }
       if(JSON.stringify(visible)!==JSON.stringify(durable))
         throw Error("Unsaved persistent changes are pending; reload before saving.");
-      const result=await writer.transaction(before,prior=>({next:mutate(prior)}));
+      const result=await writer.transaction(before,prior=>nexusPlanOrdinaryTransition(prior,mutate(prior)));
       // Preserve current UI navigation without writing it into durable records.
       const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
       state={...result.next,...transient};
@@ -2635,7 +2635,7 @@ function assertQuickOwnership(snapshot,catalog){
 }
 // For an ordinary, non-Quick operation, the Quick collection must be unchanged
 // and the proposed result must not create an additional owner. Call inside the
-// same lock before any write; this is only a pure contract, not a wired guard.
+// same lock before any ordinary schedule write; scoped runtime callers use this contract.
 function assertOrdinaryTransition(prior,next,catalog){
  quickList(prior);quickList(next);
  if(own(prior,'quickPlans')!==own(next,'quickPlans')||
@@ -2785,7 +2785,7 @@ function planQuickDose(prior,command,catalog,resolveLocalDay,planner){
 return Object.freeze({attributed,projectDay,annotateNewDose,planQuickDose});
 
 })();
-return Object.freeze({model,persistence,tracking});
+return Object.freeze({model,persistence,tracking,assertOrdinaryTransition:activation.assertOrdinaryTransition});
 })();
 // END GENERATED QUICK PLANS DOMAIN
 

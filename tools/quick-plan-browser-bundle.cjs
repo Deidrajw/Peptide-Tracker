@@ -10,7 +10,7 @@ const model=convert(read('tools/quick-plan-model.cjs'));
 const persist=convert(read('tools/quick-plan-persistence.cjs')).replace("const model=require('./quick-plan-model.cjs');",'');
 const activation=convert(read('tools/quick-plan-activation.cjs')).replace("const model=require('./quick-plan-model.cjs');",'').replace("const persistence=require('./quick-plan-persistence.cjs');",'');
 const tracking=convert(read('tools/quick-plan-tracking.cjs')).replace("const model=require('./quick-plan-model.cjs');",'').replace("const {projectOwners}=require('./quick-plan-persistence.cjs');","const {projectOwners}=persistence;").replace("const {assertQuickOwnership,assertOrdinaryTransition}=require('./quick-plan-activation.cjs');","const {assertQuickOwnership,assertOrdinaryTransition}=activation;");
-const block=begin+'\nconst NexusQuickPlans = (()=>{\n"use strict";\nconst model=(()=>{\n'+model+'\n})();\nconst persistence=(()=>{\n'+persist+'\n})();\nconst activation=(()=>{\n'+activation+'\n})();\nconst tracking=(()=>{\n'+tracking+'\n})();\nreturn Object.freeze({model,persistence,tracking});\n})();\n'+end;
+const block=begin+'\nconst NexusQuickPlans = (()=>{\n"use strict";\nconst model=(()=>{\n'+model+'\n})();\nconst persistence=(()=>{\n'+persist+'\n})();\nconst activation=(()=>{\n'+activation+'\n})();\nconst tracking=(()=>{\n'+tracking+'\n})();\nreturn Object.freeze({model,persistence,tracking,assertOrdinaryTransition:activation.assertOrdinaryTransition});\n})();\n'+end;
 const p='assets/js/11-nexus.js',src=read(p);
 const a=src.indexOf(begin),b=src.indexOf(end);
 if(process.argv.includes('--check')){if(a<0||b<a||src.slice(a,b+end.length)!==block)throw Error('Quick Plans browser bundle out of sync');}
