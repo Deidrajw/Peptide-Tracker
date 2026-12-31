@@ -12,7 +12,7 @@ const end=src.indexOf("\nfunction getEligibleSourceKits(",begin);
 assert.ok(begin>0&&end>begin,"real prepared app handler must exist");
 const realHandler=src.slice(begin,end);
 const core=fs.readFileSync("assets/js/01-nexus.js","utf8");
-const guardStart=core.indexOf("function nexusPlanOrdinaryTransition("),guardEnd=core.indexOf("// Restore is a deliberately",guardStart);
+const guardStart=core.indexOf("function nexusQuickComboLedger("),guardEnd=core.indexOf("// Restore is a deliberately",guardStart);
 assert.ok(guardStart>=0&&guardEnd>guardStart);
 const guard=core.slice(guardStart,guardEnd);
 const fixture=()=>({

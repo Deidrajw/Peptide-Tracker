@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.13",
+  "version": "v0.9.27-beta.8-dev.14",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -118,13 +118,20 @@
       "detail": "Internal explicit lifecycle action derives the logical day from the locked snapshot, uses revision checks and provides read-only day projection; no activation controls exposed.",
       "screen": "Protocol / Today / Calendar",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-combo-correction-contract",
+      "title": "Qualify exact-source grouped and blend corrections",
+      "detail": "Internal current-day grouped Undo or atomic replacement preserves original session provenance; refuses stale members, changed inventory and source substitution. Standalone whole-premix and legacy-v2 sources use the same guard. No enabled UI route.",
+      "screen": "Log Dose / History",
+      "kind": "foundation"
     }
   ],
-  "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
+  "dataImpact": "Candidate only. Existing draft saving uses the shared verified snapshot. Internal session provenance is additive within the same storage key; no UI activation, real records, migration, or production stock changes.",
   "limitations": [
     "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves remain ungated; active, historical and attributed Quick Protocol backup restoration is intentionally blocked pending lifecycle qualification; complete all specialized writers and cadence readers before activation.",
     "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending.",
-    "Internal exact-source formulation edit and Undo, combination and premixed blend logging and lifecycle writer/projector are staged. Blend/session correction and Undo, ordinary DEMO guard, restored active history, actual schedule readers and user-facing integration remain gated."
+    "Internal exact-source formulation, combination and blend logging/corrections/Undo and lifecycle writer/projector are staged. Group corrections are all-or-nothing and current-day/latest, only for newly captured verified sessions; replacement uses fresh IDs and same member/source set. Generic DEMO legacy guard, prepared syringe attribution, active/history restore and actual schedule-reader/UI integration remain gated."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

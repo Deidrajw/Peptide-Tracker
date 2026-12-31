@@ -101,7 +101,7 @@ const tx={id:"T1",doseId:"D1",compound:"Sample A",method:"Nasal",trackingMode:"b
  const scopedBegin=scopedSource.indexOf("function nexusPlanScopedStateChange(");
  const scopedEnd=scopedSource.indexOf("/* PR124 first exclusive Log Dose slice:",scopedBegin);
  assert.ok(scopedBegin>0&&scopedEnd>scopedBegin,"Production scoped writer must exist");
- const guardCode=scopedSource.slice(scopedSource.indexOf("function nexusPlanOrdinaryTransition("),scopedSource.indexOf("/* Transitional exclusive CAS"));
+ const guardCode=scopedSource.slice(scopedSource.indexOf("function nexusQuickComboLedger("),scopedSource.indexOf("/* Transitional exclusive CAS"));
  const scopedCode=guardCode+scopedSource.slice(scopedBegin,scopedEnd);
  let scopedRaw=JSON.stringify({
   supplies:[{id:"KIT",name:"Fictional A",vials:[{id:"V1",remainingMg:10,status:"open"}]}],

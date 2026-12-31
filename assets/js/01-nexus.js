@@ -102,7 +102,41 @@ async function nexusEraseSavedState() {
 
 // Ordinary schedule writes may not create a competing owner or modify Quick
 // records. Keep legacy snapshots with no Quick collection on the existing path.
+// Append-only provenance for newly captured exact sessions. Older combo rows
+// have no proof and cannot enter the new grouped correction path.
+function nexusQuickComboLedger(snapshot){
+ const value=snapshot?.nexusQuickComboSessions;
+ if(value===undefined)return [];
+ if(!Array.isArray(value))throw Error("Combination provenance needs review");
+ const ids=new Set(),sessions=new Set(),reversed=new Set();
+ for(const e of value){
+   if(!e||typeof e.id!=="string"||!e.id||ids.has(e.id))throw Error("Invalid combination provenance identity");
+   ids.add(e.id);
+   if(e.kind==="session"){
+     if(!Array.isArray(e.members)||!e.members.length||!Array.isArray(e.sources)||!e.sources.length)
+       throw Error("Incomplete combination provenance");
+     sessions.add(e.id);
+   }else if(e.kind==="reversal"){
+     if(!sessions.has(e.reverses)||reversed.has(e.reverses))throw Error("Invalid combination reversal provenance");
+     reversed.add(e.reverses);
+   }else throw Error("Unknown combination provenance event");
+ }
+ return value;
+}
+function nexusIsProtectedQuickComboDose(snapshot,dose){
+ return dose?.comboId!=null&&nexusQuickComboLedger(snapshot).some(e=>e.kind==="session"&&e.id===String(dose.comboId));
+}
+function nexusGuardQuickComboOrdinary(prior,next){
+ const before=nexusQuickComboLedger(prior),after=nexusQuickComboLedger(next);
+ if(JSON.stringify(before)!==JSON.stringify(after))throw Error("Combination provenance requires an explicit session operation");
+ if(!before.length)return;
+ const ids=new Set(before.filter(e=>e.kind==="session").map(e=>e.id));
+ const rows=s=>["peptides","customPeptides"].flatMap(b=>Object.keys(s?.[b]||{}).sort().flatMap(n=>
+   (s[b][n].doses||[]).filter(d=>ids.has(String(d.comboId))).map(d=>[b,n,d])));
+ if(JSON.stringify(rows(prior))!==JSON.stringify(rows(next)))throw Error("Combination members require grouped correction");
+}
 function nexusPlanOrdinaryTransition(prior,next){
+ nexusGuardQuickComboOrdinary(prior,next);
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
  const buckets=["peptides","customPeptides"];
  const marked=(record)=>record?.status==="log_only"||own(record,"quickProtocolLogOnly");
@@ -153,6 +187,7 @@ function nexusOrdinaryWriter(writer){
 function nexusRestoreQuickDrafts(snapshot){
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
  if(!snapshot)return [];
+ if(snapshot.nexusQuickComboSessions!==undefined&&nexusQuickComboLedger(snapshot).length)throw Error("Quick Protocol restore blocked: combination provenance requires a compatible restore workflow.");
  const block=message=>{throw Error("Quick Protocol restore blocked: "+message);};
  if(own(snapshot.plans,"quickPlans"))block("Unexpected nested Quick Protocol collection.");
  const marked=Object.values(snapshot.peptides||{}).concat(Object.values(snapshot.customPeptides||{})).some(r=>
@@ -533,37 +568,217 @@ function nexusPlanQuickBlendDose(prior,entry){
  record.doses.push(saved);
  return {next,dose:saved};
 }
+function nexusQuickComboRecordMeta(record){
+ return record==null?null:Object.fromEntries(Object.entries(record).filter(([key])=>key!=="doses"));
+}
+function nexusQuickComboExactKit(snapshot,id){
+ const matches=(snapshot.supplies||[]).filter(k=>String(k.id)===String(id));
+ if(matches.length!==1)throw Error("Unique original session kit required");
+ return matches[0];
+}
 function nexusPlanQuickComboBatch(prior,command){
  const fail=m=>{throw Error(m)};
- const {comboId,date,method,grouping,entries}=command||{};
+ const {comboId,date,method,grouping,entries,kind="combo"}=command||{};
+ const journal=nexusQuickComboLedger(prior);
  if(typeof comboId!=="string"||!comboId.trim()||!["SubQ","IM"].includes(method)||
-    !["mixed_syringe","separate_injection"].includes(grouping)||!Array.isArray(entries)||entries.length<2||
+    !["mixed_syringe","separate_injection"].includes(grouping)||!Array.isArray(entries)||!["combo","blend-session"].includes(kind)||
+    (kind==="combo"?entries.length<2:entries.length!==1||entries[0]?.kind!=="blend"||grouping!=="separate_injection")||
     !Number.isFinite(Date.parse(date))||!entries.some(x=>x.intent)||new Set(entries.map(x=>x.entry?.name)).size!==entries.length||
-    new Set(entries.map(x=>String(x.entry?.dose?.id))).size!==entries.length)
+    new Set(entries.map(x=>String(x.entry?.dose?.id))).size!==entries.length||
+    (grouping==="mixed_syringe"&&new Set(entries.map(x=>x.entry?.dose?.site)).size!==1))
    fail("Explicit unique combination session and attribution required");
- if(["peptides","customPeptides"].some(b=>Object.values(prior[b]||{}).some(p=>(p.doses||[]).some(d=>String(d.comboId)===comboId))))
+ if(journal.some(e=>e.id===comboId)||["peptides","customPeptides"].some(b=>Object.values(prior[b]||{}).some(p=>(p.doses||[]).some(d=>String(d.comboId)===comboId))))
    fail("Combination session already recorded");
- let next=JSON.parse(JSON.stringify(prior));const doses=[];
+ let next=JSON.parse(JSON.stringify(prior));const doses=[],members=[],sourceIds=new Set();
+ const historyIds=new Set(journal.filter(e=>e.kind==="session").flatMap(e=>e.members.map(m=>String(m.dose.id))));
+ const raw=Number(prior.settings?.dayRolloverHour),rollover=raw>0&&raw<=12?raw:0;
+ const asOf=shiftedDayKey(new Date(),rollover);
+ if(shiftedDayKey(date,rollover)!==asOf)fail("Session must use the current logical day");
  for(const item of entries){
    const {entry,intent}=item,{name,builtin,dose,nativeUnit,expectedMassMg}=entry||{};
-   if(!name||builtin!==!!PEPTIDES[name]||!dose||dose.id==null||dose.date!==date||
+   if(!name||builtin!==!!PEPTIDES[name]||!dose||dose.id==null||historyIds.has(String(dose.id))||dose.date!==date||
       !["mg","mcg"].includes(nativeUnit)||!Number.isFinite(expectedMassMg)||expectedMassMg<=0||
       !Number.isFinite(Number(dose.dose))||Math.abs(Number(dose.dose)/(nativeUnit==="mcg"?1000:1)-expectedMassMg)>0.000001||
       entry.method!==method||dose.method!==method||dose.comboId!==comboId||dose.comboAdministration!==grouping||
       !nexusAdminSites(method).includes(dose.site)||dose.trackingMode!=="backed"||
       dose.isBlendDose||dose.fromPreparedId||dose.allocations!==undefined||dose.quickPlanId!==undefined||dose.quickPlanLocalDate!==undefined)
      fail("Combination entry does not match its explicit reviewed session");
+   if(!Array.isArray(entry.steps)||!entry.steps.length)fail("Reviewed source allocation required");
+   const bucket=builtin?"peptides":"customPeptides",beforeRecord=next[bucket]?.[name];
+   for(const step of entry.steps){
+     if(step.kitId==null||step.vialId==null||step.finished)fail("Exact original source required");
+     const kit=nexusQuickComboExactKit(next,step.kitId);
+     if(kit.name!==name||kit.vials.filter(v=>String(v.id)===String(step.vialId)).length!==1)
+       fail("Unique original session vial required");
+     sourceIds.add(String(step.kitId));
+   }
    const planner=item.kind==="blend"?p=>nexusPlanQuickBlendDose(p,entry):
      item.kind==="physical"?p=>nexusPlanBackedPhysicalDose(p,entry):null;
    if(!planner)fail("Unsupported exact combination source");
    const r=intent?nexusPlanQuickAwareDose(next,name,builtin,dose,false,intent,planner):
       nexusGuardOrdinaryResult(next,planner(next));
+   const afterRecord=r.next[bucket]?.[name];
+   if(!afterRecord||!r.dose||!Array.isArray(r.dose.allocations)||r.dose.allocations.length!==entry.steps.length||
+      JSON.stringify(afterRecord.doses.slice(0,-1))!==JSON.stringify(beforeRecord?.doses||[]))
+     fail("Original session history changed unexpectedly");
+   if(item.kind==="physical")for(const a of r.dose.allocations){
+     const source=nexusQuickComboExactKit(next,a.kitId),target=nexusQuickComboExactKit(r.next,a.kitId);
+     const from=source.vials.find(v=>String(v.id)===String(a.vialId)),to=target.vials.find(v=>String(v.id)===String(a.vialId));
+     const amount=Number(a.amount)/(nativeUnit==="mcg"?1000:1);
+     if(!Number.isFinite(from?.remainingMg)||!Number.isFinite(to?.remainingMg)||
+        Math.abs(from.remainingMg-to.remainingMg-amount)>0.000001||from.remainingMg>Number(from.vialMg||source.vialMg)||
+        !Number.isFinite(Number(from.vialMg||source.vialMg)))
+       fail("Physical session debit or recorded capacity could not be reconciled");
+   }
+   members.push({name,bucket,kind:item.kind,nativeUnit,dose:r.dose,
+     beforeMeta:nexusQuickComboRecordMeta(beforeRecord),afterMeta:nexusQuickComboRecordMeta(afterRecord),
+     sources:entry.steps.map(step=>[String(step.kitId),String(step.vialId)])});
    next=r.next;doses.push(r.dose);
  }
- return {next,doses};
+ const event={kind:"session",id:comboId,sessionKind:kind,date,day:asOf,method,grouping,members,
+   sources:[...sourceIds].map(id=>({id,before:nexusQuickComboExactKit(prior,id),after:nexusQuickComboExactKit(next,id)}))};
+ next.nexusQuickComboSessions=[...journal,JSON.parse(JSON.stringify(event))];
+ return {next,doses,session:event};
+}
+// Group correction deliberately requires the full original session, all current
+// plan revisions and exact post-write source checkpoints. A replacement is a
+// fresh verified session in the same transaction, with new immutable IDs.
+function nexusPlanQuickComboCorrection(prior,command){
+ const fail=m=>{throw Error(m)},equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b),copy=v=>JSON.parse(JSON.stringify(v));
+ if(!command||Object.keys(command).some(k=>!["operation","comboId","reversalId","expectedMembers","replacement"].includes(k))||
+    !["undo","edit"].includes(command.operation)||typeof command.comboId!=="string"||
+    typeof command.reversalId!=="string"||!command.reversalId.trim()||!Array.isArray(command.expectedMembers)||
+    (command.operation==="undo"&&command.replacement!==undefined))
+   fail("Explicit full-session correction required");
+ const journal=nexusQuickComboLedger(prior),original=journal.find(e=>e.kind==="session"&&e.id===command.comboId);
+ if(!original||journal.some(e=>e.id===command.reversalId||e.reverses===original.id))
+   fail("Original captured session unavailable or already reversed");
+ const raw=Number(prior.settings?.dayRolloverHour),rollover=raw>0&&raw<=12?raw:0;
+ if(original.day!==shiftedDayKey(new Date(),rollover)||shiftedDayKey(original.date,rollover)!==original.day||
+    command.expectedMembers.length!==original.members.length)
+   fail("Original current-day full session required");
+ const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{})])];
+ const attributed=NexusQuickPlans.tracking.attributed(prior,catalogue);
+ const next=copy(prior),removed=new Set(),memberKeys=new Set(),expectedSources=new Set();
+ const actualRows=["peptides","customPeptides"].flatMap(b=>Object.entries(prior[b]||{}).flatMap(([name,r])=>
+   (r.doses||[]).filter(d=>String(d.comboId)===original.id).map(d=>[b,name,d])));
+ if(actualRows.length!==original.members.length)fail("Combination member set changed");
+ for(const member of original.members){
+   const {name,bucket,dose,beforeMeta,afterMeta,sources}=member,identity=JSON.stringify([bucket,name,String(dose.id)]);
+   if(memberKeys.has(identity)||!["peptides","customPeptides"].includes(bucket)||!Array.isArray(sources)||!sources.length||
+      !["physical","blend"].includes(member.kind)||!["mg","mcg"].includes(member.nativeUnit)||
+      dose.comboId!==original.id||dose.date!==original.date)
+     fail("Invalid original member provenance");
+   memberKeys.add(identity);
+   const expected=command.expectedMembers.filter(m=>m.name===name&&m.bucket===bucket);
+   const record=prior[bucket]?.[name],matches=record?.doses?.filter(d=>String(d.id)===String(dose.id))||[];
+   if(expected.length!==1||!equal(expected[0].dose,dose)||matches.length!==1||!equal(matches[0],dose)||
+      !equal(record.doses.at(-1),dose)||!equal(nexusQuickComboRecordMeta(record),afterMeta))
+     fail("Original session member or schedule metadata changed");
+   if(dose.quickPlanId!==undefined){
+     const p=prior.quickPlans?.find(x=>x.id===dose.quickPlanId);
+     if(!p||p.status!=="active"||p.compoundKey!==name||p.revision!==expected[0].expectedRevision||
+       dose.quickPlanLocalDate!==original.day||attributed.filter(x=>x.id===identity).length!==1)
+       fail("Original attributed plan or revision changed");
+     removed.add(identity);
+   }else if(expected[0].expectedRevision!==null||prior.quickPlans?.some(p=>p.compoundKey===name&&["planned","active","paused"].includes(p.status)))
+     fail("Ordinary session member ownership changed");
+   const expectedMeta=beforeMeta===null?(dose.quickPlanId!==undefined?
+     {status:"log_only",quickProtocolLogOnly:true}:{enabled:true,scheduleDays:7}):copy(beforeMeta);
+   if(member.kind==="physical"){
+     const reschedule=(expectedMeta.reschedules||[]).find(r=>!r.doseId&&String(r.newDate||"").slice(0,10)===String(dose.date).slice(0,10));
+     if(reschedule)reschedule.doseId=dose.id;
+   }
+   if(!equal(expectedMeta,afterMeta)||!Array.isArray(dose.allocations)||dose.allocations.length!==sources.length||
+      new Set(sources.map(x=>JSON.stringify(x))).size!==sources.length||
+      !Number.isFinite(Number(dose.dose))||Math.abs(dose.allocations.reduce((sum,a)=>sum+Number(a.amount),0)-Number(dose.dose))>0.000001)
+     fail("Original record or allocation provenance cannot be verified");
+   for(const [kitId,vialId] of sources){
+     const allocation=dose.allocations?.filter(a=>String(a.kitId)===kitId&&String(a.vialId)===vialId);
+     if(allocation?.length!==1)fail("Original session allocation changed");
+     expectedSources.add(kitId);
+   }
+   const target=next[bucket][name];target.doses.pop();
+   if(beforeMeta===null){
+     if(target.doses.length)fail("Original record creation cannot be reversed safely");
+     delete next[bucket][name];
+   }else next[bucket][name]={...copy(beforeMeta),doses:target.doses};
+ }
+ if(original.sources.length!==expectedSources.size||new Set(original.sources.map(x=>x.id)).size!==original.sources.length)
+   fail("Original session source checkpoint set changed");
+ for(const checkpoint of original.sources){
+   const kit=nexusQuickComboExactKit(prior,checkpoint.id);
+   if(!expectedSources.has(checkpoint.id)||String(checkpoint.before?.id)!==checkpoint.id||
+      String(checkpoint.after?.id)!==checkpoint.id||checkpoint.before.name!==checkpoint.after.name||
+      !equal(kit,checkpoint.after))
+     fail("Original source changed; grouped correction blocked");
+   // Confirm the stored original checkpoint is consistent with each exact
+   // physical allocation or whole-premix ledger debit before restoration.
+   const member=original.members.find(m=>m.name===kit.name);
+   const allocations=member?.dose.allocations?.filter(a=>String(a.kitId)===checkpoint.id)||[];
+   if(!allocations.length)fail("Original source has no verified allocation");
+   const normalized=copy(checkpoint.after);
+   if(member.kind==="blend"){
+     normalized.doseLog=checkpoint.before.doseLog;
+     normalized.emptyVials=checkpoint.before.emptyVials;normalized.reconDate=checkpoint.before.reconDate;
+   }
+   for(const a of allocations){
+     const old=checkpoint.before.vials?.filter(v=>String(v.id)===String(a.vialId));
+     const changed=checkpoint.after.vials?.filter(v=>String(v.id)===String(a.vialId));
+     const mg=Number(a.amount)/(member.nativeUnit==="mcg"?1000:1);
+     if(old?.length!==1||changed?.length!==1||!Number.isFinite(mg)||mg<=0)fail("Invalid session source checkpoint");
+     const nv=normalized.vials.find(v=>String(v.id)===String(a.vialId));
+     nv.remainingMg=old[0].remainingMg;nv.status=old[0].status;
+     if(!["open","active"].includes(old[0].status)||!["open","active","empty"].includes(changed[0].status))
+       fail("Source status checkpoint cannot be verified");
+     if(member.kind==="physical"){
+       if(checkpoint.before.isBlend||!Number.isFinite(old[0].remainingMg)||!Number.isFinite(changed[0].remainingMg)||
+          Math.abs(old[0].remainingMg-changed[0].remainingMg-mg)>0.000001||
+          old[0].remainingMg!==a.beforeRemainingMg||changed[0].remainingMg!==a.afterRemainingMg||
+          changed[0].status!==a.afterStatus||old[0].remainingMg>Number(old[0].vialMg||kit.vialMg))
+         fail("Physical session checkpoint cannot be verified");
+     }else{
+       const before=copy(checkpoint.before),after=copy(checkpoint.after),ledger=after.doseLog?.at(-1);
+       if(!before.isBlend||!ledger||ledger.id!==a.ledgerId||String(ledger.vialId)!==String(a.vialId)||
+          ledger.transactionId!==original.id||ledger.totalMgDrawn!==mg||
+          !equal(after.doseLog.slice(0,-1),before.doseLog))
+         fail("Blend ledger checkpoint cannot be verified");
+       const b=getBlendOpenVialRemainingMg(before),n=changed[0].status==="empty"?0:getBlendOpenVialRemainingMg(after);
+       if(!Number.isFinite(b)||!Number.isFinite(n)||Math.abs(b-n-mg)>0.000001||
+          !equal(before,checkpoint.before)||!equal(after,checkpoint.after))
+         fail("Blend balance checkpoint cannot be verified");
+     }
+   }
+   if(!equal(normalized,checkpoint.before))fail("Source checkpoint would alter unrelated vial data");
+   next.supplies[next.supplies.findIndex(k=>String(k.id)===checkpoint.id)]=copy(checkpoint.before);
+ }
+ if(!equal(NexusQuickPlans.tracking.attributed(next,catalogue),attributed.filter(x=>!removed.has(x.id)))||
+    !equal(next.quickPlans,prior.quickPlans))fail("Unrelated history or plan changed");
+ const reversal={kind:"reversal",id:command.reversalId,reverses:original.id,operation:command.operation,day:original.day};
+ next.nexusQuickComboSessions=[...journal,reversal];
+ if(command.operation==="undo")return {next,operation:"undo",doses:[],reversal};
+ const replacement=command.replacement;
+ if(!replacement||replacement.comboId===original.id||replacement.comboId===command.reversalId||
+    (replacement.kind||"combo")!==original.sessionKind||replacement.date!==original.date||
+    replacement.method!==original.method||replacement.grouping!==original.grouping||
+    !Array.isArray(replacement.entries)||replacement.entries.length!==original.members.length)
+   fail("Replacement must retain original session configuration");
+ for(const member of original.members){
+   const candidates=replacement.entries.filter(x=>x.entry?.name===member.name);
+   const item=candidates.length===1?candidates[0]:null,e=item?.entry;
+   const expected=command.expectedMembers.find(m=>m.name===member.name&&m.bucket===member.bucket);
+   if(!e||item.kind!==member.kind||e.nativeUnit!==member.nativeUnit||e.dose?.site!==member.dose.site||
+      !equal(e.steps?.map(x=>[String(x.kitId),String(x.vialId)]).sort(),copy(member.sources).sort())||
+      (member.dose.quickPlanId!==undefined?item.intent?.planId!==member.dose.quickPlanId||
+        item.intent?.expectedRevision!==expected.expectedRevision:item.intent!=null))
+     fail("Replacement must retain original members, attribution and exact sources");
+ }
+ reversal.replacementId=replacement.comboId;
+ const result=nexusPlanQuickComboBatch(next,replacement);
+ return {...result,operation:"edit",reversal};
 }
 async function nexusCommitQuickComboBatch(command){
- const captured=JSON.parse(JSON.stringify(command)),plan=prior=>nexusPlanQuickComboBatch(prior,captured);
+ const captured=JSON.parse(JSON.stringify(command)),plan=prior=>captured.operation?nexusPlanQuickComboCorrection(prior,captured):nexusPlanQuickComboBatch(prior,captured);
  if(_demoActive){const result=plan(state);state=result.next;return result;}
  const writer=nexusWriter(),raw=writer.expected();
  if(typeof raw!=="string")throw Error("Verified saved state unavailable");
@@ -707,6 +922,7 @@ async function nexusCommitUntrackedDose(name,dose,editing,quickIntent){
     if(!next[bucket])next[bucket]={};
     const record=next[bucket][name]||(next[bucket][name]={enabled:true,scheduleDays:cfg(name).defaultSchedule,doses:[]});
     const existing=(record.doses||[]).find(d=>String(d.id)===String(dose.id));
+    if(existing?.comboId!=null&&next.nexusQuickComboSessions!==undefined&&nexusIsProtectedQuickComboDose(next,existing))throw Error("Combination member requires grouped correction");
     if(editing&&!existing)throw Error("Original untracked dose no longer exists");
     if(!editing&&existing)throw Error("Dose ID already exists");
     record.doses=(record.doses||[]).filter(d=>String(d.id)!==String(dose.id));
@@ -901,6 +1117,7 @@ function nexusPlanUndoMultiSourceBackedDose(snapshot,entry,quickValidated=false)
   if(index<0)fail("Original dose missing or already reversed");
   if(index!==record.doses.length-1)fail("Only the latest dose can be reversed");
   const old=record.doses[index];
+  if(old.comboId!=null&&snapshot.nexusQuickComboSessions!==undefined&&nexusIsProtectedQuickComboDose(snapshot,old))fail("Combination member requires grouped correction");
   if(!quickValidated&&(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined))fail("Quick Protocol correction requires attribution review");
   if(old.trackingMode!=="backed"||old.isBlendDose||old.fromPreparedId||
      !Array.isArray(old.allocations)||old.allocations.length<2)
@@ -975,6 +1192,7 @@ function nexusPlanBackedDoseChange(snapshot,entry,quickValidated=false){
   const index=record?.doses?.findIndex(d=>String(d.id)===String(doseId))??-1;
   if(index<0)fail("Original dose missing");
   const old=record.doses[index];
+  if(old.comboId!=null&&snapshot.nexusQuickComboSessions!==undefined&&nexusIsProtectedQuickComboDose(snapshot,old))fail("Combination member requires grouped correction");
   if((!quickValidated&&(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined))||patch.quickPlanId!==undefined||patch.quickPlanLocalDate!==undefined)fail("Quick Protocol correction requires attribution review");
   if(operation==="undo"&&Array.isArray(old.allocations)&&old.allocations.length>=2)
     return nexusPlanUndoMultiSourceBackedDose(snapshot,entry,quickValidated);

@@ -19,7 +19,7 @@ function harness(s,{demo=false,quota=false,lock=null,recoveryFail=false}={}){
  vm.runInContext('const writer=NexusWriteCoordinator.create({read,write,lock,initialSnapshot:raw});function nexusWriter(){return writer;}',c);
  vm.runInContext(slice(dates,'const shiftedDayKey =','const dayKey =')+';const dayKey=d=>shiftedDayKey(d,4)',c);
  vm.runInContext(slice(bundle,'// BEGIN GENERATED QUICK PLANS DOMAIN','// END GENERATED QUICK PLANS DOMAIN'),c);
- vm.runInContext(slice(src,'function nexusPlanOrdinaryTransition(','// Explicit Quick Protocol attribution'),c);
+ vm.runInContext(slice(src,'function nexusQuickComboLedger(','// Explicit Quick Protocol attribution'),c);
  vm.runInContext(slice(src,'function nexusPlanQuickAwareDose(','function enterDemoMode('),c);
  vm.runInContext(slice(schedule,'function defaultState(','// "Since your last visit"'),c);
  vm.runInContext(slice(schedule,'function isInStack(','// Full-library compound browser:')+slice(schedule,'function convertBuilderSchedule(','// Read-only protocol association:'),c);
@@ -400,6 +400,106 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   const other=clone(s);other.dailyLogs.push({id:1000});h.external(other);await assert.rejects(lifecycleCall(h,"pause",2));assert.deepEqual(h.raw(),other);
   const corrupt=clone(s);corrupt.peptides[A]={status:"log_only",quickProtocolLogOnly:true,doses:[{...dose,quickPlanId:"missing",quickPlanLocalDate:today}]};
   const c=harness(corrupt);await assert.rejects(lifecycleCall(c,"end",2));assert.equal(c.writes(),0);
+ });
+ function correctionCommand(h,operation="undo",sessionId="combo-session",replacement){
+  const session=h.state().nexusQuickComboSessions.find(e=>e.kind==="session"&&e.id===sessionId);
+  return {operation,comboId:sessionId,reversalId:sessionId+"-reversal",expectedMembers:session.members.map(m=>({
+   name:m.name,bucket:m.bucket,dose:m.dose,expectedRevision:m.dose.quickPlanId?2:null})),...(replacement?{replacement}:{})};
+ }
+ function replacementCommand(mode,original=comboCommand(mode)){
+  const c=clone(original);c.comboId="combo-replacement";
+  for(const x of c.entries){x.entry.dose.id+=100;x.entry.dose.comboId=c.comboId;x.entry.dose.dose="2";
+   x.entry.expectedMassMg=2;x.entry.steps[0].mg=2;}
+  return c;
+ }
+ await test('grouped Undo restores all original physical and whole-blend sources and keeps original ledger in immutable provenance',async()=>{
+  for(const mode of ['physical','ledger','legacy-v2']){
+   const s=comboFixture(mode),h=harness(s);await comboCall(h,comboCommand(mode));const captured=h.raw();
+   assert.equal(captured.nexusQuickComboSessions.length,1);
+   const correction=correctionCommand(h);await comboCall(h,correction);const after=h.raw();
+   assert.equal(h.writes(),2);assert.deepEqual(after.supplies,s.supplies);assert.deepEqual(after.peptides,s.peptides);
+   assert.deepEqual(after.quickPlans,s.quickPlans);assert.deepEqual(after.dailyLogs,s.dailyLogs);
+   assert.deepEqual(after.nexusQuickComboSessions[0],captured.nexusQuickComboSessions[0]);
+   assert.equal(after.nexusQuickComboSessions[1].reverses,"combo-session");
+   await assert.rejects(comboCall(h,correction));await assert.rejects(comboCall(h,comboCommand(mode)));assert.equal(h.writes(),2);
+  }
+ });
+ await test('grouped edit atomically replaces original identities, keeps source and plan attribution, then supports exact replacement Undo',async()=>{
+  for(const mode of ['physical','ledger','legacy-v2']){
+   const s=comboFixture(mode),h=harness(s);await comboCall(h,comboCommand(mode));const original=h.raw().nexusQuickComboSessions[0];
+   await comboCall(h,correctionCommand(h,"edit","combo-session",replacementCommand(mode)));const edited=h.raw();
+   assert.equal(h.writes(),2);assert.equal(edited.peptides[A].doses.length,1);assert.equal(edited.peptides[A].doses[0].id,109);
+   assert.equal(edited.peptides[B].doses[0].id,110);assert.equal(edited.peptides[B].doses[0].quickPlanId,"qp-b");
+   assert.equal(edited.supplies[0].vials[0].remainingMg,2);assert.deepEqual(edited.nexusQuickComboSessions[0],original);
+   assert.equal(edited.nexusQuickComboSessions[1].replacementId,"combo-replacement");assert.equal(edited.nexusQuickComboSessions[2].id,"combo-replacement");
+   await comboCall(h,correctionCommand(h,"undo","combo-replacement"));assert.equal(h.writes(),3);
+   assert.deepEqual(h.raw().supplies,s.supplies);assert.deepEqual(h.raw().peptides,s.peptides);assert.equal(h.raw().nexusQuickComboSessions.length,4);
+  }
+ });
+ await test('standalone whole-blend session supports exact edit and Undo without logging ingredient records',async()=>{
+  for(const mode of ['ledger','legacy-v2']){
+   const s=comboFixture(mode),h=harness(s),command=comboCommand(mode);command.kind="blend-session";command.entries=command.entries.slice(1);
+   await comboCall(h,command);assert.deepEqual(Object.keys(h.raw().peptides),[B]);assert.deepEqual(h.raw().supplies[0],s.supplies[0]);
+   await comboCall(h,correctionCommand(h,"edit","combo-session",replacementCommand(mode,command)));
+   await comboCall(h,correctionCommand(h,"undo","combo-replacement"));assert.deepEqual(h.raw().supplies,s.supplies);assert.deepEqual(h.raw().peptides,s.peptides);
+  }
+ });
+ await test('partial session, changed member, plan revision, source or altered checkpoint refuses the entire reversal',async()=>{
+  const h=harness(comboFixture("ledger"));await comboCall(h,comboCommand("ledger"));const saved=h.raw(),c=correctionCommand(h);
+  for(const mutate of [x=>x.expectedMembers.pop(),x=>x.expectedMembers[1].expectedRevision=1,x=>x.expectedMembers[0].dose.notes="changed"]){
+   const command=clone(c);mutate(command);await assert.rejects(comboCall(h,command));assert.deepEqual(h.raw(),saved);assert.equal(h.writes(),1);
+  }
+  for(const mutate of [s=>s.supplies[0].vials[0].remainingMg-=1,s=>s.supplies[1].doseLog.push({id:"later",totalMgDrawn:1,vialId:4}),s=>s.peptides[B].doses[0].notes="later",s=>s.quickPlans[1].revision++,s=>s.nexusQuickComboSessions[0].sources[0].before.vials[0].remainingMg+=10,s=>delete s.nexusQuickComboSessions,s=>s.nexusQuickComboSessions[0].members.pop()]){
+   const s=clone(saved);mutate(s);const q=harness(s);
+   await assert.rejects(comboCall(q,c));assert.deepEqual(q.raw(),s);assert.deepEqual(q.state(),s);assert.equal(q.writes(),0);
+  }
+ });
+ await test('replacement blocks changed sources, time, route, unit or ownership, reused identity and later shortfall atomically',async()=>{
+  const h=harness(comboFixture("legacy-v2"));await comboCall(h,comboCommand("legacy-v2"));const saved=h.raw();
+  for(const mutate of [c=>c.entries[1].entry.steps[0].vialId=99,c=>c.date="2026-12-30T13:00",c=>c.method="IM",c=>c.entries[1].entry.nativeUnit="mcg",c=>c.entries[1].intent=null,c=>c.entries[1].entry.dose.id=10,c=>{c.entries[1].entry.dose.dose="8";c.entries[1].entry.expectedMassMg=8;c.entries[1].entry.steps[0].mg=8;} ]){
+   const replacement=replacementCommand("legacy-v2");mutate(replacement);
+   await assert.rejects(comboCall(h,correctionCommand(h,"edit","combo-session",replacement)));assert.deepEqual(h.raw(),saved);assert.equal(h.writes(),1);
+  }
+ });
+ await test('ordinary member correction, generic history changes, provenance deletion and incompatible restore are blocked',async()=>{
+  const s=comboFixture("physical");s.quickPlans.pop();s.peptides[B]={status:"active",doses:[]};
+  const h=harness(s),command=comboCommand("physical");command.entries[1].intent=null;await comboCall(h,command);const saved=h.raw();
+  // Ordinary untagged member is still protected by the session, not inferred attribution.
+  h.c.generic=JSON.stringify({name:B,builtin:true,doseId:10,operation:"undo",nativeUnit:"mg"});
+  assert.equal(await vm.runInContext("nexusCommitBackedDoseChange(JSON.parse(generic))",h.c),null);
+  assert.equal(await h.correct("backed",{},"undo"),null);
+  vm.runInContext("state.peptides['Fictional B'].doses=[]",h.c);assert.equal(await vm.runInContext("nexusCommitCurrentState()",h.c),false);assert.deepEqual(h.state(),saved);
+  vm.runInContext("delete state.nexusQuickComboSessions",h.c);assert.equal(await vm.runInContext("nexusCommitCurrentState()",h.c),false);
+  await assert.rejects(h.restore(s));assert.equal(h.recoveryWrites(),0);assert.deepEqual(h.raw(),saved);
+  await comboCall(h,correctionCommand(h));assert.deepEqual(h.raw().peptides,s.peptides);assert.deepEqual(h.raw().supplies,s.supplies);
+ });
+ await test('grouped correction rejects quota and stale competing tabs; isolated DEMO restores only fictional stock',async()=>{
+  const s=comboFixture("ledger"),h=harness(s);await comboCall(h,comboCommand("ledger"));const saved=h.raw();
+  const q=harness(saved,{quota:true});await assert.rejects(comboCall(q,correctionCommand(q)));assert.deepEqual(q.state(),saved);assert.equal(q.writes(),0);
+  const stale=harness(saved),other=clone(saved);other.dailyLogs.push({id:999});stale.external(other);
+  await assert.rejects(comboCall(stale,correctionCommand(stale)));assert.deepEqual(stale.raw(),other);assert.equal(stale.writes(),0);
+  const d=harness(saved,{demo:true});await comboCall(d,correctionCommand(d));assert.deepEqual(d.raw(),saved);assert.deepEqual(d.state().supplies,s.supplies);assert.equal(d.writes(),0);
+ });
+ await test('split physical sources and fully depleted whole blend reverse exactly without touching sealed or unrelated vials',async()=>{
+  for(const mode of ['ledger','legacy-v2']){
+   const s=comboFixture(mode);
+   s.supplies[0].vials.push({id:5,status:"open",remainingMg:4,vialMg:4});
+   const command=comboCommand(mode);command.entries[0].entry.steps=[{kitId:1,vialId:2,mg:.5},{kitId:1,vialId:5,mg:.5}];
+   command.entries[1].entry.expectedMassMg=4;command.entries[1].entry.dose.dose="4";command.entries[1].entry.steps[0].mg=4;
+   const h=harness(s);await comboCall(h,command);assert.equal(h.raw().supplies[1].vials[0].status,"empty");
+   assert.equal(h.raw().supplies[0].vials[0].remainingMg,3.5);assert.equal(h.raw().supplies[0].vials[1].remainingMg,3.5);
+   await comboCall(h,correctionCommand(h));assert.deepEqual(h.raw().supplies,s.supplies);
+  }
+ });
+ await test('altered checkpoint unrelated metadata or inconsistent grouping cannot be used for a physical or blend correction',async()=>{
+  const s=comboFixture("ledger"),h=harness(s);await comboCall(h,comboCommand("ledger"));const saved=h.raw(),c=correctionCommand(h);
+  for(const change of [x=>x.nexusQuickComboSessions[0].sources[0].before.notes="fabricated",x=>x.nexusQuickComboSessions[0].members[0].beforeMeta={status:"paused"}]){
+   const tampered=clone(saved);change(tampered);const q=harness(tampered);await assert.rejects(comboCall(q,c));assert.equal(q.writes(),0);assert.deepEqual(q.raw(),tampered);
+  }
+  const bad=comboCommand("ledger");bad.grouping="mixed_syringe";
+  for(const x of bad.entries)x.entry.dose.comboAdministration=bad.grouping;
+  bad.entries[1].entry.dose.site="Abdomen — mid-right";
+  const q=harness(s);await assert.rejects(comboCall(q,bad));assert.equal(q.writes(),0);
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});
