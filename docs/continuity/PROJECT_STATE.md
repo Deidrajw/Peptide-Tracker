@@ -1,4 +1,13 @@
 # Nexus — current project state
+
+
+## 2026-12-31 — PR184 dev.15 reviewed backup/restore checkpoint
+- Baseline main `4c1e0fceaac305d8cbdfd7845436b1fc9a78f127`, published beta.7.3 last independently 28/28 each host in previous qualification; not redeployed. Dev.14 exact `743274c3673280a63a1218661291db1690871ba6` 12/12 GitHub workflows SUCCESS; comprehensive [#52996515259](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/52996515259) strict 24/24, official artifact 18342164211 593 CRC entries, LIVE 28/28 exact Git blobs, DEMO identical and nested ZIP member bytes equal local.
+- Dev.15 implements reviewed restore for valid lifecycle chain, ownership and attributed original identity. Fresh empty setup accepts source-free Quick history only. Existing advanced snapshots require exact protected Quick/Full protocol, all dose buckets, inventory, audit, session ledger, rollover evidence; same-current exact restore can change unrelated notes. Recovery copy and single exclusive CAS unchanged. Reject altered or missing history, source/stock changes, grouped ledger changes, invalid dates/transitions, stale state and fresh exact-source import. Legacy migration no longer guesses kitId for tagged or captured grouped member records. No new UI route, no automatic inventory repair, no real data changes.
+- Local native tests 35/35 suites, Quick domain 166 grouped checks (32 activation, 9 log-only, 27 model, 25 draft persistence, 54 runtime, 19 tracking), storage-writer and save acknowledgement validators and versioned 28-file build PASS. Initial nasal harness extraction failed because a comment marker changed; restored original marker, all native suites then PASS. Dev.15 exact-head CI, official artifact, physical iPhone and lifecycle UI acceptance pending. Full physical/grouped/formulation new-device restore and generic DEMO legacy guard, prepared syringe attribution, reader/UI integration remain gated. Prior dev.5 physical acceptance retained for draft UI only.
+- PR194 `1d5cd6cb`, PR196 `fae39dc7` untouched; PR184 stays draft. No merge/deploy.
+**One next action:** qualify dev.15 exact-head CI and finish fresh exact-source restore validation before exposing lifecycle UI.
+
 Updated 2026-12-30 | Development OS 2.0 adopted; v0.9.27-beta.7.3 application publication verified.
 
 ## 2026-12-31 — PR184 dev.14: exact combination and blend correction protection

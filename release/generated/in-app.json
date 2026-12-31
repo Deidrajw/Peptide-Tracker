@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.14",
+  "version": "v0.9.27-beta.8-dev.15",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
@@ -116,13 +116,21 @@
       "detail": "Internal current-day grouped Undo or atomic replacement preserves original session provenance; refuses stale members, changed inventory and source substitution. Standalone whole-premix and legacy-v2 sources use the same guard. No enabled UI route.",
       "screen": "Log Dose / History",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-restore-contract",
+      "title": "Protect Quick Protocol backup and restore",
+      "detail": "Review and preserve exact existing lifecycle, history and source evidence; allow source-free Quick history on empty setup. Block unverifiable fresh source imports and automatic source inference. No enabled lifecycle UI.",
+      "screen": "Settings / Backup & Restore",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Existing draft saving uses the shared verified snapshot. Internal session provenance is additive within the same storage key; no UI activation, real records, migration, or production stock changes.",
   "limitations": [
-    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves remain ungated; active, historical and attributed Quick Protocol backup restoration is intentionally blocked pending lifecycle qualification; complete all specialized writers and cadence readers before activation.",
+    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves remain ungated; new-device exact-source Quick Protocol backup restoration remains blocked pending provenance qualification; complete all specialized writers and cadence readers before activation.",
     "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending.",
-    "Internal exact-source formulation, combination and blend logging/corrections/Undo and lifecycle writer/projector are staged. Group corrections are all-or-nothing and current-day/latest, only for newly captured verified sessions; replacement uses fresh IDs and same member/source set. Generic DEMO legacy guard, prepared syringe attribution, active/history restore and actual schedule-reader/UI integration remain gated."
+    "Internal exact-source formulation, combination and blend logging/corrections/Undo and lifecycle writer/projector are staged. Group corrections are all-or-nothing and current-day/latest, only for newly captured verified sessions; replacement uses fresh IDs and same member/source set. Generic DEMO legacy guard, prepared syringe attribution, fresh exact-source restore and actual schedule-reader/UI integration remain gated.",
+    "Same-current advanced restore deliberately requires exact protected inventory, protocol and history evidence; fresh setup accepts source-free Quick history only, not imported backed, grouped, formulation or audit histories."
   ],
   "history": [
     {

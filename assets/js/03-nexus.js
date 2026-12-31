@@ -628,11 +628,16 @@ function defaultState() {
 // The rule now: a dose's ALLOCATION is the record of where it came from, and kitId must agree
 // with it (this also repairs existing mismatches on load). Only a true legacy dose — no kitId
 // AND no allocations — falls back to the earliest-kit guess.
-function reconcileDoseKitLinks(peptides, customPeptides, supplies) {
+function reconcileDoseKitLinks(peptides, customPeptides, supplies, quickComboSessions) {
+  const captured=new Set(Array.isArray(quickComboSessions)?quickComboSessions.filter(e=>e?.kind==="session").map(e=>e.id):[]);
   const all = { ...(peptides||{}), ...(customPeptides||{}) };
   Object.entries(all).forEach(([name, p]) => {
     const kits = (supplies||[]).filter(s=>s.name===name);
     (p.doses||[]).forEach(dd => {
+      // Explicit Quick history preserves its original exact source (including null).
+      // Legacy inference must never attach stock to an untracked Quick record.
+      if(Object.prototype.hasOwnProperty.call(dd,"quickPlanId")||Object.prototype.hasOwnProperty.call(dd,"quickPlanLocalDate")||
+         (dd.comboId!=null&&captured.has(String(dd.comboId))))return;
       const allocKits = (dd.allocations||[]).map(a=>a.kitId).filter(k=>k!=null);
       if (allocKits.length) {
         if (dd.kitId == null || !allocKits.includes(dd.kitId)) dd.kitId = allocKits[0];
@@ -690,7 +695,7 @@ function migrate(d) {
     // Additive shape migration: preserve every existing prepared/capsule/topical stock.
     formulationStocks: Array.isArray(d.formulationStocks) ? d.formulationStocks : [], equipmentItems: d.equipmentItems||[],
     comboPresets: d.comboPresets||[] };
-  reconcileDoseKitLinks(merged.peptides, merged.customPeptides, merged.supplies);
+  reconcileDoseKitLinks(merged.peptides, merged.customPeptides, merged.supplies, merged.nexusQuickComboSessions);
   // Migrate Supplies to the unit-tracked architecture (mirrors Compound Kits).
   // Old shape: one flat item per instance (status, volumeMl/mlRemaining OR quantity).
   // New shape: one line per type+brand, with a `units[]` array (sealed/active/empty)

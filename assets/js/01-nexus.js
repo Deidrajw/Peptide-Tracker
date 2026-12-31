@@ -181,45 +181,96 @@ function nexusOrdinaryWriter(writer){
  return {transaction:(snapshot,transform)=>writer.transaction(snapshot,prior=>nexusGuardOrdinaryResult(prior,transform(prior)))};
 }
 
-// Restore is a deliberately separate replacement operation, not ordinary
-// schedule ownership transfer. Until activation is enabled, accept only exact
-// draft records and never discard or revise an existing Quick record.
+// Restore is a deliberately separate reviewed replacement, not ownership transfer or an
+// inventory correction. Never infer a source or recreate attributed history.
 function nexusRestoreQuickDrafts(snapshot){
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
  if(!snapshot)return [];
- if(snapshot.nexusQuickComboSessions!==undefined&&nexusQuickComboLedger(snapshot).length)throw Error("Quick Protocol restore blocked: combination provenance requires a compatible restore workflow.");
  const block=message=>{throw Error("Quick Protocol restore blocked: "+message);};
  if(own(snapshot.plans,"quickPlans"))block("Unexpected nested Quick Protocol collection.");
- const marked=Object.values(snapshot.peptides||{}).concat(Object.values(snapshot.customPeptides||{})).some(r=>
-   r?.status==="log_only"||own(r,"quickProtocolLogOnly")||
+ const ledger=own(snapshot,"nexusQuickComboSessions")?nexusQuickComboLedger(snapshot):[];
+ const records=Object.values(snapshot.peptides||{}).concat(Object.values(snapshot.customPeptides||{}));
+ const marked=records.some(r=>r?.status==="log_only"||own(r,"quickProtocolLogOnly")||
    (Array.isArray(r?.doses)&&r.doses.some(d=>own(d,"quickPlanId")||own(d,"quickPlanLocalDate"))));
- if(marked)block("Attributed or history-only records require a later compatible restore workflow.");
- if(!own(snapshot,"quickPlans"))return [];
+ if(!own(snapshot,"quickPlans")&&!marked&&!ledger.length)return [];
  if(!Array.isArray(snapshot.quickPlans))block("Invalid Quick Protocol collection.");
- const ids=new Set();
+ const ids=new Set(),transition=(from,kind)=>({
+   "planned:start-planned":"active","active:pause":"paused","paused:resume":"active",
+   "planned:end":"ended","active:end":"ended","paused:end":"ended","ended:archive":"archived"
+ })[from+":"+kind];
  for(const p of snapshot.quickPlans){
-   if(!p||p.status!=="draft"||!/^qp-[A-Za-z0-9_-]{1,100}$/.test(p.id||"")||
+   if(!p||!/^qp-[A-Za-z0-9_-]{1,100}$/.test(p.id||"")||
       !Number.isSafeInteger(p.revision)||p.revision<1||ids.has(p.id)||
       typeof p.name!=="string"||p.name.length>160||typeof p.notes!=="string"||p.notes.length>2000||
-      Object.keys(p).some(k=>!["id","compoundKey","type","status","startDate","endDate","weekdays","weeklyTarget","name","notes","revision"].includes(k)))
-     block("Only valid, uniquely identified draft records can be restored in this version.");
+      Object.keys(p).some(k=>!["id","compoundKey","type","status","startDate","endDate","weekdays","weeklyTarget","name","notes","revision","lifecycleEvents"].includes(k)))
+      block("Invalid Quick Protocol identity or fields.");
    NexusQuickPlans.model.validate(p);ids.add(p.id);
+   const history=own(p,"lifecycleEvents")?p.lifecycleEvents:[];
+   if(!Array.isArray(history)||(p.status==="draft"&&own(p,"lifecycleEvents"))||
+      (p.status!=="draft"&&p.revision<2))block("Invalid lifecycle history.");
+   let last=null;
+   for(const e of history){
+     if(!e||Object.keys(e).some(k=>!["kind","from","to","day","revision"].includes(k))||
+        transition(e.from,e.kind)!==e.to||!Number.isSafeInteger(e.revision)||e.revision<3||
+        (!last&&!["active","planned"].includes(e.from))||
+        (last&&(last.to!==e.from||last.day>e.day||last.revision+1!==e.revision)))
+       block("Invalid lifecycle transition chain.");
+     NexusQuickPlans.model.validate({id:"day",compoundKey:"day",status:"draft",type:"as_needed",startDate:e.day});
+     if((["start-planned","pause","resume"].includes(e.kind)&&(e.day<p.startDate||(p.endDate!=null&&e.day>p.endDate)))||
+        (["active","paused"].includes(e.from)&&e.day<p.startDate))block("Lifecycle date outside protocol bounds.");
+     last=e;
+   }
+   if(last?(last.to!==p.status||last.revision!==p.revision):!["draft","active","planned"].includes(p.status))
+      block("Lifecycle history differs from current status.");
+ }
+ if(marked||ledger.length||snapshot.quickPlans.some(p=>p.status!=="draft")){
+   const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(snapshot.peptides||{}),...Object.keys(snapshot.customPeptides||{})])];
+   NexusQuickPlans.tracking.attributed(snapshot,catalogue);
+   for(const bucket of ["peptides","customPeptides"])for(const [name,r] of Object.entries(snapshot[bucket]||{})){
+     if(r.status==="log_only"||own(r,"quickProtocolLogOnly")){
+       if(r.status!=="log_only"||r.quickProtocolLogOnly!==true||
+          !snapshot.quickPlans.some(p=>p.compoundKey===name&&p.status!=="draft")||
+          (r.doses||[]).some(d=>!own(d,"quickPlanId")||!own(d,"quickPlanLocalDate")))block("Invalid history-only container.");
+     }
+     for(const d of r.doses||[])if(own(d,"quickPlanId")&&
+       (typeof d.date!=="string"||!Number.isFinite(Date.parse(d.date))))block("Invalid original dose date.");
+   }
  }
  return snapshot.quickPlans;
 }
+function nexusQuickRestoreEvidence(snapshot,plans){
+ if(!plans.some(p=>p.status!=="draft")&&!(snapshot?.nexusQuickComboSessions||[]).length)return null;
+ // Deliberately conservative: preserve all inventory, history and ownership
+ // together, including untagged members of a captured combination session.
+ return JSON.stringify([plans,snapshot.peptides||{},snapshot.customPeptides||{},snapshot.protocols||[],
+   snapshot.supplies||[],snapshot.formulationStocks||[],snapshot.preparedDoses||[],
+   snapshot.nexusDoseAudit||[],snapshot.nexusQuickComboSessions||[],snapshot.settings?.dayRolloverHour??0]);
+}
+function nexusRestoreHasRecords(snapshot,plans){
+ return !!snapshot&&(plans.length||Object.keys(snapshot.peptides||{}).length||Object.keys(snapshot.customPeptides||{}).length||
+   ["dailyLogs","weightLogs","measurementLogs","activityLogs","macroLogs","supplementLogs","protocols","supplies","formulationStocks","equipmentItems","comboPresets","preparedDoses","nexusDoseAudit","nexusQuickComboSessions"].some(k=>Array.isArray(snapshot[k])&&snapshot[k].length)||
+   ["goals","research","shopping"].some(k=>Array.isArray(snapshot.plans?.[k])&&snapshot.plans[k].length));
+}
 function nexusPlanReviewedRestore(prior,next,mode){
  const previous=nexusRestoreQuickDrafts(prior),incoming=nexusRestoreQuickDrafts(next);
- if(mode==="onboarding"&&prior&&(
-   previous.length||Object.keys(prior.peptides||{}).length||Object.keys(prior.customPeptides||{}).length||
-   ["dailyLogs","weightLogs","measurementLogs","activityLogs","macroLogs","supplementLogs","protocols","supplies","formulationStocks","equipmentItems","comboPresets"].some(k=>Array.isArray(prior[k])&&prior[k].length)||
-   ["goals","research","shopping"].some(k=>Array.isArray(prior.plans?.[k])&&prior.plans[k].length)))
+ const before=nexusQuickRestoreEvidence(prior,previous),after=nexusQuickRestoreEvidence(next,incoming);
+ if(mode==="onboarding"&&nexusRestoreHasRecords(prior,previous))
    throw Error("Existing Nexus records were detected. Use Settings → Backup & Restore instead.");
  if(previous.some(p=>!incoming.some(q=>q.id===p.id&&JSON.stringify(q)===JSON.stringify(p))))
-   throw Error("Quick Protocol restore blocked: the backup would remove or change an existing draft. Export your current records first.");
+   throw Error("Quick Protocol restore blocked: the backup would remove or change an existing draft or protocol. Export your current records first.");
+ if(before&&before!==after)throw Error("Quick Protocol restore blocked: protected history or source evidence differs from saved records.");
+ if(after&&!before){
+   // New-device restoration is currently restricted to source-free Quick
+   // history. Exact-source and audit import require separate provenance QA.
+   if(nexusRestoreHasRecords(prior,previous))throw Error("Quick Protocol restore blocked: existing records require exact protected evidence.");
+   if((next.nexusQuickComboSessions||[]).length||(next.nexusDoseAudit||[]).length||
+      ["peptides","customPeptides"].some(b=>Object.values(next[b]||{}).some(r=>(r.doses||[]).some(d=>
+        d.quickPlanId!==undefined&&(d.trackingMode!=="untracked"||d.kitId!=null||d.allocations!=null||
+        d.fromPreparedId!=null||d.sourceKind!=null||d.sourceContainerId!=null||d.comboId!=null||d.isBlendDose)))))
+      throw Error("Quick Protocol restore blocked: imported source provenance needs separate review.");
+ }
  if(incoming.length){
    const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(next.peptides||{}),...Object.keys(next.customPeptides||{})])];
-   // Canonical projection checks exact compound identities and Full IDs,
-   // including collisions with empty Full drafts.
    NexusQuickPlans.persistence.projectOwners(next,catalogue);
    if(incoming.some(p=>next.protocols.some(q=>String(q.id)===p.id)))
      throw Error("Quick Protocol restore blocked: a Full Protocol has the same identity.");
@@ -235,8 +286,10 @@ async function nexusCommitReviewedRestore(incoming,mode){
  const originalDrafts=nexusRestoreQuickDrafts(incoming);
  const next=migrate(JSON.parse(JSON.stringify(incoming)));
  if(!next||!next.profile||!next.settings||!next.peptides)throw Error("Could not prepare backup");
- if(JSON.stringify(nexusRestoreQuickDrafts(next))!==JSON.stringify(originalDrafts))
-   throw Error("Quick Protocol restore blocked: migration changed draft records.");
+ const migratedPlans=nexusRestoreQuickDrafts(next);
+ if(JSON.stringify(migratedPlans)!==JSON.stringify(originalDrafts)||
+    nexusQuickRestoreEvidence(incoming,originalDrafts)!==nexusQuickRestoreEvidence(next,migratedPlans))
+   throw Error("Quick Protocol restore blocked: migration changed protected records.");
  if(mode==="onboarding")next.profile.onboardingDone=true;
  const writer=nexusWriter(),originalRaw=writer.expected();
  const original=originalRaw===null?null:JSON.parse(originalRaw);

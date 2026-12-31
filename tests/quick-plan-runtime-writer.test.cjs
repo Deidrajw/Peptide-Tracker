@@ -393,6 +393,41 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   const projection=clone(vm.runInContext("nexusProjectQuickProtocolDay(state,'2026-12-30')",h.c));
   assert.equal(projection.history.length,1);assert.equal(projection.tracking.length,0);assert.equal(projection.fixed.length,0);
  });
+ await test('fresh reviewed restore preserves source-free active and historical Quick records and never infers inventory',async()=>{
+  const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
+  const original=seed();original.quickPlans[0]={...original.quickPlans[0],name:"Fictional tracking",notes:""};
+  const h=harness(original);await h.call("untracked");
+  const active=h.raw(),fresh=harness(blank);
+  await fresh.restore(active,"onboarding");
+  assert.deepEqual(fresh.raw().quickPlans,active.quickPlans);assert.deepEqual(fresh.raw().peptides,active.peptides);
+  assert.deepEqual(fresh.raw().supplies,active.supplies);assert.equal(fresh.recoveryWrites(),1);
+  await lifecycleCall(h,"pause",2);await lifecycleCall(h,"end",3);await lifecycleCall(h,"archive",4);
+  const archived=h.raw(),q=harness(blank);await q.restore(archived);
+  assert.deepEqual(q.raw().quickPlans,archived.quickPlans);assert.deepEqual(q.raw().peptides,archived.peptides);
+ });
+ await test('same-current reviewed restore preserves exact physical allocation and lifecycle while allowing unrelated notes',async()=>{
+  const s=seed();s.quickPlans[0]={...s.quickPlans[0],name:"Fictional tracking",notes:""};
+  const h=harness(s);await h.call("backed",entry);await lifecycleCall(h,"pause",2);
+  const saved=h.raw(),incoming=clone(saved);incoming.dailyLogs.push({id:999});
+  const q=harness(saved);await q.restore(incoming);
+  assert.deepEqual(q.raw().peptides,saved.peptides);assert.deepEqual(q.raw().supplies,saved.supplies);
+  assert.deepEqual(q.raw().quickPlans,saved.quickPlans);assert.deepEqual(q.recovery(),[JSON.stringify(saved)]);
+  for(const change of [v=>v.supplies[0].vials[0].remainingMg++,v=>v.peptides[A].doses[0].dose="2",v=>v.quickPlans[0].lifecycleEvents[0].day="2026-02-30",v=>v.settings.dayRolloverHour=3]){
+   const bad=clone(saved);change(bad);const r=harness(saved);await assert.rejects(r.restore(bad));assert.equal(r.writes(),0);assert.equal(r.recoveryWrites(),0);
+  }
+  const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
+  const f=harness(blank);await assert.rejects(f.restore(saved),/source provenance/);assert.equal(f.recoveryWrites(),0);
+ });
+ await test('fresh restore rejects forged lifecycle transitions, orphan source metadata and populated legacy replacement',async()=>{
+  const s=seed();s.quickPlans[0]={...s.quickPlans[0],name:"Fictional tracking",notes:""};
+  const h=harness(s);await h.call("untracked");await lifecycleCall(h,"pause",2);
+  const saved=h.raw(),blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
+  for(const mutate of [v=>v.quickPlans[0].lifecycleEvents[0].from="draft",v=>v.quickPlans[0].lifecycleEvents[0].revision=5,
+   v=>v.peptides[A].doses[0].kitId=1,v=>v.peptides[A].doses[0].sourceContainerId="unknown",v=>delete v.peptides[A].doses[0].quickPlanId]){
+   const bad=clone(saved);mutate(bad);const q=harness(blank);await assert.rejects(q.restore(bad));assert.equal(q.recoveryWrites(),0);assert.equal(q.writes(),0);
+  }
+  const legacy=clone(s);delete legacy.quickPlans;const q=harness(legacy);await assert.rejects(q.restore(saved),/existing records/);assert.equal(q.recoveryWrites(),0);
+ });
  await test('runtime lifecycle rejects stale revision, forged day, corrupt attribution, stale tab and quota; DEMO isolated',async()=>{
   const s=seed(),h=harness(s);await assert.rejects(lifecycleCall(h,"pause",1));await assert.rejects(lifecycleCall(h,"pause",2,{asOf:"2026-12-29"}));assert.equal(h.writes(),0);
   const q=harness(s,{quota:true});await assert.rejects(lifecycleCall(q,"pause",2));assert.deepEqual(q.state(),s);assert.equal(q.writes(),0);
@@ -472,6 +507,14 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   vm.runInContext("delete state.nexusQuickComboSessions",h.c);assert.equal(await vm.runInContext("nexusCommitCurrentState()",h.c),false);
   await assert.rejects(h.restore(s));assert.equal(h.recoveryWrites(),0);assert.deepEqual(h.raw(),saved);
   await comboCall(h,correctionCommand(h));assert.deepEqual(h.raw().peptides,s.peptides);assert.deepEqual(h.raw().supplies,s.supplies);
+ });
+ await test('same-current grouped provenance restore preserves tagged and untagged members and rejects a changed ledger',async()=>{
+  const s=comboFixture("physical");s.quickPlans.pop();s.quickPlans[0]={...s.quickPlans[0],name:"Fictional tracking",notes:""};s.peptides[B]={status:"active",doses:[]};
+  const h=harness(s),command=comboCommand("physical");command.entries[1].intent=null;await comboCall(h,command);
+  const saved=h.raw(),incoming=clone(saved);incoming.dailyLogs.push({id:999});
+  const q=harness(saved);await q.restore(incoming);assert.deepEqual(q.raw().peptides,saved.peptides);assert.deepEqual(q.raw().nexusQuickComboSessions,saved.nexusQuickComboSessions);
+  const bad=clone(incoming);bad.nexusQuickComboSessions[0].sources[0].id="tampered";
+  const r=harness(saved);await assert.rejects(r.restore(bad));assert.equal(r.recoveryWrites(),0);
  });
  await test('grouped correction rejects quota and stale competing tabs; isolated DEMO restores only fictional stock',async()=>{
   const s=comboFixture("ledger"),h=harness(s);await comboCall(h,comboCommand("ledger"));const saved=h.raw();
