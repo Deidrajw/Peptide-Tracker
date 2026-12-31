@@ -6,6 +6,8 @@ on:
       - 'tests/quick-plan-model.test.cjs'
       - 'tools/quick-plan-persistence.cjs'
       - 'tests/quick-plan-persistence.test.cjs'
+      - 'tools/quick-plan-activation.cjs'
+      - 'tests/quick-plan-activation.test.cjs'
       - 'assets/js/nexus-write-coordinator.js'
       - 'assets/js/03-nexus.js'
       - 'assets/js/11-nexus.js'
@@ -30,6 +32,8 @@ jobs:
       - run: node tests/quick-plan-model.test.cjs
       - run: node --check tools/quick-plan-persistence.cjs
       - run: node tests/quick-plan-persistence.test.cjs
+      - run: node --check tools/quick-plan-activation.cjs
+      - run: node tests/quick-plan-activation.test.cjs
       - run: node tools/quick-plan-browser-bundle.cjs --check
   wizard:
     runs-on: ubuntu-latest
