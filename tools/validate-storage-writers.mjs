@@ -32,8 +32,21 @@ for(const file of ['assets/js/04-nexus.js','assets/js/10-nexus.js','assets/js/11
 // direct synchronous stock refund or history-only edit.
 const doseRuntime=fs.readFileSync('assets/js/05-nexus.js','utf8');
 const doseCore=fs.readFileSync('assets/js/01-nexus.js','utf8');
-if(!doseCore.includes('function nexusPlanBackedDoseChange(snapshot,entry)')||
-   !doseCore.includes('await writer.transaction(state,prior=>nexusPlanBackedDoseChange(prior,entry))')||
+const correctionWriter=doseCore.slice(doseCore.indexOf('async function nexusCommitBackedDoseChange('),doseCore.indexOf('function enterDemoMode('));
+const orderedCorrection=[
+ 'const plan=prior=>intent!==null?nexusPlanQuickDoseCorrection(prior,entry,intent,true):nexusPlanBackedDoseChange(prior,entry)',
+ 'const expected=intent!==null?writer.expected():null',
+ 'if(intent!==null&&typeof expected!=="string")throw Error',
+ 'await writer.transaction(intent!==null?JSON.parse(expected):state,plan)',
+ 'state=result.next;_nexusLastSavedSnapshot=writer.expected();return result'
+];
+let position=-1;
+for(const expression of orderedCorrection){
+ position=correctionWriter.indexOf(expression,position+1);
+ if(position<0)throw Error('Backed correction must route and acknowledge an exclusive transaction: '+expression);
+}
+if(!doseCore.includes('function nexusPlanBackedDoseChange(snapshot,entry')||
+   !doseCore.includes('function nexusPlanQuickDoseCorrection(')||
    !doseCore.includes('Original exact source missing')||
    !doseCore.includes('Only the most recent dose can be corrected through this safety path')||
    !doseRuntime.includes('changed=await nexusCommitBackedDoseChange({')||
