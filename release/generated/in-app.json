@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.4",
+  "version": "v0.9.27-beta.8-dev.5",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
@@ -23,6 +23,13 @@
       "key": "quick-protocol-ds2",
       "title": "Quick Protocol design consistency",
       "detail": "Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.",
+      "screen": "Protocol / Today",
+      "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-validation",
+      "title": "Clearer schedule validation",
+      "detail": "Reuse the Full Protocol inline validation treatment, show field-specific instructions, and clear stale feedback when the schedule is edited. The full validation and save guards remain in place.",
       "screen": "Protocol / Today",
       "kind": "ux"
     }

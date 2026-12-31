@@ -2928,7 +2928,8 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 #proto-builder-wrap .pb-addphase { font: 600 13px 'DM Sans', system-ui, sans-serif; }
 
 /* Issue157: consistent, accessible feedback and optional phases; no nested switch. */
-#proto-builder-wrap .nx-pb-inline-error:not([hidden]) {
+#proto-builder-wrap .nx-pb-inline-error:not([hidden]),
+.nx-quick-protocol-sheet .nx-pb-inline-error:not([hidden]) {
   display: block;
   margin: 8px 0 12px;
   padding: 12px 14px;
@@ -3117,6 +3118,6 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 .nx-quick-protocol-sheet .nx-quick-day{flex-direction:row;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:6px 3px;font-size:12px}
 .nx-quick-protocol-sheet .nx-unified-footer>button{min-height:48px}
 .nx-quick-protocol-sheet [hidden]{display:none!important}
-.nx-quick-protocol-sheet #nx-quick-error{color:var(--t1);margin:0;overflow-wrap:anywhere}
+.nx-quick-protocol-sheet #nx-quick-error{overflow-wrap:anywhere}
 .nx-quick-plans .nx-quick-card-name{flex:1;min-width:0}
 .nx-quick-plans .nx-quick-edit{min-height:48px}

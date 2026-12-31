@@ -2622,10 +2622,12 @@ function nexusQuickPlanWizard(existing){
   let step=1,saving=false;
   const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const typeLabel={fixed:"Fixed days",flexible:"Flexible weekly",as_needed:"As needed"};
-  const m=openModal(`<section id="nx-quick-wizard"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">${editing?"Edit Quick Protocol":"New Quick Protocol"}</h2><div id="nx-quick-step" class="nx-dose-subtitle" aria-live="polite"></div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div id="nx-quick-fields" class="nx-dose-form"></div><p id="nx-quick-error" class="hint" role="alert" hidden></p></section><div><button type="button" id="nx-quick-back" class="btn-ghost">Back</button><button type="button" id="nx-quick-next" class="btn-primary">Continue</button></div>`,"#A78BFA");
+  const m=openModal(`<section id="nx-quick-wizard"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">${editing?"Edit Quick Protocol":"New Quick Protocol"}</h2><div id="nx-quick-step" class="nx-dose-subtitle" aria-live="polite"></div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div id="nx-quick-fields" class="nx-dose-form"></div><p id="nx-quick-error" class="nx-pb-inline-error" role="alert" hidden></p></section><div><button type="button" id="nx-quick-back" class="btn-ghost">Back</button><button type="button" id="nx-quick-next" class="btn-primary">Continue</button></div>`,"#A78BFA");
   m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");
   const field=m.querySelector("#nx-quick-fields"),err=m.querySelector("#nx-quick-error"),next=m.querySelector("#nx-quick-next");
   function issue(message){err.hidden=!message;err.textContent=message||"";}
+  // Editing a schedule clears stale validation; Continue still runs the full guard.
+  for(const event of ["input","change"])field.addEventListener(event,()=>{if(step===1&&!saving&&!err.hidden)issue("");});
   function draw(){
     issue("");m.querySelector(".nx-unified-body")?.scrollTo(0,0);m.querySelector("#nx-quick-step").textContent=step+" of 2 · "+(step===1?"Schedule":"Review and save");
     m.querySelector("#nx-quick-back").hidden=step===1;next.textContent=step===1?"Continue":"Save draft";
@@ -2651,6 +2653,12 @@ function nexusQuickPlanWizard(existing){
   next.onclick=async()=>{
     if(saving)return;
     try{
+      if(step===1){
+        if(!draft.compoundKey)throw Error("Choose a compound.");
+        if(!draft.type)throw Error("Choose a schedule type.");
+        if(draft.type==="fixed"&&!draft.weekdays?.length)throw Error("Choose at least one weekday.");
+        if(draft.type==="flexible"&&(!Number.isSafeInteger(draft.weeklyTarget)||draft.weeklyTarget<1))throw Error("Enter a whole-number weekly tracking target of at least 1.");
+      }
       NexusQuickPlans.model.validate(draft);
       if(step===1){step=2;draw();return;}
       saving=true;next.disabled=true;next.textContent="Saving…";
