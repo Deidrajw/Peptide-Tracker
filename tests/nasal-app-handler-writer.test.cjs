@@ -11,6 +11,10 @@ const begin=src.indexOf("async function nexusCommitPreparedNasalOperation(");
 const end=src.indexOf("\nfunction getEligibleSourceKits(",begin);
 assert.ok(begin>0&&end>begin,"real prepared app handler must exist");
 const realHandler=src.slice(begin,end);
+const core=fs.readFileSync("assets/js/01-nexus.js","utf8");
+const guardStart=core.indexOf("function nexusPlanOrdinaryTransition("),guardEnd=core.indexOf("// Restore is a deliberately",guardStart);
+assert.ok(guardStart>=0&&guardEnd>guardStart);
+const guard=core.slice(guardStart,guardEnd);
 const fixture=()=>({
   supplies:[{id:"kit-test",name:"Fictional A",vials:[{id:"vial-test",status:"open",remainingMg:12}]}],
   formulationStocks:[{id:"bottle-test",compound:"Fictional A",containerType:"nasal-bottle",method:"Nasal",remainingMg:4,remainingMl:2,mgPerSpray:.1,mlPerSpray:.05,transactions:[]}],
@@ -26,7 +30,7 @@ function context(start,{enabled=true,write}={}){
   NexusPreparedDoseTransaction:prepared,globalThis:{NexusPreparedDoseTransaction:prepared},
   nexusWriter:()=>writer,_nexusLastSavedSnapshot:null
  };
- vm.runInNewContext(realHandler+"; globalThis.appSave=nexusCommitPreparedNasalOperation",sandbox);
+ vm.runInNewContext(guard+realHandler+"; globalThis.appSave=nexusCommitPreparedNasalOperation",sandbox);
  return {sandbox,writer,get raw(){return raw},set raw(v){raw=v},get writes(){return writes},get saved(){return sandbox._nexusLastSavedSnapshot},async run(op){return await sandbox.globalThis.appSave(op)}};
 }
 (async()=>{

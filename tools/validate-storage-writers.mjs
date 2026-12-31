@@ -110,6 +110,13 @@ if(!physicalOutflow.includes('function planExclusiveMarkKitDone(snapshot,input)'
    !physicalOutflow.includes('kit.kitDoneHistory.push('))
   throw Error('Mark Kit Done must be exclusive and exact-vial attributed');
 
+if(!runtime.includes('nexusOrdinaryWriter(writer),durable,operation,{enabled:true}')||
+   !doseRuntime.includes('writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,tx))')||
+   !doseRuntime.includes('writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,reversal,true))')||
+   !doseRuntime.includes('nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.planDose(state,tx))')||
+   !doseRuntime.includes('nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.reverseDose(state,undo))')||
+   !doseCore.includes('nexusPlanOrdinaryTransition(prior,result.next)'))
+ throw Error('Ordinary prepared and capsule paths must retain attribution protection before persistence');
 if(!runtime.includes('NexusPreparedDoseTransaction.executeExclusive(') ||
    runtime.includes('NexusPreparedDoseTransaction.planDose(snapshot,') ||
    runtime.includes('NexusPreparedDoseTransaction.reverseDose(snapshot,'))

@@ -4,6 +4,7 @@ const A='Fictional A',B='Fictional B',today='2026-12-30';
 const clone=v=>JSON.parse(JSON.stringify(v));
 const src=fs.readFileSync('assets/js/01-nexus.js','utf8');
 const bundle=fs.readFileSync('assets/js/11-nexus.js','utf8');
+const doseUI=fs.readFileSync("assets/js/05-nexus.js","utf8");
 const schedule=fs.readFileSync("assets/js/03-nexus.js","utf8");
 const dates=fs.readFileSync('assets/js/04-nexus.js','utf8');
 const slice=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i);return s.slice(i,j);};
@@ -22,6 +23,11 @@ function harness(s,{demo=false,quota=false,lock=null,recoveryFail=false}={}){
  vm.runInContext(slice(src,'function nexusPlanQuickAwareDose(','function enterDemoMode('),c);
  vm.runInContext(slice(schedule,'function defaultState(','// "Since your last visit"'),c);
  vm.runInContext(slice(schedule,'function isInStack(','// Full-library compound browser:')+slice(schedule,'function convertBuilderSchedule(','// Read-only protocol association:'),c);
+ vm.runInContext(fs.readFileSync('assets/js/nexus-prepared-dose-transaction.js','utf8'),c);
+ vm.runInContext(fs.readFileSync('assets/js/nexus-formulation-stock.js','utf8'),c);
+ vm.runInContext('const NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED=true;',c);
+ vm.runInContext(slice(dates,'async function nexusCommitPreparedNasalOperation(','function getEligibleSourceKits('),c);
+ vm.runInContext(slice(doseUI,'function nexusPlanOrdinaryCapsuleOperation(','function nexusCapsuleDoseModal('),c);
  vm.runInContext(slice(bundle,'async function nexusBulkProtocolAction(','\nfunction protocolsView()'),c);
  function call(kind,d=dose,i=intent,editing=false){
   c.inputJSON=JSON.stringify(d);c.intentJSON=JSON.stringify(i??null);c.editing=editing;c.name=d.name||A;
@@ -181,6 +187,46 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
    if(opts.demo){assert.equal(q.recoveryWrites(),0);assert.equal(q.recoveryReads(),0);}
    if(opts.quota)assert.deepEqual(q.recovery(),[JSON.stringify(legacy)]);
   }
+ });
+ await test('ordinary CAS cannot edit, remove, duplicate or forge attributed history, including after plan ends',async()=>{
+  const h=harness(seed());assert.equal(await h.call('untracked'),true);const s=h.raw();
+  for(const status of ['active','ended']){
+   const baseline=clone(s);baseline.quickPlans[0].status=status;
+   for(const action of ['state.peptides["Fictional A"].doses[0].dose="2"','state.peptides["Fictional A"].doses=[]','state.peptides["Fictional A"].doses.push({...state.peptides["Fictional A"].doses[0],id:99})','delete state.peptides["Fictional A"].doses[0].quickPlanId','state.customPeptides["Fictional A"]=state.peptides["Fictional A"];delete state.peptides["Fictional A"]']){
+    const q=harness(baseline);vm.runInContext(action,q.c);assert.equal(await vm.runInContext('nexusCommitCurrentState()',q.c),false);assert.equal(q.writes(),0);assert.deepEqual(q.raw(),baseline);assert.deepEqual(q.state(),baseline);
+   }
+   const q=harness(baseline);vm.runInContext('state.dailyLogs.push({id:111})',q.c);assert.equal(await vm.runInContext('nexusCommitCurrentState()',q.c),true);assert.equal(q.writes(),1);assert.deepEqual(q.raw().peptides,baseline.peptides);
+  }
+  const legacy=seed();delete legacy.quickPlans;const q=harness(legacy);vm.runInContext('state.peptides["Fictional A"]={status:"active",doses:[{id:1,quickPlanId:"qp-fake"}]}',q.c);assert.equal(await vm.runInContext('nexusCommitCurrentState()',q.c),false);assert.deepEqual(q.raw(),legacy);
+ });
+ await test('actual prepared nasal ordinary writer and exact capsule planner reject reserved compounds without stock or history writes',async()=>{
+  const s=seed();s.formulationStocks=[
+   {id:"nasal",compound:A,containerType:"nasal-bottle",method:"Nasal",remainingMg:4,remainingMl:2,mgPerSpray:.1,mlPerSpray:.05,transactions:[]},
+   {id:"capsule",compound:A,containerType:"capsule-bottle",method:"Oral",remainingCount:5,mgPerCapsule:1,transactions:[]}];
+  for(const recorded of [false,true]){
+   const h=harness(s);if(recorded)assert.equal(await h.call('untracked'),true);const before=h.raw(),writes=h.writes();
+   h.c.nasal=JSON.stringify({type:"dose",tx:{id:"nasal-t",doseId:"nasal-d",compound:A,sourceId:"nasal",sprays:1,method:"Nasal",trackingMode:"backed",sourceKind:"formulation-container",nativeUnit:"mg",date:today+"T12:00"}});
+   h.c.capsule=JSON.stringify({id:"capsule-t",doseId:"capsule-d",sourceId:"capsule",compound:A,count:1,date:today+"T12:00",nativeUnit:"mg"});
+   await assert.rejects(vm.runInContext('nexusCommitPreparedNasalOperation(JSON.parse(nasal))',h.c));
+   await assert.rejects(vm.runInContext('nexusWriter().transaction(state,prior=>nexusPlanOrdinaryCapsuleOperation(prior,JSON.parse(capsule)))',h.c));
+   assert.equal(h.writes(),writes);assert.deepEqual(h.raw(),before);assert.deepEqual(h.state(),before);
+  }
+ });
+ await test('unrelated prepared and capsule commits and exact undo preserve Quick history and vial stock',async()=>{
+  const s=seed();s.peptides[B]={status:"active",doses:[]};s.formulationStocks=[
+   {id:"nasal",compound:B,containerType:"nasal-bottle",method:"Nasal",remainingMg:4,remainingMl:2,mgPerSpray:.1,mlPerSpray:.05,transactions:[]},
+   {id:"capsule",compound:B,containerType:"capsule-bottle",method:"Oral",remainingCount:5,mgPerCapsule:1,transactions:[]}];
+  const h=harness(s);assert.equal(await h.call('untracked'),true);const before=h.raw();
+  h.c.nasal=JSON.stringify({type:"dose",tx:{id:"nasal-t",doseId:"nasal-d",compound:B,sourceId:"nasal",sprays:1,method:"Nasal",trackingMode:"backed",sourceKind:"formulation-container",nativeUnit:"mg",date:today+"T12:00"}});
+  h.c.capsule=JSON.stringify({id:"capsule-t",doseId:"capsule-d",sourceId:"capsule",compound:B,count:1,date:today+"T12:00",nativeUnit:"mg"});
+  await vm.runInContext('nexusCommitPreparedNasalOperation(JSON.parse(nasal))',h.c);
+  await vm.runInContext('(async()=>{const r=await nexusWriter().transaction(state,prior=>nexusPlanOrdinaryCapsuleOperation(prior,JSON.parse(capsule)));state=r.next;})()',h.c);
+  assert.equal(h.raw().formulationStocks[0].remainingMg,3.9);assert.equal(h.raw().formulationStocks[1].remainingCount,4);
+  h.c.nasalUndo=JSON.stringify({type:"reverse",tx:{transactionId:"nasal-t",reversalId:"nasal-u",compound:B,doseId:"nasal-d",sourceId:"nasal"}});
+  h.c.capsuleUndo=JSON.stringify({transactionId:"capsule-t",reversalId:"capsule-u",compound:B,doseId:"capsule-d",sourceId:"capsule"});
+  await vm.runInContext('nexusCommitPreparedNasalOperation(JSON.parse(nasalUndo))',h.c);
+  await vm.runInContext('(async()=>{const r=await nexusWriter().transaction(state,prior=>nexusPlanOrdinaryCapsuleOperation(prior,JSON.parse(capsuleUndo),true));state=r.next;})()',h.c);
+  const after=h.raw();assert.equal(after.formulationStocks[0].remainingMg,4);assert.equal(after.formulationStocks[1].remainingCount,5);assert.deepEqual(after.peptides,before.peptides);assert.deepEqual(after.supplies,before.supplies);assert.deepEqual(after.quickPlans,before.quickPlans);assert.equal(h.writes(),5);
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -103,15 +103,48 @@ async function nexusEraseSavedState() {
 // Ordinary schedule writes may not create a competing owner or modify Quick
 // records. Keep legacy snapshots with no Quick collection on the existing path.
 function nexusPlanOrdinaryTransition(prior,next){
- const hasQuick=value=>value!=null&&(Object.prototype.hasOwnProperty.call(value,"quickPlans")||
-   Object.prototype.hasOwnProperty.call(value.plans||{},"quickPlans"));
+ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
+ const buckets=["peptides","customPeptides"];
+ const marked=(record)=>record?.status==="log_only"||own(record,"quickProtocolLogOnly");
+ const tagged=(dose)=>own(dose,"quickPlanId")||own(dose,"quickPlanLocalDate");
+ const hasQuick=value=>value!=null&&(own(value,"quickPlans")||own(value.plans,"quickPlans")||
+   buckets.some(bucket=>Object.values(value[bucket]||{}).some(record=>marked(record)||
+     (Array.isArray(record?.doses)&&record.doses.some(tagged)))));
  if(!hasQuick(prior)&&!hasQuick(next))return {next};
  if(prior===null)throw Error("Quick Protocol records require explicit creation or reviewed restore");
  const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),
    ...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{}),
    ...Object.keys(next.peptides||{}),...Object.keys(next.customPeptides||{})])];
  NexusQuickPlans.assertOrdinaryTransition(prior,next,catalogue);
+ // Reserved compounds and history-only containers require an explicit
+ // attributable transaction, even after the original plan has ended.
+ const reserved=new Set((prior.quickPlans||[]).filter(p=>["planned","active","paused"].includes(p.status)).map(p=>p.compoundKey));
+ const rows=value=>{
+   const result=[];
+   for(const bucket of buckets)for(const name of Object.keys(value[bucket]||{}).sort()){
+     const record=value[bucket][name];
+     if(reserved.has(name)||marked(record))result.push([bucket,name,"container",record]);
+     else if(Array.isArray(record?.doses))for(const dose of record.doses)if(tagged(dose))
+       result.push([bucket,name,"dose",dose]);
+   }
+   return result;
+ };
+ const before=rows(prior),after=rows(next);
+ if(JSON.stringify(before)!==JSON.stringify(after))
+   throw Error("Quick Protocol history requires an explicit attributed transaction");
+ if(before.length){
+   NexusQuickPlans.tracking.attributed(prior,catalogue);
+   NexusQuickPlans.tracking.attributed(next,catalogue);
+ }
  return {next};
+}
+function nexusGuardOrdinaryResult(prior,result){
+ if(!result?.next)throw Error("Complete proposed state required");
+ nexusPlanOrdinaryTransition(prior,result.next);
+ return result;
+}
+function nexusOrdinaryWriter(writer){
+ return {transaction:(snapshot,transform)=>writer.transaction(snapshot,prior=>nexusGuardOrdinaryResult(prior,transform(prior)))};
 }
 
 // Restore is a deliberately separate replacement operation, not ordinary

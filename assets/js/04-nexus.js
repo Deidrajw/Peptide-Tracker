@@ -2395,7 +2395,7 @@ async function nexusCommitPreparedNasalOperation(operation) {
   // The shared writer checks these exact expected bytes inside the Web Lock;
   // a stale tab can never be rebased onto another tab's updated inventory.
   const result=await globalThis.NexusPreparedDoseTransaction.executeExclusive(
-    writer,durable,operation,{enabled:true}
+    nexusOrdinaryWriter(writer),durable,operation,{enabled:true}
   );
   state={...result.next,...transient};
   _nexusLastSavedSnapshot=writer.expected();

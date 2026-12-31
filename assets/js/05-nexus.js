@@ -1093,6 +1093,10 @@ function nexusUseSetupModal(name,onSaved) {
 
 /* Adaptive Oral entry: whole capsule count, labelled per-capsule mass and one
    exact physical container. This never enters the legacy vial deduction path. */
+function nexusPlanOrdinaryCapsuleOperation(snapshot,tx,reversal=false){
+ const planner=reversal?globalThis.NexusFormulationStock.reverseCapsuleDose:globalThis.NexusFormulationStock.planCapsuleDose;
+ return nexusGuardOrdinaryResult(snapshot,planner(snapshot,tx));
+}
 function nexusCapsuleDoseModal(name,occTime){
  const sources=(state.formulationStocks||[]).filter(x=>x.compound===name&&x.containerType==="capsule-bottle"&&
    x.method==="Oral"&&Number.isSafeInteger(x.remainingCount)&&x.remainingCount>0&&Number.isFinite(x.mgPerCapsule)&&x.mgPerCapsule>0);
@@ -1152,10 +1156,10 @@ function nexusCapsuleDoseModal(name,occTime){
   let result;
   try{
    if(!globalThis.NexusFormulationStock?.planCapsuleDose)throw Error("Capsule dose engine unavailable");
-   if(_demoActive){result=globalThis.NexusFormulationStock.planCapsuleDose(state,tx);state=result.next;}
+   if(_demoActive){result=nexusPlanOrdinaryCapsuleOperation(state,tx);state=result.next;}
    else{
     const writer=nexusWriter();
-    result=await writer.transaction(state,snapshot=>globalThis.NexusFormulationStock.planCapsuleDose(snapshot,tx));
+    result=await writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,tx));
     state=result.next;_nexusLastSavedSnapshot=writer.expected();
    }
   }catch(error){
@@ -1168,10 +1172,10 @@ function nexusCapsuleDoseModal(name,occTime){
    try{
     const reversal={sourceId:c.id,transactionId:tx.id,reversalId:"capsule-undo-"+uid(),doseId:tx.doseId,compound:name};
     let undo;
-    if(_demoActive){undo=globalThis.NexusFormulationStock.reverseCapsuleDose(state,reversal);state=undo.next;}
+    if(_demoActive){undo=nexusPlanOrdinaryCapsuleOperation(state,reversal,true);state=undo.next;}
     else{
      const writer=nexusWriter();
-     undo=await writer.transaction(state,snapshot=>globalThis.NexusFormulationStock.reverseCapsuleDose(snapshot,reversal));
+     undo=await writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,reversal,true));
      state=undo.next;_nexusLastSavedSnapshot=writer.expected();
     }
     render();
@@ -1249,7 +1253,7 @@ function nexusNasalDoseModal(name,occTime){
    nativeUnit:unit,date:date.value,notes:m.querySelector("#nx-spray-notes").value};
   let result;
   try{
-   if(_demoActive){result=NexusPreparedDoseTransaction.planDose(state,tx);state=result.next;}
+   if(_demoActive){result=nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.planDose(state,tx));state=result.next;}
    else result=await nexusCommitPreparedNasalOperation({type:"dose",tx});
   }catch(error){console.error("Prepared nasal dose blocked",error);
    showErrorBanner(_demoActive?
@@ -1267,7 +1271,7 @@ function nexusNasalDoseModal(name,occTime){
   showUndoToast(name+" sprays logged · Undo",async()=>{
    try{
     const undo={transactionId:tx.id,reversalId:"spray-undo-"+uid(),compound:name,doseId:tx.doseId,sourceId:b.id};
-    if(_demoActive){const r=NexusPreparedDoseTransaction.reverseDose(state,undo);state=r.next;}
+    if(_demoActive){const r=nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.reverseDose(state,undo));state=r.next;}
     else await nexusCommitPreparedNasalOperation({type:"reverse",tx:undo});
     render();
    }catch(error){console.error("Spray undo rejected",error);showErrorBanner("Source or dose changed. Undo blocked.");}

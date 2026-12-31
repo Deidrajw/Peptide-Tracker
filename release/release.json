@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.10",
+  "version": "v0.9.27-beta.8-dev.11",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -76,12 +76,20 @@
       "detail": "Manual and onboarding restores share a locked validation and verified recovery copy; reject draft loss and unsupported lifecycle/attributed backups. DEMO restore is disabled.",
       "screen": "Settings / Onboarding",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-specialized-ordinary-guard",
+      "title": "Protect attributed history during ordinary dose writes",
+      "detail": "Block conflicting ordinary prepared nasal and capsule transactions and ordinary edits to reserved or attributed history; explicit Quick Protocol prepared/capsule attribution remains disabled.",
+      "screen": "Log Dose / History",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
     "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves remain ungated; active, historical and attributed Quick Protocol backup restoration is intentionally blocked pending lifecycle qualification; complete all specialized writers and cadence readers before activation.",
-    "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending."
+    "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending.",
+    "Ordinary prepared nasal and capsule paths are guarded; explicit attributed logging and Undo for those sources, other specialized writers and generic DEMO writes remain incomplete."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

@@ -17,7 +17,12 @@ const classifierEnd=core.indexOf("function nexusBackedDoseFailureMessage(error){
 assert.ok(classifierBegin>=0&&classifierEnd>classifierBegin,"Real shared storage-error classifier available");
 const classifier=core.slice(classifierBegin,classifierEnd);
 assert.match(handler,/Array\.isArray\(incoming\.supplies\)/,"Stash counts actual supplies");
-assert.match(handler,/writer\.transaction\(original,/,"Restore uses exact durable CAS snapshot");
+const restoreBegin=core.indexOf("function nexusRestoreQuickDrafts(");
+const restoreEnd=core.indexOf("/* Transitional exclusive CAS",restoreBegin);
+assert.ok(restoreBegin>=0&&restoreEnd>restoreBegin,"Real reviewed restore gateway available");
+const gateway=core.slice(restoreBegin,restoreEnd);
+assert.match(handler,/await nexusCommitReviewedRestore\(incoming,"manual"\)/,"Settings routes to reviewed restore");
+assert.match(gateway,/writer\.transaction\(original,/, "Restore uses exact durable CAS snapshot");
 
 const original=()=>({peptides:{"Fictional Sample":{doses:[]}},dailyLogs:[{id:"OLD"}],
   supplies:[{id:"OLD-KIT",name:"Fictional Sample",vials:[{id:"OLD-V",status:"sealed",expectedMg:5}]}]});
@@ -49,12 +54,12 @@ function createHarness({stale=false,quota=false}={}){
   }},
   STORE_KEY:primary,state:ui,_demoActive:false,_nexusLastSavedSnapshot:null,
   nexusWriter:()=>writer,
-  migrate:record=>({...record,plans:{goals:[],research:[],shopping:[]},settings:{showHints:true}}),
+  migrate:record=>({...record,profile:{},plans:{goals:[],research:[],shopping:[]},settings:{showHints:true}}),
   openModal:html=>{sandbox.reviewHTML=html},closeModal:()=>{},render:()=>{},
   showSaveWarning:()=>{warnings++},clearSaveWarningAfterVerifiedWrite:()=>{clears++},esc:s=>s,console:{error:(...args)=>errors.push(args)},
   alert:message=>alerts.push(message)
  };
- vm.runInNewContext(classifier+"\n"+handler+"\nthis.importData=importData;",sandbox);
+ vm.runInNewContext(classifier+"\n"+gateway+"\n"+handler+"\nthis.importData=importData;",sandbox);
  if(stale){const concurrent={...original(),marker:"OTHER-TAB"};storage.set(primary,JSON.stringify(concurrent))}
  return {sandbox,writer,storage,fields,alerts,errors,
   get writes(){return writes},get recoveryWrites(){return recoveryWrites},
@@ -78,6 +83,8 @@ function createHarness({stale=false,quota=false}={}){
  const stale=createHarness({stale:true});
  await stale.submit();
  assert.equal(stale.writes,0,"Competing tab data must never be overwritten");
+ assert.equal(stale.recoveryWrites,0,"Stale rejection happens before recovery copy");
+ assert.equal(stale.sandbox.state.supplies[0].id,"OLD-KIT");
  assert.equal(stale.warnings,0,"CAS rejection is not a storage failure");
  assert.equal(JSON.parse(stale.storage.get("peptide-tracker-html-v1")).marker,"OTHER-TAB");
  assert.ok(stale.alerts.some(s=>s.includes("Restore blocked")));
@@ -85,6 +92,7 @@ function createHarness({stale=false,quota=false}={}){
  const quota=createHarness({quota:true});
  await quota.submit();
  assert.equal(quota.writes,0,"Failure to make recovery copy must cancel restore");
+ assert.equal(quota.sandbox.state.supplies[0].id,"OLD-KIT");
  assert.equal(quota.warnings,1,"Genuine recovery-copy storage failure retains warning");
  assert.equal(JSON.parse(quota.storage.get("peptide-tracker-html-v1")).supplies[0].id,"OLD-KIT");
  assert.ok(quota.alerts.some(s=>s.includes("Restore could not be verified")));
