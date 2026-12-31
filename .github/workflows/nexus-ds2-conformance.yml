@@ -1,0 +1,22 @@
+name: Nexus DS2 conformance
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+permissions:
+  contents: read
+jobs:
+  design-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/check-ds2-conformance.mjs --self-test
+      - run: node tools/check-ds2-conformance.mjs
+        env:
+          NEXUS_DS2_BASE: ${{ github.event.pull_request.base.sha }}
+          NEXUS_DS2_PR: ${{ github.event.pull_request.number }}
+          NEXUS_DS2_DRAFT: ${{ github.event.pull_request.draft }}

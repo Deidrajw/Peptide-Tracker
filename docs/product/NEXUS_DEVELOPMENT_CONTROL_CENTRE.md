@@ -37,3 +37,6 @@ Replace current snapshot in place, rather than prepend duplicate dated paragraph
 3. Isolated hosted preview; separate origin, fictional records, no production sync/import, exact SHA.
 4. Explicit approval-gated automated release/independent parity/rollback readiness.
 5. Incremental architecture boundaries; no rewrite or migration without review.
+
+## Mandatory DS2 conformance (owner direction 2026-12-30)
+Every UI change follows [DS2 conformance](../design/DS2_CONFORMANCE.md). Reuse existing patterns before coding; required per-PR diff-linked evidence and actual comparison before ready/release. A functional pass with inconsistent design is incomplete. New patterns require explicit owner approval; routine reuse requires no design decision. The candidate workflow checks evidence structure, not visual truth; all existing safety/release/device checks remain. Adoption requires explicit approval. See #193; PR184 remains separate.
