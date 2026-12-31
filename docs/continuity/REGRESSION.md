@@ -63,3 +63,6 @@ f3e2747a807991d77f4b056dc506082bf9efc0a6: 8/8 exact-head CI; shared writer #5269
 
 ## 2026-12-30 — PR178 release evidence R01/R02/R06/R08/R09/R12/R13
 Candidate 5662cf566879b4baf18a41f8defc6ce9a9473ffe: 9/9 exact CI incl successful scoped WebKit retry #52777786055, 4/4 writer safety, 8/8 pause, 24/24 browser, 80/80 synthetic math, 4/4 fictional loopback. Artifact 18252084149 593 CRC, 28/28 exact sources with standalone/offline parity. User iPhone 10/10 incl VoiceOver at f3e2747a (fictional; no real records). Squash 29efb6060b22772db627b916d2a0e0a231700424 all 23 changed blob hashes match; both hosts independent 28/28; primary #52823370092 artifact 18271600882 16/16. Final generated metadata separately checked. No new physical test or clinical claim.
+
+## 2026-12-30 — DS2 conformance gate candidate (R12)
+#193 introduces evidence structure and exact UI diff fingerprint check for all UI-capable PR paths, actual 320/390 light/dark reference comparison, explicit approved novel-pattern exception, and nonvisual impact classification. Drafts may track pending review; ready PRs require complete evidence. CI does not replace design judgment or physical acceptance. Preserve other safety checks. Pending adoption.

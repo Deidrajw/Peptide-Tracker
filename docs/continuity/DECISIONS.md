@@ -49,3 +49,6 @@ Original PR178 decisions preserved exactly in [archive](archive/2026-12-30-pr178
 
 ## 2026-12-30 — Explicit PR178-only release approval
 User explicitly approved merging PR178 only and deploying beta.7.3 subject to final safety checks and independent primary/secondary source parity. Exact versioned candidate 5662cf566879b4baf18a41f8defc6ce9a9473ffe, user-reported fictional 10/10 physical acceptance, sole squash 29efb6060b22772db627b916d2a0e0a231700424; both hosts independently verified 28/28. No new product behaviour beyond accepted pause fix, migration, real-record writes, preview promotion, or PR184 changes. No other merge or deploy approval.
+
+## 2026-12-30 — Mandatory DS2 enforcement across all development
+Owner directs every UI feature/fix to follow the existing design system, not wait for corrections. Reuse approved component styles, structures and tokens; novel patterns require explicit approval; review visual evidence and block unresolved mismatch even if functional tests pass. #193 dedicated governance candidate, no PR184 runtime changes or release authorization. See [DS2 conformance](../design/DS2_CONFORMANCE.md).
