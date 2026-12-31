@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const {planDraftChange}=require('../tools/quick-plan-persistence.cjs');
-const {assertQuickOwnership,assertOrdinaryTransition,planActivation,saveActivation}=require('../tools/quick-plan-activation.cjs');
+const {assertQuickOwnership,assertOrdinaryTransition,planActivation,saveActivation,planLifecycle,saveLifecycle}=require('../tools/quick-plan-activation.cjs');
 const {create}=require('../assets/js/nexus-write-coordinator.js');
 const A='Fictional A',B='Fictional B',catalog=[A,B],date='2026-12-30';
 const copy=v=>JSON.parse(JSON.stringify(v));
@@ -174,6 +174,39 @@ function ordinary(h,s,next,c=catalog){return h.writer.transaction(s,prior=>{asse
   vm.runInContext(src.slice(a,b),context);
   assert.equal(await vm.runInContext('nexusCommitUntrackedDose(name,dose,false)',context),false);
   assert.equal(h.writes(),0);assert.deepEqual(JSON.parse(h.raw()),prior);assert.deepEqual(copy(context.state),prior);
+ });
+ const lifecycle=(s,kind,asOf=date,extra={})=>planLifecycle(s,{kind,planId:'qp-a',expectedRevision:s.quickPlans[0].revision,asOf,...extra},catalog).next;
+ await test('planned promotion is explicit and respects original dates; no retrospective schedule or log changes',()=>{
+  const s=add(seed(),draft({startDate:'2027-01-02',endDate:'2027-01-10'})),planned=planActivation(s,command(),catalog).next;
+  assert.throws(()=>lifecycle(planned,'start-planned','2027-01-01'));assert.throws(()=>lifecycle(planned,'start-planned','2027-01-11'));
+  const active=lifecycle(planned,'start-planned','2027-01-03');assert.equal(active.quickPlans[0].status,'active');assert.equal(active.quickPlans[0].startDate,'2027-01-02');assert.equal(active.quickPlans[0].endDate,'2027-01-10');
+  const unchanged=copy(active);unchanged.quickPlans=planned.quickPlans;assert.deepEqual(unchanged,planned);
+ });
+ await test('pause and resume preserve owner, revision, explicit pause dates and all history',()=>{
+  const s=activate();s.peptides[A]={status:'log_only',quickProtocolLogOnly:true,doses:[{id:10,quickPlanId:'qp-a',quickPlanLocalDate:date,date:date+'T12:00'}]};
+  const paused=lifecycle(s,'pause',date);assert.equal(paused.quickPlans[0].status,'paused');
+  const conflict=copy(paused);conflict.protocols.push({id:8,status:'active',compounds:[{name:A}]});assert.throws(()=>assertOrdinaryTransition(paused,conflict,catalog));
+  const resumed=lifecycle(paused,'resume','2027-01-02');const events=resumed.quickPlans[0].lifecycleEvents;
+  assert.deepEqual(events.map(e=>[e.from,e.to,e.day]),[['active','paused',date],['paused','active','2027-01-02']]);assert.equal(resumed.quickPlans[0].revision,4);
+  assert.deepEqual(resumed.peptides,s.peptides);assert.deepEqual(resumed.supplies,s.supplies);
+ });
+ await test('end and archive preserve original chosen dates, linked history, and release reservation',()=>{
+  const s=activate(),ended=lifecycle(s,'end',date),archived=lifecycle(ended,'archive','2027-01-01');
+  assert.equal(archived.quickPlans[0].status,'archived');assert.equal(archived.quickPlans[0].startDate,date);assert.equal(archived.quickPlans[0].endDate,null);
+  const ordinary=copy(ended);ordinary.protocols.push({id:9,status:'active',compounds:[{name:A}]});assert.equal(assertOrdinaryTransition(ended,ordinary,catalog),true);
+  assert.throws(()=>lifecycle(archived,'resume','2027-01-02'));assert.throws(()=>lifecycle(ended,'start-planned',date));
+ });
+ await test('invalid action, stale revision, reversed dates, malformed chain and competing owner reject',()=>{
+  const s=activate(),paused=lifecycle(s,'pause','2027-01-02');
+  for(const [source,kind,day,extra] of [[s,'resume',date,{}],[s,'pause',date,{expectedRevision:1}],[paused,'resume',date,{}],[paused,'resume','2027-02-30',{}]])assert.throws(()=>lifecycle(source,kind,day,extra));
+  const bad=copy(paused);bad.quickPlans[0].lifecycleEvents[0].to='ended';assert.throws(()=>lifecycle(bad,'resume','2027-01-03'));
+  const conflict=copy(paused);conflict.protocols.push({id:9,status:'active',compounds:[{name:A}]});assert.throws(()=>lifecycle(conflict,'end','2027-01-03'));
+ });
+ await test('pure lifecycle transaction preserves caller, blocks stale tab and quota',async()=>{
+  const s=activate(),h=harness(s),cmd={kind:'pause',planId:'qp-a',expectedRevision:2,asOf:date};
+  const r=await saveLifecycle(h.writer,s,cmd,catalog);assert.equal(h.writes(),1);assert.equal(r.plan.status,'paused');assert.equal(s.quickPlans[0].status,'active');
+  for(const flags of [{quota:true},{noLock:true}]){const q=harness(s,flags);await assert.rejects(saveLifecycle(q.writer,s,cmd,catalog));assert.equal(q.writes(),0);}
+  const stale=harness(s),other=copy(s);other.dailyLogs.push({id:99});stale.external(other);await assert.rejects(saveLifecycle(stale.writer,s,cmd,catalog));assert.equal(stale.writes(),0);assert.deepEqual(JSON.parse(stale.raw()),other);
  });
  console.log('Quick Protocol isolated activation/ownership: '+count+'/'+count+' PASS; no runtime activation; scoped actual writer checks separately qualified.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

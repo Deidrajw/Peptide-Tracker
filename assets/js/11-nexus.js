@@ -2656,7 +2656,54 @@ async function saveActivation(writer,snapshot,command,catalog){
  const before=clone(snapshot),intent=clone(command),names=clone(catalog);
  return writer.transaction(before,prior=>planActivation(prior,intent,names));
 }
-return Object.freeze({assertQuickOwnership,assertOrdinaryTransition,planActivation,saveActivation});
+// Candidate lifecycle only: no automatic promotion, catch-up obligations,
+// retrospective log attribution, schedule transfer or UI exposure.
+function planLifecycle(snapshot,command,catalog){
+ if(!object(command)||Object.keys(command).some(k=>!['kind','planId','expectedRevision','asOf'].includes(k))||
+    !['start-planned','pause','resume','end','archive'].includes(command.kind)||
+    typeof command.planId!=='string'||!command.planId||!Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<1)
+  fail('Explicit lifecycle action and revision required');
+ const asOf=exactDay(command.asOf),current=quickList(snapshot).find(p=>p.id===command.planId);
+ if(!current||current.revision!==command.expectedRevision||!Number.isSafeInteger(current.revision+1))
+  fail('Plan changed; reopen before lifecycle action');
+ // Validate original ownership and identities even if the operation releases a reservation.
+ persistence.projectOwners(snapshot,catalog);assertQuickOwnership(snapshot,catalog);
+ if(snapshot.protocols.some(p=>String(p.id)===current.id))fail('Quick Protocol identity collides with Full Protocol');
+ const within=asOf>=current.startDate&&(current.endDate==null||asOf<=current.endDate);
+ const transition=(from,kind)=>({
+  'planned:start-planned':'active','active:pause':'paused','paused:resume':'active',
+  'planned:end':'ended','active:end':'ended','paused:end':'ended','ended:archive':'archived'
+ })[from+':'+kind];
+ const nextStatus=transition(current.status,command.kind);
+ if(!nextStatus)fail('Lifecycle action not available for current status');
+ if(['start-planned','pause','resume'].includes(command.kind)&&!within)fail('Lifecycle action outside chosen dates');
+ if(['active','paused'].includes(current.status)&&asOf<current.startDate)fail('Lifecycle action predates start');
+ const history=own(current,'lifecycleEvents')?current.lifecycleEvents:[];
+ if(!Array.isArray(history))fail('Lifecycle history needs review');
+ let last=null;
+ for(const event of history){
+  if(!object(event)||Object.keys(event).some(k=>!['kind','from','to','day','revision'].includes(k))||
+     transition(event.from,event.kind)!==event.to||!Number.isSafeInteger(event.revision)||event.revision<2||
+     exactDay(event.day)>asOf||(last&&(last.to!==event.from||last.day>event.day||last.revision+1!==event.revision)))
+   fail('Lifecycle history cannot be verified');
+  last=event;
+ }
+ if(last&&(last.to!==current.status||last.revision!==current.revision))fail('Lifecycle history differs from current plan');
+ // Record only the explicit state change, preserving original schedule dates,
+ // every dose and every inventory record. Pause intervals are not yet consumed
+ // by app schedule readers; do not expose activation until those are qualified.
+ const record={...clone(current),status:nextStatus,revision:current.revision+1,
+   lifecycleEvents:[...clone(history),{kind:command.kind,from:current.status,to:nextStatus,day:asOf,revision:current.revision+1}]};
+ const next=clone(snapshot);next.quickPlans=next.quickPlans.map(p=>p.id===record.id?record:p);
+ assertQuickOwnership(next,catalog);
+ return {next,plan:clone(record)};
+}
+async function saveLifecycle(writer,snapshot,command,catalog){
+ if(!writer||typeof writer.transaction!=='function')fail('Shared exclusive writer required');
+ const before=clone(snapshot),intent=clone(command),names=clone(catalog);
+ return writer.transaction(before,prior=>planLifecycle(prior,intent,names));
+}
+return Object.freeze({assertQuickOwnership,assertOrdinaryTransition,planActivation,saveActivation,planLifecycle,saveLifecycle});
 
 })();
 const tracking=(()=>{

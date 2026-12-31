@@ -9,3 +9,5 @@ Quick Protocol draft setup candidate
 - Prevent competing schedule ownership: Ordinary LIVE saves, scoped status changes and Full Protocol pause/resume check reserved Quick Protocol ownership under the existing exclusive writer. No activation or new UI route enabled.
 - Protect Quick Protocol drafts during backup restoration: Manual and onboarding restores share a locked validation and verified recovery copy; reject draft loss and unsupported lifecycle/attributed backups. DEMO restore is disabled.
 - Protect attributed history during ordinary dose writes: Block conflicting ordinary prepared nasal and capsule transactions and ordinary edits to reserved or attributed history; explicit Quick Protocol prepared/capsule attribution remains disabled.
+- Qualify explicit formulation source attribution: Internal prepared nasal and capsule exact source logging and current-day Undo preserve tagged history and verified source checkpoints; no user-facing activation.
+- Qualify explicit lifecycle state transitions: Isolated planned start, pause, resume, end and archive commands preserve original dates, ownership and existing history. Not exposed to users.

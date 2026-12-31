@@ -436,6 +436,94 @@ function nexusPlanQuickAwareDose(prior,name,builtin,dose,editing,intent,planner)
   return {...result,next,dose:next[bucket][name].doses.find(d=>String(d.id)===String(dose.id))};
 }
 
+// Explicit internal Quick Protocol formulation use. Reuse the existing
+// capsule/nasal arithmetic and exact-source ledger, never infer a route.
+function nexusPlanQuickFormulationOperation(prior,kind,operation,intent){
+ const fail=m=>{throw Error(m)},equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ if(!["capsule","nasal"].includes(kind)||!operation||!["dose","reverse"].includes(operation.type)||
+    !operation.tx||!intent||typeof intent!=="object"||Array.isArray(intent))
+    fail("Explicit formulation operation and Quick Protocol intent required");
+ const tx=operation.tx,name=tx.compound,bucket=PEPTIDES[name]?"peptides":"customPeptides";
+ const api=kind==="capsule"?globalThis.NexusFormulationStock:globalThis.NexusPreparedDoseTransaction;
+ if(!api)fail("Formulation transaction engine unavailable");
+ const plan=kind==="capsule"?api.planCapsuleDose:api.planDose;
+ const reverse=kind==="capsule"?api.reverseCapsuleDose:api.reverseDose;
+ const sourceType=kind==="capsule"?"capsule-bottle":"nasal-bottle";
+ const ledgerKind=kind==="capsule"?"administer-capsules":"administer-prepared-nasal";
+ const fields=kind==="capsule"?["remainingCount"]:["remainingMg","remainingMl"];
+ const exactSource=snapshot=>{
+   const matches=(snapshot.formulationStocks||[]).filter(c=>String(c.id)===String(tx.sourceId));
+   const stock=matches.length===1?matches[0]:null;
+   if(!stock||stock.containerType!==sourceType||stock.compound!==name||!Array.isArray(stock.transactions))
+     fail("Exact original formulation source unavailable");
+   return stock;
+ };
+ const checkpoint=stock=>Object.fromEntries(fields.map(k=>{
+   if(!Number.isFinite(stock[k])||stock[k]<0||(k==="remainingCount"&&!Number.isSafeInteger(stock[k])))
+     fail("Invalid formulation checkpoint");
+   return [k,stock[k]];
+ }));
+ const source=exactSource(prior),beforeStock=checkpoint(source);
+ if(operation.type==="dose"){
+   const result=nexusPlanQuickAwareDose(prior,name,!!PEPTIDES[name],{id:tx.doseId,date:tx.date},false,intent,staged=>plan(staged,tx));
+   const stock=exactSource(result.next),matches=stock.transactions.filter(e=>e.id===tx.id&&e.kind===ledgerKind);
+   const event=matches.length===1?matches[0]:null;
+   if(!event||!result.dose||!equal(event.doseSnapshot,{...result.dose,quickPlanId:undefined,quickPlanLocalDate:undefined})||
+      String(event.doseId)!==String(tx.doseId)||String(event.sourceContainerId)!==String(tx.sourceId)||
+      stock.transactions.length!==source.transactions.length+1||
+      !equal(stock.transactions.slice(0,-1),source.transactions))
+     fail("Original formulation event cannot be verified");
+   // Bind the exact same tagged record into the immutable ledger in this
+   // single proposed write, so the existing reversal can verify it later.
+   event.doseSnapshot=JSON.parse(JSON.stringify(result.dose));
+   event.quickProtocolCheckpoint={before:beforeStock,after:checkpoint(stock),status:stock.status??null};
+   return {...result,event};
+ }
+ if(Object.keys(intent).some(k=>!["planId","expectedRevision","expectedDose"].includes(k))||
+    typeof intent.planId!=="string"||!Number.isSafeInteger(intent.expectedRevision))
+   fail("Explicit original attributed dose required");
+ const record=prior[bucket]?.[name],matches=record?.doses?.filter(d=>String(d.id)===String(tx.doseId))||[];
+ const old=matches.length===1?matches[0]:null,current=prior.quickPlans?.find(p=>p.id===intent.planId);
+ const raw=Number(prior.settings?.dayRolloverHour),rollover=raw>0&&raw<=12?raw:0;
+ if(!old||!current||current.status!=="active"||current.compoundKey!==name||current.revision!==intent.expectedRevision||
+    old.quickPlanId!==intent.planId||!equal(old,intent.expectedDose)||old.quickPlanLocalDate!==shiftedDayKey(new Date(),rollover)||
+    old.trackingMode!=="backed"||old.sourceKind!=="formulation-container"||String(old.sourceContainerId)!==String(tx.sourceId))
+   fail("Original attributed formulation dose or plan changed");
+ const originals=source.transactions.filter(e=>e.id===tx.transactionId&&e.kind===ledgerKind&&String(e.doseId)===String(tx.doseId));
+ const event=originals.length===1?originals[0]:null,proof=event?.quickProtocolCheckpoint;
+ if(!event||source.transactions.at(-1)!==event||!proof||!equal(event.doseSnapshot,old)||
+    !equal(beforeStock,proof.after)||(source.status??null)!==proof.status||
+    !proof.before||!fields.every(k=>Number.isFinite(proof.before[k])&&proof.before[k]>=proof.after[k]))
+   fail("Original formulation checkpoint changed; Undo blocked");
+ const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{})])];
+ const before=NexusQuickPlans.tracking.attributed(prior,catalogue),identity=JSON.stringify([bucket,name,String(tx.doseId)]);
+ if(before.filter(r=>r.id===identity).length!==1)fail("Original attribution unavailable");
+ const result=reverse(prior,tx),stock=exactSource(result.next),after=checkpoint(stock);
+ const expected=JSON.parse(JSON.stringify(prior));
+ expected[bucket][name].doses=expected[bucket][name].doses.filter(d=>String(d.id)!==String(tx.doseId));
+ if(!fields.every(k=>Math.abs(after[k]-proof.before[k])<=0.000001)||
+    !equal(result.next.peptides,expected.peptides)||!equal(result.next.customPeptides,expected.customPeptides)||
+    !equal(result.next.supplies,prior.supplies)||!equal(result.next.quickPlans,prior.quickPlans)||
+    !equal(NexusQuickPlans.tracking.attributed(result.next,catalogue),before.filter(r=>r.id!==identity)))
+   fail("Formulation reversal altered unrelated records or the original checkpoint");
+ return result;
+}
+async function nexusCommitQuickFormulationOperation(kind,operation,intent){
+ if(kind==="nasal"&&!NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED)throw Error("Prepared nasal logging is disabled");
+ const command=JSON.parse(JSON.stringify(operation)),captured=JSON.parse(JSON.stringify(intent));
+ const plan=prior=>nexusPlanQuickFormulationOperation(prior,kind,command,captured);
+ if(_demoActive){const result=plan(state);state=result.next;return result;}
+ const writer=nexusWriter(),raw=writer.expected();
+ if(typeof raw!=="string")throw Error("Verified saved state unavailable");
+ const durable=JSON.parse(raw);
+ const persistent=value=>Object.fromEntries(Object.entries(value).filter(([key])=>!key.startsWith("_")));
+ if(JSON.stringify(persistent(state))!==JSON.stringify(persistent(durable)))
+   throw Error("Unsaved persistent changes are pending; reload before formulation use");
+ const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
+ const result=await writer.transaction(durable,plan);
+ state={...result.next,...transient};_nexusLastSavedSnapshot=writer.expected();return result;
+}
+
 /* PR124 first exclusive Log Dose slice: untracked (no stock debit).
  * Keep the live in-memory state unchanged until the locked, durable commit
  * succeeds. Do not retry or rebase a stale tab's dose without review.

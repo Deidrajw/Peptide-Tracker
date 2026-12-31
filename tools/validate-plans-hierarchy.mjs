@@ -167,35 +167,40 @@ try { for(const mode of ['live','demo'])for(const width of [320,390])for(const t
  ensure(await page.locator('#ob-fresh').count()===1 && await page.locator('#ob-restore').count()===1,'Welcome must offer both first-run choices');
  ensure(await page.locator('#ob-wrap').innerText().then(t=>t.includes('local storage')&&t.includes('Clearing browser data')),'Welcome must explain browser-local data loss risk');
  const restoreSafety=await page.evaluate(async()=>{
-   const old=localStorage.getItem(STORE_KEY);
-   const protectedCopy={...JSON.parse(JSON.stringify(state)),dailyLogs:[{id:'protected-live',date:'2026-10-11',notes:'must preserve'}]};
-   const protectedRaw=JSON.stringify(protectedCopy);
-   let result=false;
+   const before=localStorage.getItem(STORE_KEY);
+   const recoveryKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith(STORE_KEY+"-before-")).sort();
+   const recoveries=JSON.stringify(recoveryKeys()),alerts=[];
+   const originalAlert=window.alert,originalConfirm=window.confirm;
+   window.alert=message=>alerts.push(String(message));window.confirm=()=>true;
    try{
-     localStorage.setItem(STORE_KEY,protectedRaw);
      closeModal();showOnboarding();
      const picker=document.querySelector('#ob-restore-file');
      const valid={peptides:{},profile:{name:'Test'},settings:{},dailyLogs:[{id:'backup-only',date:'2026-10-01'}],supplies:[],protocols:[]};
-     picker.files=new DataTransfer().files;
-     const originalAlert=window.alert,originalConfirm=window.confirm;
-     window.alert=()=>{};window.confirm=()=>true;
-     try{
-       const blob=new File([JSON.stringify(valid)],'backup.json',{type:'application/json'});
-       const transfer=new DataTransfer();transfer.items.add(blob);picker.files=transfer.files;
-       picker.dispatchEvent(new Event('change',{bubbles:true}));
-       await new Promise(done=>setTimeout(done,50));
-       const preview=document.querySelector('#ob-restore-preview')?.textContent||'';
-       const hasButton=!!document.querySelector('#ob-confirm-restore');
-       document.querySelector('#ob-confirm-restore')?.click();
-       result={preview,hasOriginal:localStorage.getItem(STORE_KEY)===protectedRaw,backupAbsent:!JSON.stringify(loadState()).includes('backup-only'),hasButton};
-     }finally{window.alert=originalAlert;window.confirm=originalConfirm;}
-   }finally{
-     if(old===null)localStorage.removeItem(STORE_KEY);else localStorage.setItem(STORE_KEY,old);
-     closeModal();
-   }
-   return result;
+     const blob=new File([JSON.stringify(valid)],'backup.json',{type:'application/json'});
+     const transfer=new DataTransfer();transfer.items.add(blob);picker.files=transfer.files;
+     picker.dispatchEvent(new Event('change',{bubbles:true}));
+     // The actual file input handler is asynchronous in LIVE; wait for its
+     // preview, then await the real confirmation rather than sampling early.
+     if(!_demoActive){
+       for(let i=0;i<100&&!document.querySelector('#ob-confirm-restore');i++)await new Promise(done=>setTimeout(done,25));
+     }
+     const preview=document.querySelector('#ob-restore-preview')?.textContent||'';
+     const button=document.querySelector('#ob-confirm-restore');
+     if(button)await button.onclick();
+     return {demo:_demoActive,preview,hasButton:!!button,alerts,hasOriginal:localStorage.getItem(STORE_KEY)===before,
+       recoveryUnchanged:JSON.stringify(recoveryKeys())===recoveries,backupAbsent:!JSON.stringify(state).includes('backup-only')};
+   }finally{window.alert=originalAlert;window.confirm=originalConfirm;closeModal();}
  });
- ensure(restoreSafety.preview.includes('1 Check-Ins')&&restoreSafety.hasOriginal&&restoreSafety.backupAbsent&&restoreSafety.hasButton,'Restore preview or saved-record guard failed: '+JSON.stringify(restoreSafety));
+ ensure(restoreSafety.hasOriginal&&restoreSafety.backupAbsent&&restoreSafety.recoveryUnchanged,
+   'Restore must preserve existing records and avoid recovery writes when rejected: '+JSON.stringify(restoreSafety));
+ if(mode==='demo'){
+   ensure(restoreSafety.demo&&!restoreSafety.hasButton&&restoreSafety.alerts.some(x=>/disabled in DEMO/.test(x)),
+     'DEMO restore must block before preview/storage access: '+JSON.stringify(restoreSafety));
+ }else{
+   ensure(!restoreSafety.demo&&restoreSafety.preview.includes('1 Check-Ins')&&restoreSafety.hasButton&&
+     restoreSafety.alerts.some(x=>/Existing Nexus records were detected/.test(x)),
+     'LIVE restore preview or populated-record guard failed: '+JSON.stringify(restoreSafety));
+ }
  await page.evaluate(()=>showOnboarding());
  await page.locator('#ob-fresh').click();
  ensure(await page.locator('.ob-goal').count()>0,'Start Fresh must preserve goal setup steps');

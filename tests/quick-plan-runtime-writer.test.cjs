@@ -228,5 +228,69 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   await vm.runInContext('(async()=>{const r=await nexusWriter().transaction(state,prior=>nexusPlanOrdinaryCapsuleOperation(prior,JSON.parse(capsuleUndo),true));state=r.next;})()',h.c);
   const after=h.raw();assert.equal(after.formulationStocks[0].remainingMg,4);assert.equal(after.formulationStocks[1].remainingCount,5);assert.deepEqual(after.peptides,before.peptides);assert.deepEqual(after.supplies,before.supplies);assert.deepEqual(after.quickPlans,before.quickPlans);assert.equal(h.writes(),5);
  });
+ function formulationFixture(kind){
+  const s=seed();s.formulationStocks=[kind==='nasal'?
+   {id:"source",compound:A,containerType:"nasal-bottle",method:"Nasal",remainingMg:4,remainingMl:2,mgPerSpray:.1,mlPerSpray:.05,transactions:[]}:
+   {id:"source",compound:A,containerType:"capsule-bottle",method:"Oral",remainingCount:5,mgPerCapsule:1,transactions:[]}];
+  return s;
+ }
+ function formulationTx(kind,extra={}){
+  return {type:"dose",tx:{id:"form-t",doseId:"form-d",sourceId:"source",compound:A,date:today+"T12:00",nativeUnit:"mg",...(kind==='nasal'?{sprays:1,method:"Nasal",trackingMode:"backed",sourceKind:"formulation-container"}:{count:1}),...extra}};
+ }
+ function formulationCall(h,kind,operation,i=intent){
+  h.c.formKind=kind;h.c.formOperation=JSON.stringify(operation);h.c.formIntent=JSON.stringify(i);
+  return vm.runInContext('nexusCommitQuickFormulationOperation(formKind,JSON.parse(formOperation),JSON.parse(formIntent))',h.c);
+ }
+ function formulationUndo(h,kind,override={}){
+  const s=h.state(),old=s.peptides[A].doses[0];return formulationCall(h,kind,{type:"reverse",tx:{transactionId:"form-t",reversalId:"form-u",compound:A,doseId:"form-d",sourceId:"source"}},{...intent,expectedDose:old,...override});
+ }
+ await test('explicit prepared nasal and capsule attribution is one atomic stock/history/ledger commit and exact Undo',async()=>{
+  for(const kind of ['nasal','capsule']){
+   const initial=formulationFixture(kind),h=harness(initial);const r=await formulationCall(h,kind,formulationTx(kind));
+   assert.equal(h.writes(),1);assert.equal(r.dose.quickPlanId,'qp-a');assert.equal(h.progress(),1);
+   const saved=h.raw(),stock=saved.formulationStocks[0],old=saved.peptides[A].doses[0];
+   assert.deepEqual(stock.transactions[0].doseSnapshot,old);assert.equal(old.quickPlanId,'qp-a');assert.equal(old.quickPlanLocalDate,today);
+   assert.deepEqual(saved.supplies,initial.supplies);assert.equal(saved.peptides[A].status,'log_only');
+   if(kind==='nasal'){assert.equal(stock.remainingMg,3.9);assert.equal(stock.remainingMl,1.95);}else assert.equal(stock.remainingCount,4);
+   await assert.rejects(formulationCall(h,kind,formulationTx(kind)));assert.equal(h.writes(),1);
+   await formulationUndo(h,kind);assert.equal(h.progress(),0);assert.equal(h.writes(),2);assert.equal(h.raw().peptides[A].doses.length,0);
+   const after=h.raw().formulationStocks[0];assert.equal(after.transactions.length,2);
+   if(kind==='nasal'){assert.equal(after.remainingMg,4);assert.equal(after.remainingMl,2);}else assert.equal(after.remainingCount,5);
+   assert.deepEqual(h.raw().supplies,initial.supplies);
+   await assert.rejects(formulationUndo(h,kind));assert.equal(h.writes(),2);
+  }
+ });
+ await test('explicit formulation rejects stale revisions, inactive plans, incorrect date, insufficient stock and wrong source without writes',async()=>{
+  for(const kind of ['nasal','capsule']){
+   for(const [op,i] of [[formulationTx(kind),{...intent,expectedRevision:1}],[formulationTx(kind,{date:'2026-12-29T12:00'}),intent],[formulationTx(kind,{sourceId:'wrong'}),intent],[formulationTx(kind,kind==='nasal'?{sprays:100}:{count:100}),intent]]){
+    const s=formulationFixture(kind),h=harness(s);await assert.rejects(formulationCall(h,kind,op,i));assert.equal(h.writes(),0);assert.deepEqual(h.raw(),s);
+   }
+   const s=formulationFixture(kind);s.quickPlans[0].status='paused';const h=harness(s);await assert.rejects(formulationCall(h,kind,formulationTx(kind)));assert.equal(h.writes(),0);
+  }
+ });
+ await test('formulation Undo rejects stale original, changed checkpoint, later source event and ordinary reversal',async()=>{
+  for(const kind of ['nasal','capsule']){
+   const h=harness(formulationFixture(kind));await formulationCall(h,kind,formulationTx(kind));const saved=h.raw();
+   await assert.rejects(formulationUndo(h,kind,{expectedRevision:1}));await assert.rejects(formulationUndo(h,kind,{expectedDose:{...saved.peptides[A].doses[0],notes:'changed'}}));
+   const reversal={transactionId:"form-t",reversalId:"ordinary-u",compound:A,doseId:"form-d",sourceId:"source"};
+   h.c.ordinaryUndo=JSON.stringify(reversal);
+   await assert.rejects(vm.runInContext(kind==='nasal'?'nexusCommitPreparedNasalOperation({type:"reverse",tx:JSON.parse(ordinaryUndo)})':'nexusWriter().transaction(state,prior=>nexusPlanOrdinaryCapsuleOperation(prior,JSON.parse(ordinaryUndo),true))',h.c));
+   assert.equal(h.writes(),1);assert.deepEqual(h.raw(),saved);
+   for(const change of ['balance','ledger','proof']){
+    const s=clone(saved),stock=s.formulationStocks[0];
+    if(change==='balance'){if(kind==='nasal')stock.remainingMg-=.1;else stock.remainingCount--;}
+    else if(change==='ledger')stock.transactions.push({id:'later'});
+    else delete stock.transactions[0].quickProtocolCheckpoint;
+    const q=harness(s);await assert.rejects(formulationUndo(q,kind));assert.equal(q.writes(),0);assert.deepEqual(q.raw(),s);
+   }
+  }
+ });
+ await test('formulation stale tab, quota and isolated DEMO do not change real saved records',async()=>{
+  for(const kind of ['nasal','capsule']){
+   const s=formulationFixture(kind),q=harness(s,{quota:true});await assert.rejects(formulationCall(q,kind,formulationTx(kind)));assert.equal(q.writes(),0);assert.deepEqual(q.state(),s);
+   const h=harness(s),other=clone(s);other.dailyLogs.push({id:501});h.external(other);await assert.rejects(formulationCall(h,kind,formulationTx(kind)));assert.equal(h.writes(),0);assert.deepEqual(h.raw(),other);
+   const d=harness(s,{demo:true});await formulationCall(d,kind,formulationTx(kind));assert.equal(d.progress(),1);await formulationUndo(d,kind);assert.equal(d.progress(),0);assert.equal(d.writes(),0);assert.deepEqual(d.raw(),s);
+  }
+ });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});
