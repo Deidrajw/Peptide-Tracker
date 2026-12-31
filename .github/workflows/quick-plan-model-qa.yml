@@ -10,6 +10,9 @@ on:
       - 'tests/quick-plan-activation.test.cjs'
       - 'tools/quick-plan-tracking.cjs'
       - 'tests/quick-plan-tracking.test.cjs'
+      - 'tests/quick-plan-log-only.test.cjs'
+      - 'assets/js/04-nexus.js'
+      - 'assets/js/07-nexus.js'
       - 'assets/js/nexus-write-coordinator.js'
       - 'assets/js/03-nexus.js'
       - 'assets/js/11-nexus.js'
@@ -38,6 +41,7 @@ jobs:
       - run: node tests/quick-plan-activation.test.cjs
       - run: node --check tools/quick-plan-tracking.cjs
       - run: TZ=America/Toronto node tests/quick-plan-tracking.test.cjs
+      - run: TZ=America/Toronto node tests/quick-plan-log-only.test.cjs
       - run: node tools/quick-plan-browser-bundle.cjs --check
   wizard:
     runs-on: ubuntu-latest

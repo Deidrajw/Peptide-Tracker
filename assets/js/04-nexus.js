@@ -52,6 +52,7 @@ function getMostRecentReschedule(data) {
 }
 
 function nextDueDate(data) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return null;
   // No recurring future due date after an explicit protocol completion.
   // Historical logs, skips and one-off recordings remain untouched.
   if(nexusCompletedProtocolForData(data)) return null;
@@ -140,6 +141,7 @@ function nextDueDate(data) {
   return candidates.sort()[0];
 }
 function scheduleLabel(data) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return "No legacy schedule";
   // A phased compound's top-level scheduleDays/scheduleWeekdays are just the protocol's
   // starting values — the schedule actually in force today is the CURRENT phase's. Placenta
   // (2 weeks twice daily, then 11 weeks weekly on Sundays) kept reading "Daily" long after

@@ -82,4 +82,22 @@ function annotateNewDose(prior,next,command,catalog,resolveLocalDay){
  attributed(result,catalog);
  return result;
 }
-module.exports=Object.freeze({attributed,projectDay,annotateNewDose});
+// Qualification-only adapter: stage an explicit non-scheduling container within
+// the same proposed transaction, then run the existing trusted dose planner.
+// No ordinary action or existing legacy record can be silently converted.
+function planQuickDose(prior,command,catalog,resolveLocalDay,planner){
+ if(typeof planner!=='function'||!command||!['peptides','customPeptides'].includes(command.bucket))fail('Trusted dose planner and explicit bucket required');
+ const plan=plans(prior,catalog).find(p=>p.id===command.planId);
+ if(!plan||plan.status!=='active'||plan.revision!==command.expectedRevision||plan.compoundKey!==command.compoundKey)fail('Active matching plan revision required');
+ const staged=copy(prior),bucket=staged[command.bucket],name=command.compoundKey;
+ if(!own(bucket,name)){
+  if(own(staged[command.bucket==='peptides'?'customPeptides':'peptides'],name))fail('Existing compound belongs to another bucket');
+  bucket[name]={status:'log_only',quickProtocolLogOnly:true,doses:[]};
+ }
+ const next=planner(copy(staged));
+ // A trusted planner may debit stock; it must not change the original container shape.
+ const before=staged[command.bucket][name],after=next?.[command.bucket]?.[name];
+ if(!after||!same(Object.fromEntries(Object.entries(before).filter(([k])=>k!=='doses')),Object.fromEntries(Object.entries(after).filter(([k])=>k!=='doses'))))fail('Log container metadata changed');
+ return annotateNewDose(staged,next,command,catalog,resolveLocalDay);
+}
+module.exports=Object.freeze({attributed,projectDay,annotateNewDose,planQuickDose});

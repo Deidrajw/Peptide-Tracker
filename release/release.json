@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.5",
+  "version": "v0.9.27-beta.8-dev.6",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -41,12 +41,19 @@
       "detail": "Reuse the Full Protocol inline validation treatment, show field-specific instructions, and clear stale feedback when the schedule is edited. The full validation and save guards remain in place.",
       "screen": "Protocol / Today",
       "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-history-foundation",
+      "title": "Separate Quick Protocol history from recurring schedules",
+      "detail": "Add dormant history-only record recognition and no-cadence read guards. No activation or new logging route is enabled.",
+      "screen": "Protocol / Today / Calendar",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
-    "Draft setup only; no activation, Today or Calendar scheduling, log attribution, or lifecycle integration.",
-    "Fresh automated and physical iPhone acceptance pending. Never deploy this development checkpoint."
+    "Draft setup only; activation and real log-only record creation remain disabled. Central readers and experimental writer adapter are under qualification; direct forecast, edit/Undo and lifecycle paths remain unresolved.",
+    "Never deploy this development checkpoint. Fresh CI and physical iPhone acceptance remain pending."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

@@ -3,3 +3,4 @@ Quick Protocol draft setup candidate
 - Optional Quick Protocol shortcut: Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.
 - Quick Protocol design consistency: Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.
 - Clearer schedule validation: Reuse the Full Protocol inline validation treatment, show field-specific instructions, and clear stale feedback when the schedule is edited. The full validation and save guards remain in place.
+- Separate Quick Protocol history from recurring schedules: Add dormant history-only record recognition and no-cadence read guards. No activation or new logging route is enabled.

@@ -1617,6 +1617,10 @@ function restingStatus(data, today, lastDose, resumesOn) {
 }
 
 function getDoseStatus(name, data) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true){
+    const dates=(data.doses||[]).map(d=>new Date(d.date).getTime()).filter(Number.isFinite);
+    return {status:"log_only",label:"History only",color:"var(--t4)",showLogBtn:false,left:null,nextDueMs:null,nextDueStr:null,lastDoseMs:dates.length?Math.max(...dates):null};
+  }
   const completedProtocol=nexusCompletedProtocolForData(data);
   if(completedProtocol) return {status:"protocol_completed",label:"Protocol completed",color:"var(--t4)",showLogBtn:false,left:null,nextDueMs:null,nextDueStr:null,lastDoseMs:(data.doses||[]).length?Math.max(...data.doses.map(d=>new Date(d.date).getTime()).filter(Number.isFinite)):null,protocolId:completedProtocol.id,protocolName:completedProtocol.name};
   const today = localDate();

@@ -7,6 +7,15 @@ const text=v=>typeof v==='string'&&v.length>0&&v.trim()===v;
 const identity=v=>text(v)?v:Number.isSafeInteger(v)?String(v):null;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const fullStatus=Object.freeze({draft:'draft',planned:'planned',active:'active',in_progress:'active',paused:'paused',completed:'ended',archived:'archived'});
+// Explicit history-only records are not legacy schedule owners. Reject ambiguous
+// shapes; an existing active/paused/archived record is never converted automatically.
+function isQuickLogOnly(data){
+  if(data?.status!=='log_only')return false;
+  if(data.quickProtocolLogOnly!==true||!Array.isArray(data.doses)||
+     Object.keys(data).some(k=>!['status','quickProtocolLogOnly','doses','unit','customColor'].includes(k)))
+    fail('Ambiguous Quick Protocol history-only container');
+  return true;
+}
 const legacyStatus=Object.freeze({active:'active',paused:'paused',archived:'archived'});
 function fail(message){throw Error(message);}
 function collections(snapshot){
@@ -49,6 +58,7 @@ function projectOwners(snapshot,catalog){
   for(const bucket of ['peptides','customPeptides']){
     for(const [name,data] of Object.entries(snapshot[bucket])){
       if(!object(data))fail('Invalid legacy compound record');
+      if(isQuickLogOnly(data)){resolve(name);continue;}
       const status=own(data,'status')?data.status:'active'; // mirrors existing migration
       if(!own(legacyStatus,status))fail('Unrecognized legacy compound status');
       result.push({kind:'legacy',id:bucket+':'+name,compoundKey:resolve(name),status:legacyStatus[status]});
