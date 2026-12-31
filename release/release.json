@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.12",
+  "version": "v0.9.27-beta.8-dev.13",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -97,13 +97,34 @@
       "detail": "Isolated planned start, pause, resume, end and archive commands preserve original dates, ownership and existing history. Not exposed to users.",
       "screen": "Protocol",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-combo-source-contract",
+      "title": "Qualify exact combination and premixed blend attribution",
+      "detail": "Internal all-or-nothing reviewed physical and premixed blend sessions use explicit attribution and existing verified source ledgers; no ingredient history is fabricated.",
+      "screen": "Log Dose / History",
+      "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-formulation-edit-contract",
+      "title": "Qualify specialized correction with original audit preservation",
+      "detail": "Atomic original-source reversal and replacement for prepared nasal and capsule records, retaining original audit, with new replacement identity. No enabled UI route.",
+      "screen": "Log Dose / History",
+      "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-runtime-lifecycle-contract",
+      "title": "Connect lifecycle to the verified runtime writer",
+      "detail": "Internal explicit lifecycle action derives the logical day from the locked snapshot, uses revision checks and provides read-only day projection; no activation controls exposed.",
+      "screen": "Protocol / Today / Calendar",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
     "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves remain ungated; active, historical and attributed Quick Protocol backup restoration is intentionally blocked pending lifecycle qualification; complete all specialized writers and cadence readers before activation.",
     "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending.",
-    "Ordinary prepared nasal and capsule paths are guarded; explicit attributed logging and current-day Undo now internally qualified for those sources, while other specialized writers, attributed corrections and generic DEMO writes remain incomplete."
+    "Internal exact-source formulation edit and Undo, combination and premixed blend logging and lifecycle writer/projector are staged. Blend/session correction and Undo, ordinary DEMO guard, restored active history, actual schedule readers and user-facing integration remain gated."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

@@ -28,6 +28,13 @@ function harness(s,{demo=false,quota=false,lock=null,recoveryFail=false}={}){
  vm.runInContext('const NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED=true;',c);
  vm.runInContext(slice(dates,'async function nexusCommitPreparedNasalOperation(','function getEligibleSourceKits('),c);
  vm.runInContext(slice(doseUI,'function nexusPlanOrdinaryCapsuleOperation(','function nexusCapsuleDoseModal('),c);
+ vm.runInContext("let blendSequence=0;function uid(){return 'blend-ledger-'+(++blendSequence)}",c);
+ vm.runInContext(slice(doseUI,'function nexusAdminSites(','function nexusAdminSiteLabel('),c);
+ vm.runInContext(slice(schedule,'function getBlendKitRemainingMg(','// Balance correction:'),c);
+ vm.runInContext(slice(dates,'function getKitActiveWasteMg(','function getKitActiveTransactions('),c);
+ vm.runInContext(slice(dates,'function backfillVialMetadata(','// A vial\'s own remaining'),c);
+ vm.runInContext(slice(dates,'function consumeCompoundInventory(','// Opens the next sealed vial'),c);
+
  vm.runInContext(slice(bundle,'async function nexusBulkProtocolAction(','\nfunction protocolsView()'),c);
  function call(kind,d=dose,i=intent,editing=false){
   c.inputJSON=JSON.stringify(d);c.intentJSON=JSON.stringify(i??null);c.editing=editing;c.name=d.name||A;
@@ -291,6 +298,108 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
    const h=harness(s),other=clone(s);other.dailyLogs.push({id:501});h.external(other);await assert.rejects(formulationCall(h,kind,formulationTx(kind)));assert.equal(h.writes(),0);assert.deepEqual(h.raw(),other);
    const d=harness(s,{demo:true});await formulationCall(d,kind,formulationTx(kind));assert.equal(d.progress(),1);await formulationUndo(d,kind);assert.equal(d.progress(),0);assert.equal(d.writes(),0);assert.deepEqual(d.raw(),s);
   }
+ });
+ function editFormulation(h,kind,patch={},overrides={}){
+  const old=h.state().peptides[A].doses.at(-1);
+  const tx={transactionId:"form-t",reversalId:"form-edit-r",compound:A,doseId:"form-d",sourceId:"source"};
+  const replacement={...formulationTx(kind,kind==="nasal"?{sprays:2}:{count:2}).tx,id:"form-edit-t",doseId:"form-edit-d",...patch};
+  return formulationCall(h,kind,{type:"edit",tx,replacement},{...intent,expectedDose:old,...overrides});
+ }
+ await test('specialized edit reverses and replaces within one write, preserves audit and subsequently undoes exact replacement',async()=>{
+  for(const kind of ['nasal','capsule']){
+   const initial=formulationFixture(kind),h=harness(initial);
+   await formulationCall(h,kind,formulationTx(kind));
+   const original=h.raw().formulationStocks[0].transactions[0];
+   const result=await editFormulation(h,kind,{notes:"Correction"});
+   assert.equal(h.writes(),2);assert.equal(h.progress(),1);
+   const saved=h.raw(),stock=saved.formulationStocks[0],edited=saved.peptides[A].doses[0];
+   assert.equal(edited.id,"form-edit-d");assert.equal(edited.quickPlanId,"qp-a");assert.equal(edited.notes,"Correction");
+   assert.deepEqual(stock.transactions[0],original);assert.equal(stock.transactions[1].reverses,"form-t");
+   assert.equal(stock.transactions[2].replacesDoseId,"form-d");assert.deepEqual(stock.transactions[2].doseSnapshot,edited);
+   assert.deepEqual(saved.supplies,initial.supplies);assert.deepEqual(saved.quickPlans,initial.quickPlans);
+   if(kind==="nasal"){assert.equal(stock.remainingMg,3.8);assert.equal(stock.remainingMl,1.9);}else assert.equal(stock.remainingCount,3);
+   await formulationCall(h,kind,{type:"reverse",tx:{transactionId:"form-edit-t",reversalId:"form-edit-u",compound:A,doseId:"form-edit-d",sourceId:"source"}},{...intent,expectedDose:edited});
+   assert.equal(h.progress(),0);assert.equal(h.writes(),3);
+   if(kind==="nasal")assert.equal(h.raw().formulationStocks[0].remainingMg,4);else assert.equal(h.raw().formulationStocks[0].remainingCount,5);
+  }
+ });
+ await test('specialized edit blocks source, date, unit, original ID, stale revision and insufficient replacement atomically',async()=>{
+  for(const kind of ['nasal','capsule']){
+   const h=harness(formulationFixture(kind));await formulationCall(h,kind,formulationTx(kind));const saved=h.raw();
+   for(const patch of [{sourceId:"other"},{date:"2026-12-30T13:00"},{nativeUnit:"mcg"},{doseId:"form-d"},kind==="nasal"?{sprays:100}:{count:100}]){
+    await assert.rejects(editFormulation(h,kind,patch));assert.deepEqual(h.raw(),saved);assert.equal(h.writes(),1);
+   }
+   await assert.rejects(editFormulation(h,kind,{}, {expectedRevision:1}));assert.deepEqual(h.raw(),saved);
+   const q=harness(saved,{quota:true});await assert.rejects(editFormulation(q,kind));assert.equal(q.writes(),0);assert.deepEqual(q.state(),saved);
+   const d=harness(saved,{demo:true});await editFormulation(d,kind);assert.equal(d.writes(),0);assert.deepEqual(d.raw(),saved);assert.equal(d.progress(),1);
+  }
+ });
+ function comboFixture(mode){
+  const s=seed();s.quickPlans.push({...s.quickPlans[0],id:"qp-b",compoundKey:B});
+  const vial={id:4,status:"open",remainingMg:4,vialMg:4,reconDate:today,sequenceNumber:1,legacyUsedMg:0};
+  const kit={id:3,name:B,activeKit:true,preparationMethod:"Injectable",vials:[vial]};
+  if(mode!=="physical")Object.assign(kit,{isBlend:true,composition:[{compound:"Fictional ingredient 1",mg:2},{compound:"Fictional ingredient 2",mg:2}],vialMg:4,totalVials:1,emptyVials:0,reconDate:today,doseLog:[],_vialsBackfilled:true,_vialsSeqOrderRepaired:true,_vialsRepaired:true,...(mode==="legacy-v2"?{blendInventoryMode:mode}:{})});
+  s.supplies.push(kit);return s;
+ }
+ function comboCommand(mode){
+  const shared={comboId:"combo-session",date:today+"T12:00",method:"SubQ",grouping:"separate_injection"};
+  const decorate=e=>({...e,dose:{...e.dose,comboId:shared.comboId,comboAdministration:shared.grouping,site:"Abdomen — mid-left"}});
+  return {...shared,entries:[{kind:"physical",entry:decorate(entry),intent},{kind:mode==="physical"?"physical":"blend",entry:decorate({...entry,name:B,dose:{...entry.dose,id:10},steps:[{kitId:3,vialId:4,mg:1}]}),intent:{planId:"qp-b",expectedRevision:2}}]};
+ }
+ function comboCall(h,command){
+  h.c.comboJSON=JSON.stringify(command);
+  return vm.runInContext("nexusCommitQuickComboBatch(JSON.parse(comboJSON))",h.c);
+ }
+ await test('explicit exact-source combination commits all entries once, including whole premix ledger and legacy-v2 source',async()=>{
+  for(const mode of ['physical','ledger','legacy-v2']){
+   const initial=comboFixture(mode),h=harness(initial);
+   const result=await comboCall(h,comboCommand(mode));const saved=h.raw();assert.equal(h.writes(),1);
+   assert.equal(result.doses.length,2);assert.equal(saved.peptides[A].doses[0].quickPlanId,"qp-a");assert.equal(saved.peptides[B].doses[0].quickPlanId,"qp-b");
+   assert.equal(saved.supplies[0].vials[0].remainingMg,3);
+   if(mode==="physical")assert.equal(saved.supplies[1].vials[0].remainingMg,3);
+   else{assert.equal(saved.supplies[1].doseLog[0].totalMgDrawn,1);assert.equal(saved.peptides[B].doses[0].allocations[0].ledgerId,saved.supplies[1].doseLog[0].id);assert.equal(saved.peptides[B].doses[0].isBlendDose,true);assert.equal(Object.keys(saved.peptides).length,2);if(mode==="legacy-v2")assert.equal(saved.supplies[1].vials[0].remainingMg,3);}
+   assert.deepEqual(saved.quickPlans,initial.quickPlans);
+   await assert.rejects(comboCall(h,comboCommand(mode)));assert.equal(h.writes(),1);
+  }
+ });
+ await test('combo all-or-nothing rejects later insufficient/ambiguous source, missing intent, duplicate member and changed dose mass',async()=>{
+  for(const mode of ['physical','ledger','legacy-v2']){
+   for(const mutate of [c=>{c.entries[1].entry.steps[0].vialId=999},c=>{c.entries[1].intent=null},c=>{c.entries[1].entry.name=A},c=>{c.entries[1].entry.dose.dose="NaN"},c=>{c.entries[1].entry.dose.dose="2"}]){
+    const initial=comboFixture(mode),h=harness(initial),c=comboCommand(mode);mutate(c);await assert.rejects(comboCall(h,c));assert.deepEqual(h.state(),initial);assert.deepEqual(h.raw(),initial);assert.equal(h.writes(),0);
+   }
+  }
+  const s=comboFixture("ledger");s.supplies[1].doseLog.push({id:"old",totalMgDrawn:1,date:today});
+  const h=harness(s);await assert.rejects(comboCall(h,comboCommand("ledger")));assert.equal(h.writes(),0);assert.deepEqual(h.raw(),s);
+ });
+ await test('combo writer rejects stale tab and quota, DEMO isolated',async()=>{
+  const s=comboFixture("ledger"),command=comboCommand("ledger");
+  const h=harness(s,{quota:true});await assert.rejects(comboCall(h,command));assert.deepEqual(h.state(),s);assert.equal(h.writes(),0);
+  const q=harness(s),other=clone(s);other.dailyLogs.push({id:999});q.external(other);await assert.rejects(comboCall(q,command));assert.deepEqual(q.raw(),other);assert.equal(q.writes(),0);
+  const d=harness(s,{demo:true});await comboCall(d,command);assert.deepEqual(d.raw(),s);assert.equal(d.writes(),0);assert.equal(d.state().peptides[B].doses[0].quickPlanId,"qp-b");
+ });
+ function lifecycleCall(h,kind,revision,extra={}){
+  h.c.lifeJSON=JSON.stringify({kind,planId:"qp-a",expectedRevision:revision,...extra});
+  return vm.runInContext("nexusCommitQuickLifecycleChange(JSON.parse(lifeJSON))",h.c);
+ }
+ await test('runtime lifecycle writer performs explicit transitions without changing original dates, stock or attributed history',async()=>{
+  const s=seed();s.quickPlans[0]={...s.quickPlans[0],status:"draft",revision:1,name:"Fictional tracking",notes:""};
+  const h=harness(s);assert.equal((await lifecycleCall(h,"activate-draft",1)).plan.status,"active");
+  await h.call("backed",entry);const logged=h.raw();
+  for(const [kind,rev,status] of [["pause",2,"paused"],["resume",3,"active"],["end",4,"ended"],["archive",5,"archived"]]){
+   const r=await lifecycleCall(h,kind,rev);assert.equal(r.plan.status,status);assert.equal(r.plan.startDate,today);
+   assert.deepEqual(h.raw().peptides,logged.peptides);assert.deepEqual(h.raw().supplies,logged.supplies);
+  }
+  assert.equal(h.writes(),6);
+  const projection=clone(vm.runInContext("nexusProjectQuickProtocolDay(state,'2026-12-30')",h.c));
+  assert.equal(projection.history.length,1);assert.equal(projection.tracking.length,0);assert.equal(projection.fixed.length,0);
+ });
+ await test('runtime lifecycle rejects stale revision, forged day, corrupt attribution, stale tab and quota; DEMO isolated',async()=>{
+  const s=seed(),h=harness(s);await assert.rejects(lifecycleCall(h,"pause",1));await assert.rejects(lifecycleCall(h,"pause",2,{asOf:"2026-12-29"}));assert.equal(h.writes(),0);
+  const q=harness(s,{quota:true});await assert.rejects(lifecycleCall(q,"pause",2));assert.deepEqual(q.state(),s);assert.equal(q.writes(),0);
+  const d=harness(s,{demo:true});await lifecycleCall(d,"pause",2);assert.equal(d.writes(),0);assert.deepEqual(d.raw(),s);assert.equal(d.state().quickPlans[0].status,"paused");
+  const other=clone(s);other.dailyLogs.push({id:1000});h.external(other);await assert.rejects(lifecycleCall(h,"pause",2));assert.deepEqual(h.raw(),other);
+  const corrupt=clone(s);corrupt.peptides[A]={status:"log_only",quickProtocolLogOnly:true,doses:[{...dose,quickPlanId:"missing",quickPlanLocalDate:today}]};
+  const c=harness(corrupt);await assert.rejects(lifecycleCall(c,"end",2));assert.equal(c.writes(),0);
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});

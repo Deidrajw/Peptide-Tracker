@@ -2811,7 +2811,7 @@ function planQuickDose(prior,command,catalog,resolveLocalDay,planner){
 return Object.freeze({attributed,projectDay,annotateNewDose,planQuickDose});
 
 })();
-return Object.freeze({model,persistence,tracking,assertOrdinaryTransition:activation.assertOrdinaryTransition});
+return Object.freeze({model,persistence,tracking,planActivation:activation.planActivation,planLifecycle:activation.planLifecycle,assertOrdinaryTransition:activation.assertOrdinaryTransition});
 })();
 // END GENERATED QUICK PLANS DOMAIN
 
