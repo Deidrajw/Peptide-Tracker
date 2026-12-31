@@ -135,7 +135,105 @@ function nexusGuardQuickComboOrdinary(prior,next){
    (s[b][n].doses||[]).filter(d=>ids.has(String(d.comboId))).map(d=>[b,n,d])));
  if(JSON.stringify(rows(prior))!==JSON.stringify(rows(next)))throw Error("Combination members require grouped correction");
 }
+// Prepared stock already left the vial at preparation. Only one explicitly
+// identified syringe is eligible; a legacy batch total is not per-syringe proof.
+function nexusQuickPreparedLedger(snapshot){
+ const ledger=snapshot?.nexusQuickPreparedSessions;
+ if(ledger===undefined)return [];
+ if(!Array.isArray(ledger))throw Error("Prepared syringe provenance needs review");
+ const ids=new Set(),sessions=new Map(),active=new Map();
+ for(const e of ledger){
+   if(!e||typeof e.id!=="string"||!e.id||ids.has(e.id))throw Error("Invalid prepared session identity");
+   ids.add(e.id);
+   if(e.kind==="session"){
+     if(e.preparedId==null||!e.before||!e.after||!Array.isArray(e.members)||!e.members.length||!Array.isArray(e.sources)||!e.sources.length||active.has(String(e.preparedId)))throw Error("Incomplete prepared session");
+     sessions.set(e.id,e);active.set(String(e.preparedId),e.id);
+   }else if(e.kind==="undo"){
+     const s=sessions.get(e.reverses);
+     if(!s||active.get(String(s.preparedId))!==s.id||e.day!==s.day)throw Error("Invalid prepared reversal");
+     active.delete(String(s.preparedId));
+   }else throw Error("Unknown prepared session event");
+ }
+ return ledger;
+}
+function nexusQuickPreparedRows(snapshot){
+ return ["peptides","customPeptides"].flatMap(bucket=>Object.entries(snapshot?.[bucket]||{}).flatMap(([name,r])=>(r.doses||[]).map(dose=>({bucket,name,dose}))));
+}
+function nexusGuardQuickPreparedOrdinary(prior,next){
+ const before=nexusQuickPreparedLedger(prior),after=nexusQuickPreparedLedger(next);
+ if(JSON.stringify(before)!==JSON.stringify(after))throw Error("Prepared syringe session requires explicit review");
+ const ids=new Set(before.filter(e=>e.kind==="session").map(e=>String(e.preparedId)));
+ const view=s=>[(s?.preparedDoses||[]).filter(p=>ids.has(String(p.id))),nexusQuickPreparedRows(s).filter(r=>r.dose.preparedSessionId!==undefined||ids.has(String(r.dose.fromPreparedId)))];
+ if(JSON.stringify(view(prior))!==JSON.stringify(view(next)))throw Error("Prepared syringe and member history require grouped correction");
+}
+function nexusQuickPreparedProof(snapshot,p){
+ const fail=m=>{throw Error(m)},same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const exact=(values,id)=>{const matches=(values||[]).filter(v=>String(v.id)===String(id));if(matches.length!==1)fail("Unique original source required");return matches[0];};
+ if(!p||p.id==null||!Number.isFinite(Date.parse(p.createdAt))||p.count!==1||p.remainingCount!==1||
+    (p.status!==undefined&&p.status!=="prepared")||p.administeredAt!==undefined)fail("Only an exact unused single syringe is supported");
+ if(p.components!==undefined&&(!Array.isArray(p.components)||!p.components.length))fail("Invalid syringe components");
+ const parts=p.components||[{compoundName:p.compound,amount:p.amountEach,unit:p.unit,allocations:p.allocations}];
+ if(parts.length===1&&p.compound!==undefined&&(p.compound!==parts[0].compoundName||Number(p.amountEach)!==Number(parts[0].amount)||p.unit!==parts[0].unit||!same(p.allocations,parts[0].allocations)))fail("Prepared source mirrors differ");
+ if(new Set(parts.map(c=>c.compoundName)).size!==parts.length)fail("Duplicate syringe compound");
+ const kits=new Map(),seen=new Set();
+ for(const c of parts){
+   const amount=Number(c.amount);
+   if(typeof c.compoundName!=="string"||!c.compoundName||!["mg","mcg"].includes(c.unit)||c.unit!==cfg(c.compoundName).unit||!Number.isFinite(amount)||amount<=0||!Array.isArray(c.allocations)||!c.allocations.length)fail("Exact recorded component and unit required");
+   let total=0;
+   for(const a of c.allocations){
+     if(a.kitId==null||a.vialId==null||!Number.isFinite(Number(a.amount))||Number(a.amount)<=0)fail("Exact original vial allocation required");
+     const k=exact(snapshot.supplies,a.kitId),v=exact(k.vials,a.vialId),key=JSON.stringify([String(k.id),String(v.id)]);
+     const mg=Number(a.amount)/(c.unit==="mcg"?1000:1),capacity=Number(v.vialMg||k.vialMg);
+     if(k.name!==c.compoundName||seen.has(key)||!Number.isFinite(capacity)||mg>capacity||!["open","active","empty"].includes(v.status))fail("Prepared source identity or capacity differs");
+     if(k.isBlend){
+       const log=exact(k.doseLog,a.ledgerId);
+       if(a.ledgerId==null||log.kind!=="prepared"||String(log.vialId)!==String(v.id)||!Number.isFinite(Number(log.totalMgDrawn))||Math.abs(Number(log.totalMgDrawn)-mg)>0.000001)fail("Original prepared blend ledger differs");
+     }else if(a.ledgerId!=null||!Number.isFinite(v.remainingMg)||v.remainingMg<0||v.remainingMg+mg>capacity+0.000001)fail("Original physical preparation cannot be reconciled");
+     seen.add(key);kits.set(String(k.id),k);total+=Number(a.amount);
+   }
+   if(Math.abs(total-amount)>0.000001)fail("Prepared component allocation differs from recorded contents");
+ }
+ return {parts,sources:[...kits].map(([id,kit])=>({id,kit}))};
+}
+// Validate original prepared records, complete member sets and terminal
+// prepared counts. Fresh restore additionally requires exact source snapshots.
+function nexusValidateQuickPreparedSessions(snapshot,strictSources=false){
+ const ledger=nexusQuickPreparedLedger(snapshot),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),fail=m=>{throw Error(m)};
+ const rows=nexusQuickPreparedRows(snapshot),reversed=new Set(ledger.filter(e=>e.kind==="undo").map(e=>e.reverses)),terminal=new Map(),keys=new Set(),recognized=new Set();
+ for(const e of ledger){
+   if(e.kind==="undo")continue;
+   const sourceSnapshot={supplies:e.sources.map(s=>s.kit)},proof=nexusQuickPreparedProof(sourceSnapshot,e.before);
+   const expected={...e.before,remainingCount:0,status:"administered",administeredAt:e.date};
+   if(String(e.before.id)!==String(e.preparedId)||!same(e.after,expected)||!same(proof.sources,e.sources)||e.members.length!==proof.parts.length||!Number.isFinite(Date.parse(e.date))||Date.parse(e.date)<Date.parse(e.before.createdAt))fail("Prepared session checkpoint differs");
+   const prior=terminal.get(String(e.preparedId));
+   if(prior&&!same(prior,e.before))fail("Prepared reuse checkpoint differs");
+   terminal.set(String(e.preparedId),reversed.has(e.id)?e.before:e.after);
+   if(new Set(e.members.map(m=>m.dose?.site)).size!==1||new Set(e.members.map(m=>m.dose?.method)).size!==1)fail("Prepared member administration differs");
+   const names=new Set();
+   for(const m of e.members){
+     const part=proof.parts.find(c=>c.compoundName===m.name),d=m.dose,p=snapshot.quickPlans?.find(p=>p.id===d?.quickPlanId);
+     const key=JSON.stringify([m.bucket,m.name,String(d?.id)]);
+     if(!part||names.has(m.name)||keys.has(key)||!["peptides","customPeptides"].includes(m.bucket)||m.bucket!==(PEPTIDES[m.name]?"peptides":"customPeptides")||!d||d.id==null||d.preparedSessionId!==e.id||String(d.fromPreparedId)!==String(e.preparedId)||d.trackingMode!=="backed"||d.date!==e.date||d.quickPlanLocalDate!==e.day||!["SubQ","IM"].includes(d.method)||!nexusAdminSites(d.method).includes(d.site)||!p||p.status==="draft"||p.compoundKey!==m.name||e.day<p.startDate||(p.endDate&&e.day>p.endDate)||Number(d.dose)!==Number(part.amount)||!same(d.allocations,part.allocations)||d.kitId!==null||d.comboId!=null||d.sourceKind!=null)fail("Prepared member proof differs");
+     names.add(m.name);keys.add(key);
+     const matches=rows.filter(r=>r.bucket===m.bucket&&r.name===m.name&&String(r.dose.id)===String(d.id));
+     if(reversed.has(e.id)?matches.length!==0:matches.length!==1||!same(matches[0].dose,d))fail("Prepared member history differs");
+     if(matches.length)recognized.add(key);
+   }
+   if(strictSources)for(const s of e.sources){
+     const matches=(snapshot.supplies||[]).filter(k=>String(k.id)===s.id);
+     if(matches.length!==1||!same(matches[0],s.kit))fail("Prepared source changed after recorded session");
+   }
+ }
+ for(const [id,p] of terminal){
+   const matches=(snapshot.preparedDoses||[]).filter(v=>String(v.id)===id);
+   if(matches.length!==1||!same(matches[0],p))fail("Prepared terminal count differs");
+ }
+ for(const r of rows)if((r.dose.preparedSessionId!==undefined||terminal.has(String(r.dose.fromPreparedId)))&&!recognized.has(JSON.stringify([r.bucket,r.name,String(r.dose.id)])))fail("Unrecognized prepared session member");
+ return recognized;
+}
+
 function nexusPlanOrdinaryTransition(prior,next){
+ nexusGuardQuickPreparedOrdinary(prior,next);
  nexusGuardQuickComboOrdinary(prior,next);
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
  const buckets=["peptides","customPeptides"];
@@ -189,10 +287,12 @@ function nexusRestoreQuickDrafts(snapshot){
  const block=message=>{throw Error("Quick Protocol restore blocked: "+message);};
  if(own(snapshot.plans,"quickPlans"))block("Unexpected nested Quick Protocol collection.");
  const ledger=own(snapshot,"nexusQuickComboSessions")?nexusQuickComboLedger(snapshot):[];
+ const preparedLedger=nexusQuickPreparedLedger(snapshot);
+ if(preparedLedger.length)nexusValidateQuickPreparedSessions(snapshot);
  const records=Object.values(snapshot.peptides||{}).concat(Object.values(snapshot.customPeptides||{}));
  const marked=records.some(r=>r?.status==="log_only"||own(r,"quickProtocolLogOnly")||
    (Array.isArray(r?.doses)&&r.doses.some(d=>own(d,"quickPlanId")||own(d,"quickPlanLocalDate"))));
- if(!own(snapshot,"quickPlans")&&!marked&&!ledger.length)return [];
+ if(!own(snapshot,"quickPlans")&&!marked&&!ledger.length&&!preparedLedger.length)return [];
  if(!Array.isArray(snapshot.quickPlans))block("Invalid Quick Protocol collection.");
  const ids=new Set(),transition=(from,kind)=>({
    "planned:start-planned":"active","active:pause":"paused","paused:resume":"active",
@@ -223,7 +323,7 @@ function nexusRestoreQuickDrafts(snapshot){
    if(last?(last.to!==p.status||last.revision!==p.revision):!["draft","active","planned"].includes(p.status))
       block("Lifecycle history differs from current status.");
  }
- if(marked||ledger.length||snapshot.quickPlans.some(p=>p.status!=="draft")){
+ if(marked||ledger.length||preparedLedger.length||snapshot.quickPlans.some(p=>p.status!=="draft")){
    const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(snapshot.peptides||{}),...Object.keys(snapshot.customPeptides||{})])];
    NexusQuickPlans.tracking.attributed(snapshot,catalogue);
    for(const bucket of ["peptides","customPeptides"])for(const [name,r] of Object.entries(snapshot[bucket]||{})){
@@ -239,16 +339,16 @@ function nexusRestoreQuickDrafts(snapshot){
  return snapshot.quickPlans;
 }
 function nexusQuickRestoreEvidence(snapshot,plans){
- if(!plans.some(p=>p.status!=="draft")&&!(snapshot?.nexusQuickComboSessions||[]).length)return null;
+ if(!plans.some(p=>p.status!=="draft")&&!(snapshot?.nexusQuickComboSessions||[]).length&&!(snapshot?.nexusQuickPreparedSessions||[]).length)return null;
  // Deliberately conservative: preserve all inventory, history and ownership
  // together, including untagged members of a captured combination session.
  return JSON.stringify([plans,snapshot.peptides||{},snapshot.customPeptides||{},snapshot.protocols||[],
    snapshot.supplies||[],snapshot.formulationStocks||[],snapshot.preparedDoses||[],
-   snapshot.nexusDoseAudit||[],snapshot.nexusQuickComboSessions||[],snapshot.settings?.dayRolloverHour??0]);
+   snapshot.nexusDoseAudit||[],snapshot.nexusQuickComboSessions||[],snapshot.nexusQuickPreparedSessions||[],snapshot.settings?.dayRolloverHour??0]);
 }
 function nexusRestoreHasRecords(snapshot,plans){
  return !!snapshot&&(plans.length||Object.keys(snapshot.peptides||{}).length||Object.keys(snapshot.customPeptides||{}).length||
-   ["dailyLogs","weightLogs","measurementLogs","activityLogs","macroLogs","supplementLogs","protocols","supplies","formulationStocks","equipmentItems","comboPresets","preparedDoses","nexusDoseAudit","nexusQuickComboSessions"].some(k=>Array.isArray(snapshot[k])&&snapshot[k].length)||
+   ["dailyLogs","weightLogs","measurementLogs","activityLogs","macroLogs","supplementLogs","protocols","supplies","formulationStocks","equipmentItems","comboPresets","preparedDoses","nexusDoseAudit","nexusQuickComboSessions","nexusQuickPreparedSessions"].some(k=>Array.isArray(snapshot[k])&&snapshot[k].length)||
    ["goals","research","shopping"].some(k=>Array.isArray(snapshot.plans?.[k])&&snapshot.plans[k].length));
 }
 // Validate the supplied snapshot without replaying inventory mutations. Exact
@@ -269,7 +369,7 @@ function nexusValidateFreshQuickSources(snapshot){
       d.quickPlanLocalDate<p.startDate||(p.endDate&&d.quickPlanLocalDate>p.endDate)||
       typeof d.date!=="string"||!Number.isFinite(Date.parse(d.date)))fail("Original attribution proof invalid.");
  };
- const seenRows=new Set(),groupKits=new Map(),physical=new Map(),formEvents=new Set();
+ const seenRows=nexusValidateQuickPreparedSessions(snapshot,true),groupKits=new Map(),physical=new Map(),formEvents=new Set();
  const physicalProof=(name,dose,source=undefined,unit=undefined,record=true)=>{
    if(dose.trackingMode!=="backed"||dose.isBlendDose||dose.fromPreparedId!=null||dose.sourceKind!=null||
       !Array.isArray(dose.allocations)||!dose.allocations.length||!Number.isFinite(Number(dose.dose))||Number(dose.dose)<=0)fail("Original physical allocation missing.");
@@ -531,7 +631,7 @@ function nexusDemoQuickRemember(next){
  if(!_demoActive)throw Error("Fictional checkpoint requires DEMO");
  state=next;
  if(_nexusDemoQuickCheckpoint!==null||Object.prototype.hasOwnProperty.call(next,"quickPlans")||
-    (next.nexusQuickComboSessions||[]).length)_nexusDemoQuickCheckpoint=JSON.stringify(next);
+    (next.nexusQuickComboSessions||[]).length||(next.nexusQuickPreparedSessions||[]).length)_nexusDemoQuickCheckpoint=JSON.stringify(next);
  return next;
 }
 function nexusDemoQuickVerifyCurrent(){
@@ -1081,6 +1181,80 @@ async function nexusCommitQuickComboBatch(command){
  const result=await writer.transaction(durable,plan);
  state={...result.next,...transient};_nexusLastSavedSnapshot=writer.expected();return result;
 }
+// Explicit whole-syringe commit: no physical vial mutation at administration
+// or reversal. All participating Quick Protocols require reviewed revisions.
+function nexusPlanQuickPreparedOperation(prior,command){
+ const fail=m=>{throw Error(m)},copy=v=>JSON.parse(JSON.stringify(v)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const journal=nexusQuickPreparedLedger(prior);
+ nexusValidateQuickPreparedSessions(prior);
+ if(!command||typeof command.id!=="string"||!command.id||journal.some(e=>e.id===command.id)||!["administer","undo"].includes(command.operation)||!Array.isArray(command.members))fail("Explicit prepared operation required");
+ const raw=Number(prior.settings?.dayRolloverHour),rollover=raw>0&&raw<=12?raw:0,asOf=shiftedDayKey(new Date(),rollover);
+ const exact=(values,id)=>{const matches=(values||[]).filter(v=>String(v.id)===String(id));if(matches.length!==1)fail("Unique exact prepared record required");return matches[0];};
+ const checkIntent=(name,intent)=>{
+   const p=prior.quickPlans?.find(p=>p.id===intent?.planId);
+   if(!p||p.compoundKey!==name||p.status!=="active"||p.revision!==intent.expectedRevision||Object.keys(intent).some(k=>!["planId","expectedRevision"].includes(k)))fail("Active matching Quick Protocol revision required");
+   return p;
+ };
+ let next=copy(prior);
+ if(command.operation==="undo"){
+   if(Object.keys(command).some(k=>!["id","operation","sessionId","members"].includes(k)))fail("Unexpected reversal fields");
+   const original=journal.find(e=>e.kind==="session"&&e.id===command.sessionId);
+   if(!original||original.day!==asOf||journal.some(e=>e.kind==="undo"&&e.reverses===original.id)||command.members.length!==original.members.length)fail("Whole original current-day prepared session required");
+   const pd=exact(next.preparedDoses,original.preparedId);
+   if(!same(pd,original.after))fail("Prepared source changed");
+   for(const s of original.sources)if(!same(exact(prior.supplies,s.id),s.kit))fail("Original source changed; no stock or history was modified");
+   for(const m of original.members){
+     const request=command.members.filter(x=>x.name===m.name);
+     if(request.length!==1||!same(request[0].expectedDose,m.dose)||checkIntent(m.name,request[0].intent).id!==m.dose.quickPlanId)fail("Review every original member");
+     const r=next[m.bucket][m.name],d=exact(r.doses,m.dose.id);
+     if(!same(d,m.dose))fail("Prepared member changed");
+     r.doses=r.doses.filter(x=>String(x.id)!==String(d.id));
+   }
+   next.preparedDoses=next.preparedDoses.map(p=>String(p.id)===String(pd.id)?copy(original.before):p);
+   next.nexusQuickPreparedSessions=[...journal,{kind:"undo",id:command.id,reverses:original.id,day:asOf}];
+ }else{
+   if(Object.keys(command).some(k=>!["id","operation","preparedId","expectedPrepared","date","method","site","members"].includes(k))||
+      !Number.isFinite(Date.parse(command.date))||shiftedDayKey(command.date,rollover)!==asOf||
+      !["SubQ","IM"].includes(command.method)||!nexusAdminSites(command.method).includes(command.site))fail("Current-day prepared administration and reviewed site required");
+   const pd=exact(prior.preparedDoses,command.preparedId);
+   if(!same(pd,command.expectedPrepared)||Date.parse(command.date)<Date.parse(pd.createdAt)||nexusQuickPreparedRows(prior).some(r=>String(r.dose.fromPreparedId)===String(pd.id)))fail("Prepared record changed or already administered");
+   const proof=nexusQuickPreparedProof(prior,pd);
+   if(command.members.length!==proof.parts.length||new Set(command.members.map(x=>String(x.doseId))).size!==proof.parts.length)fail("Review exactly one dose per prepared component");
+   const usedIds=new Set([...nexusQuickPreparedRows(prior).map(r=>String(r.dose.id)),...journal.filter(e=>e.kind==="session").flatMap(e=>e.members.map(m=>String(m.dose.id)))]);
+   const members=[];
+   for(const part of proof.parts){
+     const request=command.members.filter(x=>x.name===part.compoundName);
+     if(request.length!==1)fail("Review every prepared component");
+     const {name,doseId,intent}=request[0];
+     if(doseId==null||usedIds.has(String(doseId))||Object.keys(request[0]).some(k=>!["name","doseId","intent"].includes(k)))fail("Fresh reviewed member identity required");
+     checkIntent(name,intent);
+     const builtin=!!PEPTIDES[name],bucket=builtin?"peptides":"customPeptides";
+     const dose={id:doseId,date:command.date,dose:part.amount,method:command.method,site:command.site,symptoms:[],notes:"",escalation:false,kitId:null,trackingMode:"backed",allocations:copy(part.allocations),fromPreparedId:pd.id,syringeId:pd.id,preparedSessionId:command.id};
+     const r=nexusPlanQuickAwareDose(next,name,builtin,dose,false,intent,staged=>{
+       staged[bucket][name].doses.push(dose);return {next:staged};
+     });
+     next=r.next;members.push({bucket,name,dose:r.dose});
+   }
+   const after={...pd,remainingCount:0,status:"administered",administeredAt:command.date};
+   next.preparedDoses=next.preparedDoses.map(p=>String(p.id)===String(pd.id)?after:p);
+   next.nexusQuickPreparedSessions=[...journal,copy({kind:"session",id:command.id,preparedId:pd.id,date:command.date,day:asOf,before:pd,after,members,sources:proof.sources})];
+ }
+ if(!same(next.supplies,prior.supplies)||!same(next.formulationStocks,prior.formulationStocks))fail("Prepared administration must not move physical stock");
+ nexusValidateQuickPreparedSessions(next);
+ return {next,operation:command.operation};
+}
+async function nexusCommitQuickPreparedOperation(command){
+ const captured=JSON.parse(JSON.stringify(command)),plan=prior=>nexusPlanQuickPreparedOperation(prior,captured);
+ if(_demoActive){nexusDemoQuickVerifyCurrent();const result=plan(state);nexusDemoQuickRemember(result.next);return result;}
+ const writer=nexusWriter(),raw=writer.expected();
+ if(typeof raw!=="string")throw Error("Verified saved state unavailable");
+ const durable=JSON.parse(raw),persistent=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!k.startsWith("_")));
+ if(JSON.stringify(persistent(state))!==JSON.stringify(persistent(durable)))throw Error("Unsaved persistent changes pending");
+ const transient=Object.fromEntries(Object.entries(state).filter(([k])=>k.startsWith("_")));
+ const result=await writer.transaction(durable,plan);
+ state={...result.next,...transient};_nexusLastSavedSnapshot=writer.expected();return result;
+}
+
 // Explicit internal Quick Protocol formulation use. Reuse the existing
 // capsule/nasal arithmetic and exact-source ledger, never infer a route.
 function nexusPlanQuickFormulationOperation(prior,kind,operation,intent){

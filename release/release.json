@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.16",
+  "version": "v0.9.27-beta.8-dev.17",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -139,14 +139,21 @@
       "detail": "Validate original physical, grouped blend and formulation source checkpoints, correction history and terminal balances during fresh restore. Read explicit Quick history and prospective fixed days in existing Protocol, Today and Calendar; no automatic activation or dosing instructions.",
       "screen": "Protocol / Today / Calendar / Backup & Restore",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-prepared-syringe",
+      "title": "Review exact prepared syringe attribution and whole-session Undo",
+      "detail": "Explicitly review each active Quick Protocol component of one identified syringe. Preserve original source allocation, no duplicate physical debit, and restore ready count only on validated grouped Undo. Ambiguous multi-syringe batches remain blocked.",
+      "screen": "Log Dose / Prepared Inventory / Protocol History",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Validated source history copied without reconciliation or deductions; unchanged existing storage key. No real records or production stock changes. Read-only lifecycle projection does not affect legacy adherence.",
   "limitations": [
-    "Draft setup and read-only lifecycle/history display. Lifecycle activation and explicit user-facing logging/correction routes remain gated. Current logical day and exact original source required. No automatic transfer or historical repair.",
-    "Fresh exact-source restore accepts internally consistent closed source chains only. Later unrelated source edits, ambiguous sequences or unverifiable provenance still require review; same-current restore preserves exact protected evidence.",
-    "Generic DEMO legacy gateway now verifies a separate in-memory Quick checkpoint. Prepared syringe attribution, all source-specific UI entry, correction routing and final physical-iPhone acceptance remain outstanding.",
-    "Never deploy this development checkpoint. Exact-head CI pending."
+    "Draft setup with read-only lifecycle/history plus reviewed exact prepared session controls for existing active fictional/test plans. Activation and remaining source-aware logging/correction interface are not yet enabled.",
+    "Prepared support only for one exact recorded syringe, every component explicitly attributed to one active plan. No inferred batch allocation, missing vial, partial member, or amount edit. Undo and re-log only after verified exact review.",
+    "Fresh exact-source restore accepts internally consistent closed source chains only. Later unrelated source edits, ambiguous sequences or unverifiable provenance still require review.",
+    "Never deploy this development checkpoint. Exact-head CI and final physical acceptance pending."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

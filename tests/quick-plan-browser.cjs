@@ -189,7 +189,7 @@ async function removeShortcut(page){
     }
     await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
     const sample=await page.evaluate(async()=>{
-      const names=nexusQuickPlanCatalogue().filter(n=>!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
+      const names=nexusQuickPlanCatalogue().filter(n=>["mg","mcg"].includes(cfg(n).unit)&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
       const day=localDate(),compound=names[0],fixed=names[1],prn=names[2];
       const snapshot=JSON.stringify([state.protocols,state.supplies,state.dailyLogs]);
       for(const [id,name,type,details] of [["qp-reader-flex",compound,"flexible",{weeklyTarget:2}],["qp-reader-fixed",fixed,"fixed",{weekdays:[new Date(day+"T12:00").getDay()]}],["qp-reader-prn",prn,"as_needed",{}]]){
@@ -229,6 +229,40 @@ async function removeShortcut(page){
     await page.evaluate(async()=>{await nexusCommitQuickLifecycleChange({kind:"end",planId:"qp-reader-flex",expectedRevision:2});await nexusCommitQuickLifecycleChange({kind:"archive",planId:"qp-reader-flex",expectedRevision:3});renderBody();});
     const archive=page.locator('.nx-quick-plans .nexus-protocol-archive');await archive.locator('summary').first().click();
     assert.match(await archive.innerText(),/qp-reader-flex/);
+
+    // Fictional exact prepared record with an active Quick plan; real review,
+    // confirm and grouped Undo controls (not automatic attribution).
+    const prepared=await page.evaluate(()=>{
+      const p=state.quickPlans.find(p=>p.id==="qp-reader-prn"),unit=cfg(p.compoundKey).unit;
+      if(!["mg","mcg"].includes(unit))throw Error("Fixture needs a mass unit");
+      const amount=unit==="mcg"?1000:1,kit={id:987654321,name:p.compoundKey,activeKit:true,preparationMethod:"Injectable",vials:[{id:987654322,status:"open",remainingMg:3,vialMg:4}]};
+      const pd={id:987654323,count:1,remainingCount:1,status:"prepared",createdAt:localDatetime(),components:[{compoundName:p.compoundKey,amount,unit,allocations:[{kitId:kit.id,vialId:kit.vials[0].id,amount}]}]};
+      nexusDemoQuickRemember({...state,supplies:[...state.supplies,kit],preparedDoses:[...(state.preparedDoses||[]),pd]});
+      const stock=JSON.stringify(state.supplies);administerSyringeModal(pd);return {id:pd.id,stock};
+    });
+    const review=page.locator("#nx-quick-prepared-review"),confirm=review.locator("#nx-quick-prepared-confirm");
+    await review.waitFor();assert.ok(await confirm.isDisabled());
+    await review.locator(".nx-quick-prepared-member").check();
+    await review.locator("#nx-quick-prepared-method").selectOption("SubQ");
+    await review.locator("#nx-quick-prepared-site").selectOption("Abdomen — mid-right");
+    assert.ok(await confirm.isEnabled());assert.ok((await confirm.boundingBox()).height>=44);
+    assert.ok(await review.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    await capture("prepared-review");
+    await confirm.click();
+    await page.waitForFunction(id=>state.preparedDoses.find(p=>p.id===id).remainingCount===0,prepared.id);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),prepared.stock);
+    await protocols(page);
+    const preparedCard=page.locator(".nx-quick-lifecycle").filter({hasText:"qp-reader-prn"});
+    await preparedCard.locator("summary").click();
+    await preparedCard.locator(".nx-quick-prepared-undo").click();
+    await page.locator("#ca-cancel").click();
+    assert.equal(await page.evaluate(id=>state.preparedDoses.find(p=>p.id===id).remainingCount,prepared.id),0);
+    await preparedCard.locator(".nx-quick-prepared-undo").click();
+    await page.locator("#ca-ok").click();
+    await page.waitForFunction(id=>state.preparedDoses.find(p=>p.id===id).remainingCount===1,prepared.id);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),prepared.stock);
+    assert.equal(await page.evaluate(()=>state.nexusQuickPreparedSessions.at(-1).kind),"undo");
+    console.log("PASS actual prepared syringe review and grouped Undo",name,width,theme);
     assert.deepEqual(errors,[]);console.log('PASS actual Quick Protocol read projection',name,width,theme);
     assert.deepEqual(errors,[]);console.log('PASS',name,width,theme);
    }finally{await page.close();}

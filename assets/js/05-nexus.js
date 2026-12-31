@@ -2190,6 +2190,11 @@ function doseModal(name, existing, occTime, formChoice) {
       showErrorBanner("Enter a valid amount greater than zero before confirming. Nothing was saved.");
       return;
     }
+    // Explicitly reviewed Quick syringe route; no legacy decrement or source inference.
+    if(!isEdit&&!isUntracked&&selectedSource!=="fresh"){
+      const pd=(state.preparedDoses||[]).find(p=>String(p.id)===String(selectedSource));
+      if(pd&&nexusQuickPreparedRequiresReview(pd)){closeModal();nexusQuickPreparedReviewModal(pd);return;}
+    }
     // Explicit dose-only mode: no source selection, no physical/prepared stock mutations.
     if(isUntracked||editingUntracked){
       const tgt=(PEPTIDES[name]?state.peptides:state.customPeptides);
@@ -2725,7 +2730,66 @@ function prepareMixedSyringeModal(draftComponents) {
 // and a syringeId linking them together for history display, but they're genuinely
 // separate dose records so each compound's own protocol history, adherence, and Nexus
 // Chat answers see it as taken, correctly, on its own timeline.
+function nexusQuickPreparedRequiresReview(pd){
+ const names=getSyringeComponents(pd).map(c=>c.compoundName);
+ return (state.quickPlans||[]).some(p=>["planned","active","paused"].includes(p.status)&&names.includes(p.compoundKey))||
+   nexusQuickPreparedLedger(state).some(e=>e.kind==="session"&&String(e.preparedId)===String(pd.id));
+}
+function nexusQuickPreparedReviewModal(pd){
+ let proof,plans;
+ try{
+   proof=nexusQuickPreparedProof(state,pd);
+   plans=proof.parts.map(c=>{
+     const matches=(state.quickPlans||[]).filter(p=>p.compoundKey===c.compoundName&&p.status==="active");
+     if(matches.length!==1)throw Error("Each component needs one active Quick Protocol for this reviewed syringe. Nothing has been recorded.");
+     return matches[0];
+   });
+ }catch(error){showErrorBanner(error.message);return;}
+ const expectedPrepared=JSON.parse(JSON.stringify(pd)),expectedPlans=plans.map(p=>({planId:p.id,expectedRevision:p.revision}));
+ const m=openModal(`<section id="nx-quick-prepared-review"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Review prepared syringe</h2></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div>
+ <p class="hint">This syringe was already deducted from inventory at preparation. Confirm the recorded contents and the associated protocols.</p>
+ <div class="nx-quick-field">
+ ${proof.parts.map((c,i)=>`<label class="nx-kit-type-choice nx-quick-radio"><input type="checkbox" class="nx-quick-prepared-member" aria-label="Confirm ${esc(c.compoundName)} attribution"><span><strong>${esc(c.compoundName)} · ${esc(c.amount)} ${esc(c.unit)}</strong><span style="display:block">${esc(plans[i].name||plans[i].compoundKey)}</span></span></label>`).join("")}
+ <label class="field-label" for="nx-quick-prepared-date">Date &amp; time</label><input id="nx-quick-prepared-date" type="datetime-local" class="inp" value="${esc(localDatetime())}">
+ <label class="field-label" for="nx-quick-prepared-method">Method</label><select id="nx-quick-prepared-method" class="inp"><option value="">Choose method</option><option value="SubQ">Subcutaneous</option><option value="IM">Intramuscular</option></select>
+ <label class="field-label" for="nx-quick-prepared-site">Site</label><select id="nx-quick-prepared-site" class="inp"><option value="">Choose site</option></select>
+ <p id="nx-quick-prepared-error" role="alert" class="hint" hidden></p></div>
+ <div class="nx-unified-footer"><button id="nx-quick-prepared-confirm" class="btn-primary" type="button" disabled>Confirm administered</button></div></section>`,"#A78BFA");
+ m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");
+ const q=id=>m.querySelector(id),button=q("#nx-quick-prepared-confirm"),method=q("#nx-quick-prepared-method"),site=q("#nx-quick-prepared-site"),err=q("#nx-quick-prepared-error");
+ const ready=()=>[...m.querySelectorAll(".nx-quick-prepared-member")].every(x=>x.checked)&&!!method.value&&!!site.value&&!!q("#nx-quick-prepared-date").value;
+ const refresh=()=>{button.disabled=!ready();err.hidden=true;};
+ m.querySelectorAll("input,select").forEach(x=>x.addEventListener("change",refresh));
+ method.addEventListener("change",()=>{site.innerHTML='<option value="">Choose site</option>'+nexusAdminSites(method.value).map(x=>'<option value="'+esc(x)+'">'+esc(nexusAdminSiteLabel(x))+'</option>').join("");refresh();});
+ q("#x").onclick=closeModal;
+ button.onclick=async()=>{
+   if(button.disabled||!ready())return;button.disabled=true;
+   const id="prepared-session-"+String(uid());
+   try{
+     await nexusCommitQuickPreparedOperation({id,operation:"administer",preparedId:pd.id,expectedPrepared,date:q("#nx-quick-prepared-date").value,method:method.value,site:site.value,members:proof.parts.map((c,i)=>({name:c.compoundName,doseId:uid(),intent:expectedPlans[i]}))});
+     closeModal();render();
+     showUndoToast("Prepared syringe recorded · Undo",()=>nexusQuickPreparedUndoReview(id));
+   }catch(error){err.textContent=error.message;err.hidden=false;button.disabled=!ready();}
+ };
+}
+function nexusQuickPreparedUndoReview(id){
+ try{
+   const e=nexusQuickPreparedLedger(state).find(x=>x.kind==="session"&&x.id===id);
+   if(!e)throw Error("Original prepared session is missing");
+   const members=e.members.map(m=>{
+     const p=(state.quickPlans||[]).find(x=>x.id===m.dose.quickPlanId);
+     if(!p)throw Error("Original protocol is missing");
+     return {name:m.name,expectedDose:m.dose,intent:{planId:p.id,expectedRevision:p.revision}};
+   });
+   confirmAction("Undo the complete prepared syringe record? All linked doses will be removed and the syringe will be marked ready again. Vial balances will not change.",async()=>{
+     try{await nexusCommitQuickPreparedOperation({id:"prepared-undo-"+String(uid()),operation:"undo",sessionId:id,members});render();}
+     catch(error){showErrorBanner(error.message);}
+   },{confirmLabel:"Undo syringe",cancelLabel:"Cancel"});
+ }catch(error){showErrorBanner(error.message);}
+}
+
 function administerSyringeModal(pd) {
+  if(nexusQuickPreparedRequiresReview(pd)){nexusQuickPreparedReviewModal(pd);return;}
   const components = getSyringeComponents(pd);
   const m = openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
@@ -2814,6 +2878,7 @@ function syringeDetailModal(syringeId) {
 async function nexusUndoLegacyPreparation(id, original) {
   try {
     const reverse = current => {
+      if(typeof nexusQuickPreparedLedger==="function"&&nexusQuickPreparedLedger(current).some(e=>e.kind==="session"&&String(e.preparedId)===String(id)))throw Error("This prepared syringe has protected protocol history. Use its reviewed session controls.");
       const next=JSON.parse(JSON.stringify(current));
       const matches=(next.preparedDoses||[]).filter(p=>String(p.id)===String(id));
       if(matches.length!==1||JSON.stringify(matches[0])!==JSON.stringify(original))

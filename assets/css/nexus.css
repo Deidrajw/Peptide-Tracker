@@ -3121,3 +3121,7 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 .nx-quick-protocol-sheet #nx-quick-error{overflow-wrap:anywhere}
 .nx-quick-plans .nx-quick-card-name{flex:1;min-width:0}
 .nx-quick-plans .nx-quick-edit{min-height:48px}
+
+.nx-quick-protocol-sheet #nx-quick-prepared-review .nx-quick-radio{margin-bottom:8px}
+.nx-quick-protocol-sheet #nx-quick-prepared-review .field-label{margin-top:14px}
+.nx-quick-plans .nx-quick-prepared-undo{min-height:44px;flex:none}

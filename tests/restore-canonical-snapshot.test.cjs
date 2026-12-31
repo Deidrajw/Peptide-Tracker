@@ -17,7 +17,7 @@ const classifierEnd=core.indexOf("function nexusBackedDoseFailureMessage(error){
 assert.ok(classifierBegin>=0&&classifierEnd>classifierBegin,"Real shared storage-error classifier available");
 const classifier=core.slice(classifierBegin,classifierEnd);
 assert.match(handler,/Array\.isArray\(incoming\.supplies\)/,"Stash counts actual supplies");
-const restoreBegin=core.indexOf("function nexusRestoreQuickDrafts(");
+const restoreBegin=core.indexOf("function nexusQuickComboLedger(");
 const restoreEnd=core.indexOf("/* Transitional exclusive CAS",restoreBegin);
 assert.ok(restoreBegin>=0&&restoreEnd>restoreBegin,"Real reviewed restore gateway available");
 const gateway=core.slice(restoreBegin,restoreEnd);

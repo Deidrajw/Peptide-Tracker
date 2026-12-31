@@ -13,7 +13,7 @@ const intent={planId:'qp-a',expectedRevision:2},dose={id:9,date:today+'T12:00',d
 const entry={name:A,builtin:true,dose:{...dose,trackingMode:'backed',method:'SubQ'},method:'SubQ',steps:[{kitId:1,vialId:2,mg:1}],nativeUnit:'mg',expectedMassMg:1};
 function harness(s,{demo=false,quota=false,lock=null,recoveryFail=false}={}){
  let raw=JSON.stringify(s),writes=0,recoveryWrites=0,recoveryReads=0;const recovery=new Map();
- const c=vm.createContext({raw,stateJSON:raw,STORE_KEY:"fictional-store",localStorage:{setItem:(k,v)=>{recoveryWrites++;if(recoveryFail)throw Error("quota");recovery.set(k,v)},getItem:k=>{recoveryReads++;return recovery.get(k)??null}},_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},clearSaveWarningAfterVerifiedWrite:()=>{},renderBody:()=>{},localDatetime:()=>today+"T12:00:00.000Z",read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
+ const c=vm.createContext({raw,stateJSON:raw,STORE_KEY:"fictional-store",localStorage:{setItem:(k,v)=>{recoveryWrites++;if(recoveryFail)throw Error("quota");recovery.set(k,v)},getItem:k=>{recoveryReads++;return recovery.get(k)??null}},_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7,unit:"mg"}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},clearSaveWarningAfterVerifiedWrite:()=>{},renderBody:()=>{},localDatetime:()=>today+"T12:00:00.000Z",read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
  vm.runInContext(`const OriginalDate=Date; Date=class extends OriginalDate {constructor(...a){super(...(a.length?a:['2026-12-30T19:00:00Z']))}static now(){return new OriginalDate('2026-12-30T19:00:00Z').getTime();}};let state=JSON.parse(stateJSON); _nexusLastSavedSnapshot=stateJSON;`,c);
  vm.runInContext(fs.readFileSync('assets/js/nexus-write-coordinator.js','utf8'),c);
  vm.runInContext('const writer=NexusWriteCoordinator.create({read,write,lock,initialSnapshot:raw});function nexusWriter(){return writer;}',c);
@@ -594,6 +594,72 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   for(const x of bad.entries)x.entry.dose.comboAdministration=bad.grouping;
   bad.entries[1].entry.dose.site="Abdomen — mid-right";
   const q=harness(s);await assert.rejects(comboCall(q,bad));assert.equal(q.writes(),0);
+ });
+
+ const preparedFixture=(mixed=false)=>{
+  const s=seed(),a={compoundName:A,amount:1,unit:"mg",allocations:[{kitId:1,vialId:2,amount:1}]};
+  s.supplies[0].vials[0].remainingMg=3;
+  s.preparedDoses=[{id:"prep-one",createdAt:today+"T09:00",count:1,remainingCount:1,status:"prepared",components:[a]}];
+  if(mixed){
+   s.quickPlans.push({...s.quickPlans[0],id:"qp-b",compoundKey:B});
+   s.supplies.push({id:3,name:B,activeKit:true,preparationMethod:"Injectable",vials:[{id:4,status:"open",remainingMg:2,vialMg:4}]});
+   s.preparedDoses[0].components.push({compoundName:B,amount:2,unit:"mg",allocations:[{kitId:3,vialId:4,amount:2}]});
+  }
+  return s;
+ };
+ const preparedCommand=s=>({id:"session-prep-1",operation:"administer",preparedId:"prep-one",expectedPrepared:s.preparedDoses[0],date:today+"T12:00",method:"SubQ",site:"Abdomen — mid-right",members:s.preparedDoses[0].components.map((c,i)=>({name:c.compoundName,doseId:"prep-dose-"+i,intent:{planId:i?"qp-b":"qp-a",expectedRevision:2}}))});
+ const preparedCall=(h,command)=>{h.c.preparedCommandJSON=JSON.stringify(command);return vm.runInContext("nexusCommitQuickPreparedOperation(JSON.parse(preparedCommandJSON))",h.c);};
+ const preparedUndo=s=>({id:"session-prep-undo",operation:"undo",sessionId:"session-prep-1",members:s.nexusQuickPreparedSessions[0].members.map(m=>({name:m.name,expectedDose:m.dose,intent:{planId:m.dose.quickPlanId,expectedRevision:2}}))});
+ await test("prepared single and mixed syringe use exact original allocation without double debit; grouped Undo restores only prepared count",async()=>{
+  for(const mixed of [false,true]){
+   const s=preparedFixture(mixed),h=harness(s),c=preparedCommand(s);
+   await preparedCall(h,c);const logged=h.raw();
+   assert.equal(h.writes(),1);assert.deepEqual(logged.supplies,s.supplies);assert.equal(logged.preparedDoses[0].remainingCount,0);
+   assert.equal(logged.peptides[A].doses[0].quickPlanId,"qp-a");assert.deepEqual(logged.peptides[A].doses[0].allocations,s.preparedDoses[0].components[0].allocations);
+   if(mixed)assert.equal(logged.peptides[B].doses[0].quickPlanId,"qp-b");
+   await assert.rejects(preparedCall(h,c));assert.equal(h.writes(),1);
+   const undo=preparedUndo(logged);await preparedCall(h,undo);const restored=h.raw();
+   assert.deepEqual(restored.supplies,s.supplies);assert.deepEqual(restored.preparedDoses,s.preparedDoses);assert.equal(restored.peptides[A].doses.length,0);
+   if(mixed)assert.equal(restored.peptides[B].doses.length,0);
+   assert.equal(h.writes(),2);await assert.rejects(preparedCall(h,undo));assert.equal(h.writes(),2);
+   const repeat={...c,id:"session-prep-repeat",members:c.members.map(m=>({...m,doseId:m.doseId+"-repeat"}))};
+   await preparedCall(h,repeat);assert.equal(h.writes(),3);assert.deepEqual(h.raw().supplies,s.supplies);
+  }
+ });
+ await test("prepared batch totals, missing vial, partial mixed selection, stale revision and mismatched allocation all reject without writes",async()=>{
+  for(const mutate of [s=>{s.preparedDoses[0].count=2;s.preparedDoses[0].remainingCount=2;},s=>{delete s.preparedDoses[0].components[0].allocations[0].vialId;},s=>{s.preparedDoses[0].components[0].allocations[0].amount=.5;},s=>{s.supplies[0].vials[0].remainingMg=4;}]){
+   const s=preparedFixture(true);mutate(s);const h=harness(s);await assert.rejects(preparedCall(h,preparedCommand(s)));assert.equal(h.writes(),0);assert.deepEqual(h.raw(),s);
+  }
+  for(const mutate of [c=>c.members.pop(),c=>c.members[1].intent.expectedRevision=1,c=>c.expectedPrepared.remainingCount=0]){
+   const s=preparedFixture(true),h=harness(s),c=clone(preparedCommand(s));mutate(c);await assert.rejects(preparedCall(h,c));assert.equal(h.writes(),0);assert.deepEqual(h.raw(),s);
+  }
+ });
+ await test("prepared exact blend ledger stays unchanged and refuses fabricated ledger identity",async()=>{
+  const s=preparedFixture(),k=s.supplies[0];k.isBlend=true;k.doseLog=[{id:"prep-ledger",kind:"prepared",vialId:2,totalMgDrawn:1}];s.preparedDoses[0].components[0].allocations[0].ledgerId="prep-ledger";
+  const h=harness(s);await preparedCall(h,preparedCommand(s));await preparedCall(h,preparedUndo(h.raw()));assert.deepEqual(h.raw().supplies,s.supplies);
+  const bad=clone(s);bad.preparedDoses[0].components[0].allocations[0].ledgerId="missing";const q=harness(bad);await assert.rejects(preparedCall(q,preparedCommand(bad)));assert.equal(q.writes(),0);
+ });
+ await test("prepared grouped Undo blocks changed original stock or partial member history; ordinary prepared edits blocked",async()=>{
+  const s=preparedFixture(true),h=harness(s);await preparedCall(h,preparedCommand(s));const saved=h.raw(),undo=preparedUndo(saved);
+  for(const change of [x=>x.supplies[0].vials[0].remainingMg=2,x=>x.peptides[B].doses[0].notes="modified",x=>x.preparedDoses[0].remainingCount=1]){
+   const changed=clone(saved);change(changed);const q=harness(changed);await assert.rejects(preparedCall(q,undo));assert.equal(q.writes(),0);assert.deepEqual(q.raw(),changed);
+  }
+  h.c.mutatedJSON=JSON.stringify({...saved,preparedDoses:[]});
+  assert.throws(()=>vm.runInContext("nexusPlanOrdinaryTransition(state,JSON.parse(mutatedJSON))",h.c));assert.equal(h.writes(),1);
+ });
+ await test("prepared source fresh restore proof accepts exact saved and reversed states; tamper, quota and competing tab are no-write",async()=>{
+  const s=preparedFixture(true),h=harness(s);await preparedCall(h,preparedCommand(s));const saved=h.raw();
+  h.c.prepProofJSON=JSON.stringify(saved);assert.doesNotThrow(()=>vm.runInContext("nexusValidateFreshQuickSources(JSON.parse(prepProofJSON))",h.c));
+  for(const change of [x=>x.preparedDoses[0].remainingCount=1,x=>x.supplies[0].vials[0].remainingMg=2,x=>delete x.peptides[A].doses[0].allocations]){
+   const bad=clone(saved);change(bad);h.c.prepProofJSON=JSON.stringify(bad);assert.throws(()=>vm.runInContext("nexusValidateFreshQuickSources(JSON.parse(prepProofJSON))",h.c));
+  }
+  await preparedCall(h,preparedUndo(saved));h.c.prepProofJSON=JSON.stringify(h.raw());assert.doesNotThrow(()=>vm.runInContext("nexusValidateFreshQuickSources(JSON.parse(prepProofJSON))",h.c));
+  const quota=harness(s,{quota:true});await assert.rejects(preparedCall(quota,preparedCommand(s)));assert.equal(quota.writes(),0);assert.deepEqual(quota.state(),s);
+  const tab=harness(s),changed=clone(s);changed.dailyLogs.push({id:101});tab.external(changed);await assert.rejects(preparedCall(tab,preparedCommand(s)));assert.equal(tab.writes(),0);assert.deepEqual(tab.raw(),changed);
+ });
+ await test("prepared DEMO uses isolated explicit writer and never writes production storage",async()=>{
+  const s=preparedFixture(),h=harness(s,{demo:true});await preparedCall(h,preparedCommand(s));assert.equal(h.state().preparedDoses[0].remainingCount,0);assert.deepEqual(h.raw(),s);assert.equal(h.writes(),0);
+  await preparedCall(h,preparedUndo(h.state()));assert.deepEqual(h.state().preparedDoses,s.preparedDoses);assert.equal(h.writes(),0);
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
 })().catch(e=>{console.error(e);process.exitCode=1;});
