@@ -63,3 +63,9 @@ f3e2747a807991d77f4b056dc506082bf9efc0a6: 8/8 exact-head CI; shared writer #5269
 
 ## 2026-12-30 — PR178 release evidence R01/R02/R06/R08/R09/R12/R13
 Candidate 5662cf566879b4baf18a41f8defc6ce9a9473ffe: 9/9 exact CI incl successful scoped WebKit retry #52777786055, 4/4 writer safety, 8/8 pause, 24/24 browser, 80/80 synthetic math, 4/4 fictional loopback. Artifact 18252084149 593 CRC, 28/28 exact sources with standalone/offline parity. User iPhone 10/10 incl VoiceOver at f3e2747a (fictional; no real records). Squash 29efb6060b22772db627b916d2a0e0a231700424 all 23 changed blob hashes match; both hosts independent 28/28; primary #52823370092 artifact 18271600882 16/16. Final generated metadata separately checked. No new physical test or clinical claim.
+
+
+## Issue195 new required cases — R06/R09/R12
+- Native tests/protocol-required-fields.test.cjs: 26/26 PASS (stage/model validation, positive finite amount, rest vs dosing, all phases/schedule overrides, dates, name, Start Now, no input mutation); existing protocol naming unit suite PASS.
+- Main comprehensive browser tools/validate-protocol-design.mjs extended: blank Goal/Template/Stack/Schedule/Duration/Review, correction, zero amount, both save paths no writes, valid draft; paused timing full-width vs active ring geometry and history tab. Existing browser fixture setup changed only to enter newly required data; original assertions retained. Naming and nested DS2 audit fixtures likewise valid.
+- Local Chromium BLOCKED (system wrapper references absent binary); WebKit/physical iPhone/VoiceOver, full CI and protected broad regressions NOT TESTED in this session. Do not mark visual review complete.

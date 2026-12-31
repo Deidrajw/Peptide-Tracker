@@ -7,3 +7,8 @@ Updated 2026-12-30 | Development OS 2.0 adopted; v0.9.27-beta.7.3 application pu
 - No migration, automatic repair, user record writes, hosting changes or preview promotion. Only approved PR178 released. PR184 `c8200ecd146813f43d93dee01fc7ae2754e49f0e` untouched; original archives preserved. PR175 beta.7.2 retained in canonical publication history.
 
 **One next action:** verify final publication-only metadata parity and CI, then resume PR184 Quick Plans on actual published main, reconcile ledger and runtime overlap, qualify ownership/activation/attribution/lifecycle independently. No other merge or deploy without explicit approval.
+
+
+## 2026-12-30 — Issue195 isolated bug candidate
+Main refreshed 4c1e0fceaac305d8cbdfd7845436b1fc9a78f127, v0.9.27-beta.7.3; final publication parity workflow #52823801191 SUCCESS, comprehensive #52823801146 FAILURE (see #192; do not waive). No fresh independent HTTP byte check this session. Branch fix/issue-195-protocol-validation-timing, pending v0.9.27-beta.7.4-dev.1. Issue #195: required full-builder stage/final save and Start Now validation, ringless Today facts grid. PR184 f3780555 overlaps JS11/12/CSS but compared relevant JS11 and hybrid CSS hunks: separate Quick Protocol additions/styles; do not alter that branch. PR194 governance-only remains separate. 26/26 native structural cases and existing naming suite pass; browser matrix local BLOCKED (Chromium executable absent); fresh CI and device acceptance required. No data migration, release or deployment.
+**Issue195 next action:** inspect exact-head CI, resolve failures, verify full-app packages and design captures before physical iPhone acceptance. PR184 retains its independent priority.

@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+execFileSync(process.execPath,['--test','tests/protocol-required-fields.test.cjs'],{stdio:'inherit'});
 import {chromium} from 'playwright';
 
 const VERSION=JSON.parse(fs.readFileSync('release/release.json','utf8')).version;
@@ -281,6 +283,7 @@ try{
         const weeksModel=document.querySelector(".pb-duration-mode[data-mode=weeks]")?.getAttribute("aria-pressed")==="true";
         document.querySelector(".pb-duration-mode[data-mode=date]")?.click();
         const restoredEnd=document.querySelector(".pb-phase-end")?.value==="2027-01-01";
+        const amount=document.querySelector(".pb-phdose");amount.value="1";amount.dispatchEvent(new Event("input",{bubbles:true}));
         document.querySelector("#pb-next")?.click();
         const reviewExact=document.querySelector(".nx-phase-review-end")?.textContent.includes("2027-01-01")===true;
         document.querySelector("#pb-save-draft")?.click();
@@ -392,9 +395,67 @@ try{
     check(/0\s*of\s*2/.test(extended.rest),"Rest-phase occurrence unexpectedly counted: "+JSON.stringify(extended));
     check(extended.unchanged,"Rendering Today mutated protocol or dosing records");
 
+    // Issue195: use real builder controls; rejected actions must not write.
+    const validation=await page.evaluate(async()=>{
+      const oldState=state,oldCommit=nexusCommitCurrentState;
+      try{
+        state=JSON.parse(JSON.stringify(state));let writes=0;
+        nexusCommitCurrentState=async()=>{writes++;return true;};
+        const before=JSON.stringify(state.protocols);
+        const click=sel=>document.querySelector(sel)?.click();
+        const input=(sel,value)=>{const el=document.querySelector(sel);el.value=value;el.dispatchEvent(new Event("input",{bubbles:true}));};
+        const at=n=>document.querySelector("#proto-builder-count")?.textContent===n;
+        const error=()=>!document.querySelector("#pb-step-error")?.hidden&&!!document.querySelector("#pb-step-error")?.textContent;
+        protocolBuilderModal();click("#pb-next");const goal=at("1/6")&&error();
+        click('.pb-goal[data-id="custom"]');const correctedGoal=document.querySelector("#pb-step-error")?.hidden;
+        click("#pb-next");click("#pb-next");const template=at("2/6")&&error();
+        click('.pb-tmpl[data-id="custom"]');click("#pb-next");click("#pb-next");const stack=at("3/6")&&error();
+        click(".pb-cadd");click("#pb-next");
+        input("#pb-start","");click("#pb-next");const schedule=at("4/6")&&error();
+        input("#pb-start",localDate());click("#pb-next");click("#pb-next");const amount=at("5/6")&&error();
+        input(".pb-phdose","0");click("#pb-next");const zero=at("5/6")&&error();
+        input(".pb-phdose","1");const correctedAmount=document.querySelector("#pb-step-error")?.hidden;
+        click("#pb-next");click("#pb-save-draft");const draftName=at("6/6")&&error();click("#pb-activate");
+        const activationName=at("6/6")&&error();
+        const unwritten=writes===0&&JSON.stringify(state.protocols)===before;
+        input("#pb-name","Fictional validation QA");click("#pb-save-draft");await new Promise(r=>setTimeout(r,30));
+        const saved=writes===1&&state.protocols.some(p=>p.name==="Fictional validation QA"&&p.status==="draft"&&p.compounds.length===1);
+        return {goal,correctedGoal,template,stack,schedule,amount,zero,correctedAmount,draftName,activationName,unwritten,saved};
+      }finally{nexusCommitCurrentState=oldCommit;state=oldState;closeModal();renderBody();}
+    });
+    check(Object.values(validation).every(Boolean),"Issue195 required step and save barriers: "+JSON.stringify(validation));
+    const timing=await page.evaluate(()=>{
+      const old=state,oldTab=tab;
+      try{
+        state=JSON.parse(JSON.stringify(state));tab="home";renderBody();
+        const name=Object.keys(PEPTIDES)[0],today=localDate();
+        const data={status:"active",doses:[{date:today+"T08:00:00",dose:"1"}],scheduleDays:7,dosesPerDay:1,times:["08:00"]};
+        state.peptides[name]=data;
+        state.protocols=[{id:"fictional-paused",status:"paused",pausedAt:today,startDate:addDays(today,-14),compounds:[{name}]}];
+        const host=document.querySelector(".nexus-screen-home");
+        if(!host)return {host:false};
+        const wrapper=document.createElement("div");host.appendChild(wrapper);
+        const measure=()=>{const r=wrapper.querySelector(".nx-compound-timing-row"),d=wrapper.querySelector(".nx-compound-timing-details"),facts=[...wrapper.querySelectorAll(".nx-expanded-fact")];return {row:r.getBoundingClientRect().width,detail:d.getBoundingClientRect().width,facts:facts.map(f=>({w:f.getBoundingClientRect().width,h:f.getBoundingClientRect().height})),ringless:r.classList.contains("nx-compound-timing-row--ringless")};};
+        wrapper.innerHTML=peptideCardHTML(name,data,{showCollapseChevron:true});
+        const paused=measure();
+        const noNext=wrapper.querySelectorAll(".nx-expanded-fact-value")[1]?.textContent.trim()==="—";
+        const history=!!wrapper.querySelector(".nx-info-history");
+        state.protocols=[];wrapper.innerHTML=peptideCardHTML(name,data,{showCollapseChevron:true});
+        const active=measure();
+        wrapper.remove();
+        return {paused:paused.ringless&&paused.detail>=paused.row-2&&paused.facts.every(f=>f.w>=100&&f.h<100),noNext,history,active:!active.ringless&&active.detail<active.row};
+      }finally{state=old;tab=oldTab;renderBody();}
+    });
+    check(Object.values(timing).every(Boolean),"Issue195 ringless and active timing geometry: "+JSON.stringify(timing));
+
     // Wizard parity and tap geometry in both themes/widths.
     await page.evaluate(()=>protocolBuilderModal());
-    for(let k=0;k<3;k++) await page.locator("#pb-next").click();
+    await page.locator('.pb-goal[data-id="custom"]').click();
+    await page.locator("#pb-next").click();
+    await page.locator('.pb-tmpl[data-id="custom"]').click();
+    await page.locator("#pb-next").click();
+    await page.locator(".pb-cadd").first().click();
+    await page.locator("#pb-next").click();
     check((await page.locator("#proto-builder-count").innerText()).trim()==="4/6","Protocol Schedule step not reached");
     check(await page.locator("#pb-start").count()===1,"Protocol start date control missing");
     check((await page.locator("#pb-next").innerText()).trim()==="Continue","Protocol wizard action differs from Continue");
@@ -498,7 +559,9 @@ try{
     await page.evaluate(()=>protocolBuilderModal());
     check((await page.locator('#proto-builder-count').textContent()).trim()==='1/6','New Protocol opens at 1/6');
     await page.locator('#proto-builder-body #pb-next').count(); // Back/Next live in footer.
+    await page.locator('.pb-goal[data-id="custom"]').click();
     await page.locator('#pb-next').click();
+    await page.locator('.pb-tmpl[data-id="custom"]').click();
     await page.locator('#pb-next').click();
     const head=(await page.locator('#proto-builder-count').textContent()).trim();
     check(head==='3/6','Progress counter does not follow Stack: '+head);

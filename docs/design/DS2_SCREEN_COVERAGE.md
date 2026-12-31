@@ -489,3 +489,7 @@ User identified inconsistent shading on Stash Add, wizard Continue, Save reactio
 | Remaining user-reported 16-point DS2 corrections | Incomplete | Reconcile individual screenshot items before sign-off; do not count CSS-only work as completion |
 | Full-app isolated DEMO and exact-source LIVE ZIP | Not verified for current head | Regenerate and inspect before release |
 | P0 writer and LIVE nasal safety gates | BLOCKING / OFF | No merge or deploy |
+
+
+## Issue195 — DS2 reuse and review pending
+Full builder uses existing .nx-pb-inline-error alert styling and established Continue/Back/Save/Activate controls. Timing card reuses its existing two fact tiles; ringless layout spans whole available width, no new component or token. 320/390 light/dark browser matrix added; actual visual captures and accessibility review pending because local browser binary missing. No new design pattern or exception.

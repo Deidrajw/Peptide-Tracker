@@ -356,7 +356,7 @@ function wireBody() {
   document.querySelectorAll(".proto-finish-setup").forEach(b=>b.onclick=()=>{const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));if(p)protocolBuilderModal(p);});
   const canStartProtocolNow=p=>{
     if(!p||!["draft","planned","active","in_progress"].includes(p.status)||p.nexusStartedAt)return false;
-    if(!(p.compounds||[]).length||!p.compounds.every(c=>(c.phases||[]).some(ph=>ph.type!=="rest"&&Number(ph.dose)>0)))return false;
+    if(!nexusProtocolReadyForStart(p))return false;
     // A prior compound dose does not start this new protocol. Never redate a
     // protocol with a dose on/after its own planned start.
     return p.compounds.every(c=>{

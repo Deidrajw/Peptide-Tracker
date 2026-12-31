@@ -4671,3 +4671,8 @@ html body,html body #app,html body #app :is(button,input,textarea,select){
 @media(max-width:350px){
   .modal.nx-combo-dose-modal .nx-combo-header .nx-dose-title{font-size:21px}
 }
+
+/* Issue195: the timing grid has no ring column when there is no countdown. */
+.nexus-screen-home .nx-hybrid-expanded-compound .nx-compound-timing-row.nx-compound-timing-row--ringless{
+ grid-template-columns:minmax(0,1fr)!important;
+}

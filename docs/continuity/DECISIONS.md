@@ -49,3 +49,7 @@ Original PR178 decisions preserved exactly in [archive](archive/2026-12-30-pr178
 
 ## 2026-12-30 — Explicit PR178-only release approval
 User explicitly approved merging PR178 only and deploying beta.7.3 subject to final safety checks and independent primary/secondary source parity. Exact versioned candidate 5662cf566879b4baf18a41f8defc6ce9a9473ffe, user-reported fictional 10/10 physical acceptance, sole squash 29efb6060b22772db627b916d2a0e0a231700424; both hosts independently verified 28/28. No new product behaviour beyond accepted pause fix, migration, real-record writes, preview promotion, or PR184 changes. No other merge or deploy approval.
+
+
+## 2026-12-30 — Issue195 scoped validation and layout correction
+Owner requested barriers on incomplete protocol creation and paused Today card layout repair, no merge/deploy. Engineering interpretation: explicit Goal and Template (Custom/from scratch valid), nonempty Stack/route, valid visible schedule and positive finite amount per dosing phase, duration/date, name required before draft/activate; optional notes/linked goal, rest phases need no amount, valid visible existing defaults may be accepted. Existing edits/renewals do not require revisiting absent goal/template. No automatic historical cleanup; old incomplete draft can be repaired explicitly. Reuse established DS2 inline alert and timing fact grid; no redesign. No clinical validation.

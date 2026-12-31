@@ -48,3 +48,6 @@ Main d81ab927 final metadata 4/4 CI. PR178 f3e2747a 8/8 CI and [10/10 user-repor
 
 ## 2026-12-30 — PR178 approved release
 Only PR178 squash merged 29efb6060b22772db627b916d2a0e0a231700424 from 5662cf56, v0.9.27-beta.7.3; 9/9 candidate CI, 10/10 scoped user physical, independent both-host 28/28. Final generated metadata parity separate. PR184 c8200ecd untouched; next resume Quick Plans on actual published main, reconcile prior ledger and JS11/12 overlap before qualification. No authority to merge/deploy other drafts.
+
+## 2026-12-30 — Issue195 scoped bug workstream
+[Issue #195](https://github.com/Deidrajw/Peptide-Tracker/issues/195), branch fix/issue-195-protocol-validation-timing from main 4c1e0fce. Full-builder validation and Today ringless timing grid, candidate beta.7.4-dev.1. Related PR178 (published pause semantics), PR184 f3780555 (Quick Protocol separate; inspected JS11 and CSS hunk differences, no modifications to peer), PR194 governance-only; #192 artifact-rerun defect separate. Reconcile overlap and pending publication metadata before any authorized integration. No production release or auto-merge. Next exact-head CI and physical acceptance. Project board membership not verified.

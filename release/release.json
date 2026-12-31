@@ -1,46 +1,37 @@
 {
-  "version": "v0.9.27-beta.7.3",
+  "version": "v0.9.27-beta.7.4-dev.1",
   "channel": "beta",
   "publication": {
-    "status": "published",
-    "publishedAt": "2026-12-30T19:27:21.651Z",
-    "commit": "29efb6060b22772db627b916d2a0e0a231700424",
+    "status": "pending",
+    "publishedAt": null,
+    "commit": null,
     "webUrl": "https://nexuspeplog.pages.dev/"
   },
   "source": {
-    "baselineMainCommit": "d81ab927f65afc90ab93753bbaa066b746d19466",
-    "pullRequest": 178,
-    "mergedAppCommit": "29efb6060b22772db627b916d2a0e0a231700424"
+    "baselineMainCommit": "4c1e0fceaac305d8cbdfd7845436b1fc9a78f127",
+    "pullRequest": null,
+    "mergedAppCommit": null
   },
-  "headline": "More reliable protocol pauses and resumes",
+  "headline": "Protocol setup and Today card corrections",
   "changes": [
     {
-      "key": "verified-protocol-pause",
-      "title": "Pause and resume with verified saves",
-      "detail": "Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.",
-      "screen": "Protocols",
+      "key": "protocol-required-fields",
+      "title": "Required protocol details",
+      "detail": "Steps and final save check required selections, schedule, phase amounts and name before committing.",
+      "screen": "Protocol Builder",
       "kind": "safety"
     },
     {
-      "key": "independent-pause-isolation",
-      "title": "Keep independently paused protocols paused",
-      "detail": "Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.",
-      "screen": "Protocols",
-      "kind": "safety"
-    },
-    {
-      "key": "pause-history-protection",
-      "title": "Preserve your history during protocol changes",
-      "detail": "Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.",
-      "screen": "Protocols / Today / Calendar",
-      "kind": "safety"
+      "key": "ringless-timing-layout",
+      "title": "Readable paused compound cards",
+      "detail": "Last and next timing facts fill the card when no countdown appears.",
+      "screen": "Today",
+      "kind": "ux"
     }
   ],
-  "dataImpact": "No storage key or schema migration, automatic correction, change to dosage calculations or inventory deductions. Explicit verified pause/resume actions update only eligible protocol lifecycle records and linked pause history. Fictional isolated DEMO does not write or sync live data.",
+  "dataImpact": "No migration, historical repair, storage key change or automatic record edits. Existing writer and pause lifecycle unchanged. Fictional demo isolated.",
   "limitations": [
-    "Versioned candidate 5662cf56 passed 9/9 workflows, 8/8 dedicated pause browser scenarios, 24/24 comprehensive browser scripts, 80/80 synthetic math, 4/4 fictional loopback. User-reported physical iPhone 10/10 including VoiceOver at unchanged accepted functional source f3e2747a; no real records tested. Synthetic tests are not clinical certification.",
-    "PR178 app merge 29efb606 verified primary Cloudflare and secondary GitHub Pages 28/28 application source parity. Dedicated primary parity #52823370092 16/16; final generated publication metadata parity tracked separately.",
-    "PR184 Quick Plans remains separate."
+    "Unmerged development candidate; exact-head CI and physical iPhone acceptance required. No clinical validation."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

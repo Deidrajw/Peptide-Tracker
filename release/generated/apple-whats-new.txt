@@ -1,4 +1,3 @@
-More reliable protocol pauses and resumes
-- Pause and resume with verified saves: Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.
-- Keep independently paused protocols paused: Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.
-- Preserve your history during protocol changes: Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.
+Protocol setup and Today card corrections
+- Required protocol details: Steps and final save check required selections, schedule, phase amounts and name before committing.
+- Readable paused compound cards: Last and next timing facts fill the card when no countdown appears.
