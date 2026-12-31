@@ -1,14 +1,14 @@
 {
-  "version": "v0.9.27-beta.8-dev.1",
+  "version": "v0.9.27-beta.8-dev.2",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
-  "title": "Quick Plans draft setup candidate",
+  "title": "Quick Protocol draft setup candidate",
   "changes": [
     {
       "key": "quick-plan-drafts",
-      "title": "Create a lightweight Quick Plan draft",
-      "detail": "Choose a compound, fixed days, flexible weekly tracking or as-needed tracking, and review a draft without creating a schedule.",
+      "title": "Create a lightweight Quick Protocol draft",
+      "detail": "Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.",
       "screen": "Protocol",
       "kind": "ux"
     }
@@ -16,7 +16,7 @@
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
     "Draft setup only; no activation, Today or Calendar scheduling, log attribution, or lifecycle integration.",
-    "Physical iPhone and browser acceptance pending. Never deploy this development checkpoint."
+    "Fresh automated and physical iPhone acceptance pending. Never deploy this development checkpoint."
   ],
   "history": [
     {

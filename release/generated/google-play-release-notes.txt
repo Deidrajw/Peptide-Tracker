@@ -1,2 +1,2 @@
-Quick Plans draft setup candidate
-- Create a lightweight Quick Plan draft: Choose a compound, fixed days, flexible weekly tracking or as-needed tracking, and review a draft without creating a schedule.
+Quick Protocol draft setup candidate
+- Create a lightweight Quick Protocol draft: Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.

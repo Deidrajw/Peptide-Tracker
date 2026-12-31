@@ -52,3 +52,7 @@ User explicitly approved merging PR178 only and deploying beta.7.3 subject to fi
 
 ## 2026-12-30 — PR184 baseline reconciliation (draft only)
 Preserve fixed, flexible and as-needed distinctions; no clinical defaults, automatic logs/catch-up, competing schedule owners, silent transfer, or historic reattribution. Draft save only via existing scoped verified writer; activation gated pending reverse guards across full/legacy owner paths. Archive old exact branch documents at [archive/2026-12-30-pr184](archive/2026-12-30-pr184/README.md). Fresh CI and separate explicit release approval mandatory.
+
+
+## 2026-12-30 — Quick Protocol discoverability correction (draft only)
+Explicit user approval: rename visible feature to Quick Protocols and use existing Create protocol CTA to choose Quick Protocol / Full Protocol. Keep existing full builder, internal data representation, and scope of draft writer. No approval for release or activation.

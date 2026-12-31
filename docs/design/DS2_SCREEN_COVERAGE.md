@@ -492,3 +492,7 @@ User identified inconsistent shading on Stash Add, wizard Continue, Save reactio
 | Remaining user-reported 16-point DS2 corrections | Incomplete | Reconcile individual screenshot items before sign-off; do not count CSS-only work as completion |
 | Full-app isolated DEMO and exact-source LIVE ZIP | Not verified for current head | Regenerate and inspect before release |
 | P0 writer and LIVE nasal safety gates | BLOCKING / OFF | No merge or deploy |
+
+
+## 2026-12-30 — Quick Protocol entry correction
+User approved the Quick Protocols naming and single Create protocol chooser (Quick Protocol / Full Protocol). Candidate v0.9.27-beta.8-dev.2, draft-only: existing full builder entry preserved, Quick Protocol drafts surfaced directly below CTA, no empty secondary create section, internal quickPlans storage/model/verified writer unchanged. Native model 27/27, scoped persistence 25/25, existing pause persistence PASS; fresh browser suite updated to actual primary navigation and both chooser routes, cancel, minimum targets/no overflow, draft edit and protected snapshots. Local browser blocked by missing executable; exact-head GitHub CI and device acceptance pending. No activation, lifecycle, schedule ownership, attribution or real-data changes. No merge/deploy.

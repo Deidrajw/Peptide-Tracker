@@ -1988,7 +1988,7 @@ function protocolsView() {
   };
 
   const section=(title,color,cards)=>cards.length?`<div class="nexus-protocol-section-label" style="color:${color}">${title} <span style="opacity:.7">${cards.length}</span></div>${cards.map(protoCard).join("")}`:"";
-  return `<h1 class="serif greet">Protocol</h1><button id="new-protocol" class="btn-primary nx-proto-create"><span aria-hidden="true">＋</span> Create protocol</button>${bulkActions}${filterBar}${!visibleProtos.length&&protos.length?`<div class="nx-protocol-empty-filter" role="status" style="padding:20px 10px;text-align:center;color:var(--t4);font-size:12px">No protocols match this status.<br><button type="button" id="nx-protocol-reset-filter" style="min-height:44px;margin-top:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">Show all protocols</button></div>`:""}${!live.length&&!planned.length&&!drafts.length&&!done.length&&!protos.length?`<div style="text-align:center;padding:24px;color:var(--t4);font-size:12px;line-height:1.6">No protocols yet.<br>Build one to connect your goal, inventory, and doses.</div>`:""}${section("LIVE","#7DF9C0",live)}${section("PLANNED","#8AB4FF",planned)}${section("DRAFTS","var(--t4)",drafts)}${done.length?`<details class="nexus-protocol-archive"><summary>Completed & archived (${done.length})</summary>${section("COMPLETED","var(--t5)",done)}</details>`:""}`;
+  return `<h1 class="serif greet">Protocol</h1><button id="new-protocol" class="btn-primary nx-proto-create"><span aria-hidden="true">＋</span> Create protocol</button>${nexusQuickPlanDraftSection()}${bulkActions}${filterBar}${!visibleProtos.length&&protos.length?`<div class="nx-protocol-empty-filter" role="status" style="padding:20px 10px;text-align:center;color:var(--t4);font-size:12px">No protocols match this status.<br><button type="button" id="nx-protocol-reset-filter" style="min-height:44px;margin-top:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">Show all protocols</button></div>`:""}${!live.length&&!planned.length&&!drafts.length&&!done.length&&!protos.length?`<div style="text-align:center;padding:24px;color:var(--t4);font-size:12px;line-height:1.6">No protocols yet.<br>Build one to connect your goal, inventory, and doses.</div>`:""}${section("LIVE","#7DF9C0",live)}${section("PLANNED","#8AB4FF",planned)}${section("DRAFTS","var(--t4)",drafts)}${done.length?`<details class="nexus-protocol-archive"><summary>Completed & archived (${done.length})</summary>${section("COMPLETED","var(--t5)",done)}</details>`:""}`;
 
 }
 
@@ -2597,12 +2597,22 @@ function nexusQuickPlanDraftSection(){
   const list=state.quickPlans;
   const malformed=list!==undefined&&!Array.isArray(list);
   const drafts=Array.isArray(list)?list.filter(p=>p?.status==="draft"):[];
-  return `<section class="nx-quick-plans" aria-label="Quick Plans" style="margin:18px 0 12px">
-    <h2 style="font-size:16px;margin:0 0 8px">Quick Plans</h2>
-    <button type="button" id="nx-quick-new" class="btn-primary" style="min-height:48px;background:var(--surface-2);color:var(--t1);border:1px solid var(--border)">＋ Create Quick Plan</button>
-    ${malformed?'<p role="alert" class="hint">Quick Plan data needs review before editing.</p>':''}
+  if(!drafts.length&&!malformed)return "";
+  return `<section class="nx-quick-plans" aria-label="Quick Protocol drafts" style="margin:12px 0 18px">
+    <h2 style="font-size:16px;margin:0 0 8px">Quick Protocol drafts</h2>
+    ${malformed?'<p role="alert" class="hint">Quick Protocol data needs review before editing.</p>':''}
     ${drafts.map(p=>`<button type="button" class="nx-quick-edit" data-id="${esc(p.id)}" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:12px;margin-top:8px;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--t1)"><span style="min-width:0;overflow-wrap:anywhere"><strong>${esc(p.name||p.compoundKey)}</strong><br><small style="color:var(--t3)">${esc(p.compoundKey)} · ${esc(({fixed:"Fixed days",flexible:"Flexible weekly",as_needed:"As needed"})[p.type]||"Review required")}</small></span><span style="color:var(--t3);white-space:nowrap">Draft ›</span></button>`).join("")}
   </section>`;
+}
+// One discoverable creation entry; existing full-builder and draft writer stay independent.
+function nexusProtocolCreationChooser(){
+  const icon=(path)=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  const chevron=icon('<path d="m9 18 6-6-6-6"/>');
+  const option=(id,label,detail,art)=>`<button type="button" id="${id}" class="nx-protocol-create-choice" style="display:grid;grid-template-columns:28px minmax(0,1fr) 23px;align-items:center;gap:10px;min-height:76px;width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);text-align:left;color:var(--t1)"><span style="color:#A78BFA">${icon(art)}</span><span style="min-width:0;overflow-wrap:anywhere"><strong style="display:block;font-size:15px">${label}</strong><span style="display:block;font-size:12px;color:var(--t3);margin-top:4px;line-height:1.4">${detail}</span></span><span style="color:var(--t3)">${chevron}</span></button>`;
+  const m=openModal(`<section id="nx-protocol-create-menu" style="display:grid;gap:12px;min-width:0"><div class="nx-form-stock-editor-head"><h2 style="font-size:17px;margin:0">Create a protocol</h2><button type="button" id="x" aria-label="Close">✕</button></div>${option("nx-quick-new","Quick Protocol","Simple single-compound tracking with a short setup.",'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>')}${option("nx-full-protocol-new","Full Protocol","Structured cycles, phases and multiple compounds.",'<path d="m12 3 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>')}</section>`);
+  m.querySelector("#x").onclick=()=>closeModal();
+  m.querySelector("#nx-quick-new").onclick=()=>{closeModal();nexusQuickPlanWizard();};
+  m.querySelector("#nx-full-protocol-new").onclick=()=>{closeModal();protocolBuilderModal();};
 }
 function nexusQuickPlanWizard(existing){
   const catalogue=nexusQuickPlanCatalogue();
@@ -2613,7 +2623,7 @@ function nexusQuickPlanWizard(existing){
   let step=1,saving=false;
   const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const typeLabel={fixed:"Fixed days",flexible:"Flexible weekly",as_needed:"As needed"};
-  const m=openModal(`<section id="nx-quick-wizard" style="display:flex;flex-direction:column;gap:12px;max-height:78vh;min-width:0"><div class="nx-form-stock-editor-head"><strong>${editing?"Edit Quick Plan":"New Quick Plan"}</strong><button type="button" id="x" aria-label="Close">✕</button></div><div id="nx-quick-step" aria-live="polite" style="color:var(--t3);font-size:12px"></div><div id="nx-quick-fields" style="overflow-y:auto;min-height:0;padding:2px 0 8px"></div><p id="nx-quick-error" role="alert" hidden style="color:var(--t1);margin:0;overflow-wrap:anywhere"></p><div style="display:flex;gap:8px"><button type="button" id="nx-quick-back" style="min-height:48px;min-width:70px;border:1px solid var(--border);border-radius:10px;color:var(--t2)">Back</button><button type="button" id="nx-quick-next" class="btn-primary" style="min-height:48px;flex:1">Continue</button></div></section>`);
+  const m=openModal(`<section id="nx-quick-wizard" style="display:flex;flex-direction:column;gap:12px;max-height:78vh;min-width:0"><div class="nx-form-stock-editor-head"><strong>${editing?"Edit Quick Protocol":"New Quick Protocol"}</strong><button type="button" id="x" aria-label="Close">✕</button></div><div id="nx-quick-step" aria-live="polite" style="color:var(--t3);font-size:12px"></div><div id="nx-quick-fields" style="overflow-y:auto;min-height:0;padding:2px 0 8px"></div><p id="nx-quick-error" role="alert" hidden style="color:var(--t1);margin:0;overflow-wrap:anywhere"></p><div style="display:flex;gap:8px"><button type="button" id="nx-quick-back" style="min-height:48px;min-width:70px;border:1px solid var(--border);border-radius:10px;color:var(--t2)">Back</button><button type="button" id="nx-quick-next" class="btn-primary" style="min-height:48px;flex:1">Continue</button></div></section>`);
   const field=m.querySelector("#nx-quick-fields"),err=m.querySelector("#nx-quick-error"),next=m.querySelector("#nx-quick-next");
   const inputStyle="width:100%;min-height:44px;box-sizing:border-box;margin:6px 0 12px";
   function issue(message){err.hidden=!message;err.textContent=message||"";}
@@ -2667,7 +2677,7 @@ function nexusQuickPlanWizard(existing){
       renderBody();
     }catch(error){
       if(saving&&!_demoActive)showSaveWarning();
-      if(modalEl?.querySelector(".modal")===m){saving=false;next.disabled=false;next.textContent=step===1?"Continue":"Save draft";issue(String(error?.message||"Draft could not be saved."));}
+      if(modalEl?.querySelector(".modal")===m){saving=false;next.disabled=false;next.textContent=step===1?"Continue":"Save draft";issue(String(error?.message||"Draft could not be saved.").replace(/\bQuick Plans\b/g,"Quick Protocols").replace(/\bQuick Plan\b/g,"Quick Protocol"));}
     }
   };
   draw();
@@ -2680,7 +2690,7 @@ function renderBody() {
   else if(tab==="calendar") inner=`<h1 class="serif greet">Calendar</h1>${protocolCalendarView()}`;
   else if(tab==="stash")  inner=stashView();
   else if(tab==="plans")  inner=plansView();
-  else if(tab==="protocols") inner=protocolsView()+nexusQuickPlanDraftSection();
+  else if(tab==="protocols") inner=protocolsView();
   else if(tab==="profile") inner = profileView();
   else if(tab==="amino")   inner=aminoView();
   else if(tab==="learn") {
