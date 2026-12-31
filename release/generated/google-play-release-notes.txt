@@ -4,3 +4,4 @@ Quick Protocol draft setup candidate
 - Quick Protocol design consistency: Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.
 - Clearer schedule validation: Reuse the Full Protocol inline validation treatment, show field-specific instructions, and clear stale feedback when the schedule is edited. The full validation and save guards remain in place.
 - Separate Quick Protocol history from recurring schedules: Add dormant history-only record recognition and no-cadence read guards. No activation or new logging route is enabled.
+- Explicit Quick Protocol attribution transaction: Connect internal untracked and physical-vial commits to the existing exclusive writer. No user-facing activation or logging entry point.

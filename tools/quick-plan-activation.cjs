@@ -1,7 +1,6 @@
 'use strict';
-// Isolated ownership/lifecycle qualification only. NOT bundled, exposed to UI,
-// or called by production. An activation is not safe until the real reverse
-// writers, schedule readers, attribution, and lifecycle paths are integrated.
+// Ownership and lifecycle contract. Activation is not exported through the browser
+// bundle or wired to UI; only the ownership checks support the staged log writer.
 const model=require('./quick-plan-model.cjs');
 const persistence=require('./quick-plan-persistence.cjs');
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);

@@ -160,9 +160,9 @@ function ordinary(h,s,next,c=catalog){return h.writer.transaction(s,prior=>{asse
   assert.equal(proposed.peptides[A].status,'active');assert.throws(()=>assertOrdinaryTransition(prior,proposed,catalog));
   assert.equal(prior.peptides[A].status,'paused');
  });
- await test('actual untracked Log Dose creates implicit legacy owner; experimental lock guard rejects without dose write',async()=>{
+ await test('actual untracked Log Dose rejects missing explicit intent with experimental adapter also present',async()=>{
   const src=fs.readFileSync(path.join(__dirname,'../assets/js/01-nexus.js'),'utf8');
-  const a=src.indexOf('async function nexusCommitUntrackedDose('),b=src.indexOf('/* Physical product classification',a);
+  const a=src.indexOf('function nexusPlanQuickAwareDose('),b=src.indexOf('/* Physical product classification',a);
   assert.ok(a>=0&&b>a);
   const prior=activate(),h=harness(prior);
   // Test-only adapter. The application is NOT wired to this guard.
@@ -175,5 +175,5 @@ function ordinary(h,s,next,c=catalog){return h.writer.transaction(s,prior=>{asse
   assert.equal(await vm.runInContext('nexusCommitUntrackedDose(name,dose,false)',context),false);
   assert.equal(h.writes(),0);assert.deepEqual(JSON.parse(h.raw()),prior);assert.deepEqual(copy(context.state),prior);
  });
- console.log('Quick Protocol isolated activation/ownership: '+count+'/'+count+' PASS; no runtime activation or actual app writer integration.');
+ console.log('Quick Protocol isolated activation/ownership: '+count+'/'+count+' PASS; no runtime activation; scoped actual writer checks separately qualified.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -153,6 +153,28 @@ async function removeShortcut(page){
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
     await removeShortcut(page);
     await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
+    // Full-app fictional fixture; no activation UI or live user data. Exercise
+    // the actual bundled intent contract and actual writer functions.
+    if(width===390&&theme==='light'){
+      const result=await page.evaluate(async()=>{
+        const name=Object.keys(PEPTIDES)[0],day=localDate();
+        state.peptides={};state.customPeptides={};state.protocols=[];
+        state.quickPlans=[{id:'qp-browser-fictional',revision:1,status:'active',compoundKey:name,type:'flexible',weeklyTarget:2,startDate:day,endDate:null}];
+        state.supplies=[{id:101,name,activeKit:true,preparationMethod:'Injectable',vials:[{id:102,status:'open',remainingMg:4}]}];
+        const intent={planId:'qp-browser-fictional',expectedRevision:1};
+        const log={id:501,date:localDatetime(),dose:'1',trackingMode:'untracked'};
+        const before=JSON.stringify(state);
+        const rejected=await nexusCommitUntrackedDose(name,log,false);
+        const unchanged=JSON.stringify(state)===before;
+        const untracked=await nexusCommitUntrackedDose(name,log,false,intent);
+        const backed=await nexusCommitBackedPhysicalDose({name,builtin:true,dose:{...log,id:502,trackingMode:'backed',method:'SubQ'},method:'SubQ',steps:[{kitId:101,vialId:102,mg:1}],nativeUnit:'mg',expectedMassMg:1},intent);
+        const data=state.peptides[name];
+        const projection=NexusQuickPlans.tracking.projectDay(state,{day,asOf:day},nexusQuickPlanCatalogue());
+        return {rejected,unchanged,untracked,backed:backed?.dose?.quickPlanId,remaining:state.supplies[0].vials[0].remainingMg,status:data?.status,progress:projection.tracking[0].progress.count,nextDue:nextDueDate(data),demo:_demoActive};
+      });
+      assert.deepEqual(result,{rejected:false,unchanged:true,untracked:true,backed:'qp-browser-fictional',remaining:3,status:'log_only',progress:2,nextDue:null,demo:true});
+      console.log('PASS full-app DEMO explicit Quick Protocol writer fixture',name);
+    }
     assert.deepEqual(errors,[]);console.log('PASS',name,width,theme);
    }finally{await page.close();}
   }}finally{await browser.close();}

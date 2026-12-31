@@ -2595,7 +2595,197 @@ async function saveDraft(writer,snapshot,operation,catalog){
 return Object.freeze({projectOwners,planDraftChange,previewActivation,saveDraft});
 
 })();
-return Object.freeze({model,persistence});
+const activation=(()=>{
+// Ownership and lifecycle contract. Activation is not exported through the browser
+// bundle or wired to UI; only the ownership checks support the staged log writer.
+
+
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
+const clone=v=>JSON.parse(JSON.stringify(v));
+const reserved=new Set(['planned','active','paused']);
+function fail(message){throw Error(message);}
+function quickList(snapshot){
+ if(!object(snapshot)||!object(snapshot.plans))fail('Complete Nexus state required');
+ if(own(snapshot.plans,'quickPlans'))fail('Unexpected nested Quick Protocol collection');
+ const list=own(snapshot,'quickPlans')?snapshot.quickPlans:[];
+ if(!Array.isArray(list))fail('Quick Protocol collection invalid');
+ const ids=new Set();
+ for(const plan of list){
+  model.validate(plan);
+  if(ids.has(plan.id)||!Number.isSafeInteger(plan.revision)||plan.revision<1)fail('Invalid Quick Protocol identity or revision');
+  ids.add(plan.id);
+ }
+ return list;
+}
+// Deliberately not a universal legacy uniqueness rule. Existing Full/Legacy
+// overlaps remain untouched; only a reserved Quick Protocol requires a
+// complete projection and exclusive ownership. Do not infer schedule transfer.
+function assertQuickOwnership(snapshot,catalog){
+ const plans=quickList(snapshot).filter(p=>reserved.has(p.status));
+ if(!plans.length)return true;
+ const owners=persistence.projectOwners(snapshot,catalog);
+ // projectOwners emits per-compound full records; also check empty drafts.
+ const fullIds=new Set(snapshot.protocols.map(p=>String(p.id)));
+ for(const plan of plans){
+  if(fullIds.has(plan.id))fail('Quick Protocol identity collides with Full Protocol');
+  model.assertSingleOwner(plan,owners);
+ }
+ return true;
+}
+// For an ordinary, non-Quick operation, the Quick collection must be unchanged
+// and the proposed result must not create an additional owner. Call inside the
+// same lock before any write; this is only a pure contract, not a wired guard.
+function assertOrdinaryTransition(prior,next,catalog){
+ quickList(prior);quickList(next);
+ if(own(prior,'quickPlans')!==own(next,'quickPlans')||
+    JSON.stringify(prior.quickPlans)!==JSON.stringify(next.quickPlans))
+  fail('Ordinary save cannot change Quick Protocol records');
+ return assertQuickOwnership(next,catalog);
+}
+function exactDay(value){
+ // Reuse canonical date validation via a deliberately inert validation probe.
+ model.validate({id:'date-check',compoundKey:'date-check',status:'draft',type:'as_needed',startDate:value});
+ return value;
+}
+function planActivation(snapshot,command,catalog){
+ if(!object(command)||command.kind!=='activate-draft'||
+    Object.keys(command).some(k=>!['kind','planId','expectedRevision','asOf'].includes(k))||
+    typeof command.planId!=='string'||!command.planId||
+    !Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<1)
+  fail('Explicit draft activation and revision required');
+ const asOf=exactDay(command.asOf);
+ const current=quickList(snapshot).find(p=>p.id===command.planId);
+ if(!current||current.status!=='draft'||current.revision!==command.expectedRevision)
+  fail('Draft changed; reopen before activation');
+ // No retrospective obligations, silently adjusted dates, or expired activation.
+ // Future dates remain planned; promotion is a separate, not-yet-wired lifecycle step.
+ if(current.startDate<asOf)fail('Choose a start date on or after today before activation');
+ if(current.endDate!=null&&current.endDate<asOf)fail('Draft end date has passed');
+ persistence.previewActivation(snapshot,current.id,catalog);
+ // Reuse the existing strict draft shape/identity/revision/no historical link
+ // checks without any storage write; the returned draft is a copy.
+ const {revision,...draft}=current;
+ const result=persistence.planDraftChange(snapshot,{kind:'edit-draft',expectedRevision:revision,draft},catalog);
+ const record={...result.plan,status:current.startDate===asOf?'active':'planned'};
+ result.next.quickPlans=result.next.quickPlans.map(p=>p.id===record.id?record:p);
+ assertQuickOwnership(result.next,catalog);
+ return {next:result.next,plan:clone(record)};
+}
+async function saveActivation(writer,snapshot,command,catalog){
+ if(!writer||typeof writer.transaction!=='function')fail('Shared exclusive writer required');
+ const before=clone(snapshot),intent=clone(command),names=clone(catalog);
+ return writer.transaction(before,prior=>planActivation(prior,intent,names));
+}
+return Object.freeze({assertQuickOwnership,assertOrdinaryTransition,planActivation,saveActivation});
+
+})();
+const tracking=(()=>{
+// Read/attribution contract. Bundled for explicit writer integration; activation remains disabled.
+
+const {projectOwners}=persistence;
+const {assertQuickOwnership,assertOrdinaryTransition}=activation;
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const copy=v=>JSON.parse(JSON.stringify(v));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const fail=m=>{throw Error(m)};
+const exactDay=d=>{model.validate({id:'day',compoundKey:'day',status:'draft',type:'as_needed',startDate:d});return d;};
+const identity=id=>typeof id==='string'&&id.trim()===id&&id.length?id:Number.isSafeInteger(id)?String(id):fail('Stable original dose identity required');
+function plans(snapshot,catalog){
+ projectOwners(snapshot,catalog);assertQuickOwnership(snapshot,catalog);
+ return snapshot.quickPlans||[];
+}
+function rows(snapshot){
+ const result=[];
+ for(const bucket of ['peptides','customPeptides'])for(const [compound,record] of Object.entries(snapshot[bucket])){
+  if(record.doses!=null&&!Array.isArray(record.doses))fail('Dose history needs review');
+  for(const dose of record.doses||[]){
+   if(!dose||typeof dose!=='object'||Array.isArray(dose))fail('Invalid original dose record');
+   result.push({bucket,compound,dose});
+  }
+ }
+ return result;
+}
+function key(row){return JSON.stringify([row.bucket,row.compound,identity(row.dose.id)]);}
+function attributed(snapshot,catalog){
+ const list=plans(snapshot,catalog),all=rows(snapshot),result=[];
+ const matches=new Map(),counts=new Map();
+ for(const row of all){
+  const d=row.dose;
+  if(d.id!=null){const id=key(row);counts.set(id,(counts.get(id)||0)+1);}
+  if(!own(d,'quickPlanId')&&!own(d,'quickPlanLocalDate'))continue;
+  const plan=list.find(p=>p.id===d.quickPlanId);
+  if(!plan||plan.status==='draft'||plan.compoundKey!==row.compound)fail('Invalid explicit Quick Protocol attribution');
+  const date=exactDay(d.quickPlanLocalDate);
+  if(date<plan.startDate||(plan.endDate!=null&&date>plan.endDate))fail('Attribution outside plan dates');
+  const id=key(row);matches.set(id,(matches.get(id)||0)+1);
+  result.push({id,planId:plan.id,compoundKey:row.compound,date,state:'recorded'});
+ }
+ // Reject duplicate original records (including an untagged duplicate of a tagged ID).
+ for(const id of matches.keys())if(counts.get(id)!==1)fail('Duplicate attributed original dose identity');
+ return result;
+}
+function projectDay(snapshot,{day,asOf},catalog){
+ exactDay(day);exactDay(asOf);
+ const list=plans(snapshot,catalog),records=attributed(snapshot,catalog);
+ // No retrospective reconstruction of expected tasks. Past rows are actual records only.
+ const fixed=day<asOf?[]:list.filter(p=>model.onCalendar(p,day)).map(p=>({planId:p.id,compoundKey:p.compoundKey,date:day}));
+ const tracking=list.filter(p=>['active','paused','planned'].includes(p.status)).map(p=>({
+  planId:p.id,compoundKey:p.compoundKey,status:p.status,type:p.type,
+  needsLifecycleReview:(p.status==='planned'&&p.startDate<=asOf)||(p.endDate!=null&&p.endDate<asOf),
+  progress:model.progress(p,asOf,records)
+ }));
+ return {fixed,tracking,history:records.filter(r=>r.date===day&&day<=asOf)};
+}
+// Trusted dose planner candidate only: annotates one newly appended original record,
+// never creates a log container, never relinks history, does not perform a write or
+// validate vial arithmetic. The caller must use the real locked writer and its
+// authoritative local-day resolver when eventually integrating this contract.
+function annotateNewDose(prior,next,command,catalog,resolveLocalDay){
+ if(!command||Object.keys(command).some(k=>!['planId','expectedRevision','bucket','compoundKey','doseId','localDate','asOf'].includes(k))||
+    !['peptides','customPeptides'].includes(command.bucket)||typeof resolveLocalDay!=='function')fail('Explicit dose attribution intent required');
+ const {planId,expectedRevision,bucket,compoundKey,doseId,localDate,asOf}=command;
+ exactDay(localDate);exactDay(asOf);
+ const current=plans(prior,catalog).find(p=>p.id===planId);
+ if(!current||current.status!=='active'||current.revision!==expectedRevision||current.compoundKey!==compoundKey)fail('Active matching plan revision required');
+ if(localDate<current.startDate||localDate>asOf||(current.endDate!=null&&localDate>current.endDate))fail('Dose date outside active date bounds');
+ assertOrdinaryTransition(prior,next,catalog);
+ const original=prior[bucket][compoundKey],candidate=next[bucket][compoundKey];
+ if(!original||!candidate)fail('Existing non-reserving log container required');
+ const before=rows(prior),after=rows(next),target=JSON.stringify([bucket,compoundKey,identity(doseId)]);
+ const found=after.filter(r=>key(r)===target);
+ if(before.some(r=>key(r)===target)||found.length!==1||after.length!==before.length+1)fail('Exactly one new original dose required');
+ if(!same(before.map(r=>[key(r),r.dose]),after.filter(r=>key(r)!==target).map(r=>[key(r),r.dose])))fail('Existing dose history changed');
+ const d=found[0].dose;
+ if(own(d,'quickPlanId')||own(d,'quickPlanLocalDate')||resolveLocalDay(d.date)!==localDate)fail('Original local day or attribution mismatch');
+ const result=copy(next);
+ const log=result[bucket][compoundKey].doses.find(r=>identity(r.id)===identity(doseId));
+ log.quickPlanId=planId;log.quickPlanLocalDate=localDate;
+ attributed(result,catalog);
+ return result;
+}
+// Explicit transaction adapter: stage an explicit non-scheduling container within
+// the same proposed transaction, then run the existing trusted dose planner.
+// No ordinary action or existing legacy record can be silently converted.
+function planQuickDose(prior,command,catalog,resolveLocalDay,planner){
+ if(typeof planner!=='function'||!command||!['peptides','customPeptides'].includes(command.bucket))fail('Trusted dose planner and explicit bucket required');
+ const plan=plans(prior,catalog).find(p=>p.id===command.planId);
+ if(!plan||plan.status!=='active'||plan.revision!==command.expectedRevision||plan.compoundKey!==command.compoundKey)fail('Active matching plan revision required');
+ const staged=copy(prior),bucket=staged[command.bucket],name=command.compoundKey;
+ if(!own(bucket,name)){
+  if(own(staged[command.bucket==='peptides'?'customPeptides':'peptides'],name))fail('Existing compound belongs to another bucket');
+  bucket[name]={status:'log_only',quickProtocolLogOnly:true,doses:[]};
+ }
+ const next=planner(copy(staged));
+ // A trusted planner may debit stock; it must not change the original container shape.
+ const before=staged[command.bucket][name],after=next?.[command.bucket]?.[name];
+ if(!after||!same(Object.fromEntries(Object.entries(before).filter(([k])=>k!=='doses')),Object.fromEntries(Object.entries(after).filter(([k])=>k!=='doses'))))fail('Log container metadata changed');
+ return annotateNewDose(staged,next,command,catalog,resolveLocalDay);
+}
+return Object.freeze({attributed,projectDay,annotateNewDose,planQuickDose});
+
+})();
+return Object.freeze({model,persistence,tracking});
 })();
 // END GENERATED QUICK PLANS DOMAIN
 

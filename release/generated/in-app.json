@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.6",
+  "version": "v0.9.27-beta.8-dev.7",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
@@ -39,12 +39,19 @@
       "detail": "Add dormant history-only record recognition and no-cadence read guards. No activation or new logging route is enabled.",
       "screen": "Protocol / Today / Calendar",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-intent-writer",
+      "title": "Explicit Quick Protocol attribution transaction",
+      "detail": "Connect internal untracked and physical-vial commits to the existing exclusive writer. No user-facing activation or logging entry point.",
+      "screen": "Log Dose",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
-    "Draft setup only; activation and real log-only record creation remain disabled. Central readers and experimental writer adapter are under qualification; direct forecast, edit/Undo and lifecycle paths remain unresolved.",
-    "Never deploy this development checkpoint. Fresh CI and physical iPhone acceptance remain pending."
+    "Draft setup only; explicit Quick Protocol logging is an internal writer contract, no UI activation or real user logging route. Tagged edit/Undo blocked pending correction qualification. Other writers, actual full-app browser fixture and lifecycle/reader integration remain incomplete.",
+    "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending."
   ],
   "history": [
     {

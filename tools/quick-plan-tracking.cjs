@@ -1,5 +1,5 @@
 'use strict';
-// Qualification-only read/attribution contract. Never loaded by the app.
+// Read/attribution contract. Bundled for explicit writer integration; activation remains disabled.
 const model=require('./quick-plan-model.cjs');
 const {projectOwners}=require('./quick-plan-persistence.cjs');
 const {assertQuickOwnership,assertOrdinaryTransition}=require('./quick-plan-activation.cjs');
@@ -82,7 +82,7 @@ function annotateNewDose(prior,next,command,catalog,resolveLocalDay){
  attributed(result,catalog);
  return result;
 }
-// Qualification-only adapter: stage an explicit non-scheduling container within
+// Explicit transaction adapter: stage an explicit non-scheduling container within
 // the same proposed transaction, then run the existing trusted dose planner.
 // No ordinary action or existing legacy record can be silently converted.
 function planQuickDose(prior,command,catalog,resolveLocalDay,planner){

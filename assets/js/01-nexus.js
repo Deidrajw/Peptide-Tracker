@@ -291,11 +291,35 @@ async function nexusCommitScopedStateChange(operation){
  }
 }
 
+// Explicit Quick Protocol attribution is an internal writer contract, not an
+// automatic compound match. No UI supplies this intent yet; activation is disabled.
+// It derives the logical day from the locked snapshot, never from a stale UI setting.
+function nexusPlanQuickAwareDose(prior,name,builtin,dose,editing,intent,planner){
+  if(!intent||typeof intent!=="object"||Array.isArray(intent))throw Error("Quick Protocol dose requires explicit attribution or history review");
+  if(editing||Object.keys(intent).some(k=>!["planId","expectedRevision"].includes(k))||
+     typeof intent.planId!=="string"||!Number.isSafeInteger(intent.expectedRevision)||
+     builtin!==!!PEPTIDES[name]||dose?.quickPlanId!==undefined||dose?.quickPlanLocalDate!==undefined)
+    throw Error("Invalid Quick Protocol dose intent");
+  const raw=Number(prior.settings?.dayRolloverHour),rollover=raw>0&&raw<=12?raw:0;
+  const resolve=value=>shiftedDayKey(value,rollover);
+  const asOf=resolve(new Date()),localDate=resolve(dose.date);
+  // Backdated attribution is disabled until lifecycle and pause-interval review.
+  if(localDate!==asOf)throw Error("Quick Protocol recording currently requires the current logical day");
+  const bucket=builtin?"peptides":"customPeptides";
+  const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{})])];
+  let result;
+  const next=NexusQuickPlans.tracking.planQuickDose(prior,{...intent,bucket,compoundKey:name,doseId:dose.id,localDate,asOf},catalogue,resolve,staged=>{
+    result=planner(staged);
+    return result.next;
+  });
+  return {...result,next,dose:next[bucket][name].doses.find(d=>String(d.id)===String(dose.id))};
+}
+
 /* PR124 first exclusive Log Dose slice: untracked (no stock debit).
  * Keep the live in-memory state unchanged until the locked, durable commit
  * succeeds. Do not retry or rebase a stale tab's dose without review.
  */
-async function nexusCommitUntrackedDose(name,dose,editing){
+async function nexusCommitUntrackedDose(name,dose,editing,quickIntent){
   const builtin=!!PEPTIDES[name];
   const bucket=builtin?"peptides":"customPeptides";
   const apply=next=>{
@@ -310,14 +334,27 @@ async function nexusCommitUntrackedDose(name,dose,editing){
     if(fulfilled)fulfilled.doseId=dose.id;
     return next;
   };
-  if(_demoActive){
-    // DEMO remains strictly in memory; no live localStorage writes or locks.
-    state=apply(JSON.parse(JSON.stringify(state)));
-    return true;
-  }
   try{
+    const intent=quickIntent==null?null:JSON.parse(JSON.stringify(quickIntent));
+    if(intent!==null)dose=JSON.parse(JSON.stringify(dose));
+    const plan=prior=>{
+      const record=prior[bucket]?.[name],other=prior[builtin?"customPeptides":"peptides"]?.[name];
+      const guarded=intent!==null||prior.quickPlans?.some(p=>p.compoundKey===name&&["planned","active","paused"].includes(p.status))||
+        [record,other].some(r=>r?.status==="log_only"||r?.quickProtocolLogOnly===true||r?.doses?.some(d=>String(d.id)===String(dose.id)&&(d.quickPlanId!==undefined||d.quickPlanLocalDate!==undefined)))||
+        dose.quickPlanId!==undefined||dose.quickPlanLocalDate!==undefined;
+      return guarded?nexusPlanQuickAwareDose(prior,name,builtin,dose,editing,intent,p=>({next:apply(p)})):{next:apply(prior)};
+    };
+    if(_demoActive){
+      // DEMO remains strictly in memory; no live localStorage writes or locks.
+      state=plan(JSON.parse(JSON.stringify(state))).next;
+      return true;
+    }
     const writer=nexusWriter();
-    const result=await writer.transaction(state,prior=>({next:apply(prior)}));
+    // The explicit route uses the last verified durable snapshot, like the
+    // physical writer; form navigation is not a user-data change.
+    const expected=intent!==null?writer.expected():null;
+    if(intent!==null&&typeof expected!=="string")throw Error("Verified saved state unavailable");
+    const result=await writer.transaction(intent!==null?JSON.parse(expected):state,plan);
     // The shared coordinator returns only after storage readback succeeded.
     state=result.next;
     _nexusLastSavedSnapshot=writer.expected();
@@ -430,11 +467,21 @@ function nexusBackedDoseFailureMessage(error){
     return "Device storage could not confirm this write. Nothing was confirmed saved. Export a backup and check browser storage.";
   return "This dose could not be verified or saved. Check the source and saved history before retrying. ("+message+")";
 }
-async function nexusCommitBackedPhysicalDose(entry){
+async function nexusCommitBackedPhysicalDose(entry,quickIntent){
   _nexusBackedPhysicalDoseFailure="";
   try{
+    const intent=quickIntent==null?null:JSON.parse(JSON.stringify(quickIntent));
+    if(intent!==null)entry=JSON.parse(JSON.stringify(entry));
+    const plan=prior=>{
+      const {name,builtin,dose}=entry;
+      const record=prior[builtin?"peptides":"customPeptides"]?.[name],other=prior[builtin?"customPeptides":"peptides"]?.[name];
+      const guarded=intent!==null||prior.quickPlans?.some(p=>p.compoundKey===name&&["planned","active","paused"].includes(p.status))||
+        [record,other].some(r=>r?.status==="log_only"||r?.quickProtocolLogOnly===true||r?.doses?.some(d=>String(d.id)===String(dose.id)&&(d.quickPlanId!==undefined||d.quickPlanLocalDate!==undefined)))||
+        dose.quickPlanId!==undefined||dose.quickPlanLocalDate!==undefined;
+      return guarded?nexusPlanQuickAwareDose(prior,name,builtin,dose,false,intent,p=>nexusPlanBackedPhysicalDose(p,entry)):nexusPlanBackedPhysicalDose(prior,entry);
+    };
     if(_demoActive){
-      const result=nexusPlanBackedPhysicalDose(state,entry);
+      const result=plan(state);
       state=result.next;return result;
     }
     const writer=nexusWriter();
@@ -445,7 +492,7 @@ async function nexusCommitBackedPhysicalDose(entry){
     const expected=writer.expected();
     if(typeof expected!=="string")throw Error("Verified saved state unavailable");
     const durable=JSON.parse(expected);
-    const result=await writer.transaction(durable,prior=>nexusPlanBackedPhysicalDose(prior,entry));
+    const result=await writer.transaction(durable,plan);
     state=result.next;
     _nexusLastSavedSnapshot=writer.expected();
     if(typeof clearSaveWarningAfterVerifiedWrite==="function")clearSaveWarningAfterVerifiedWrite();
@@ -473,6 +520,7 @@ function nexusPlanUndoMultiSourceBackedDose(snapshot,entry){
   if(index<0)fail("Original dose missing or already reversed");
   if(index!==record.doses.length-1)fail("Only the latest dose can be reversed");
   const old=record.doses[index];
+  if(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined)fail("Quick Protocol correction requires attribution review");
   if(old.trackingMode!=="backed"||old.isBlendDose||old.fromPreparedId||
      !Array.isArray(old.allocations)||old.allocations.length<2)
     fail("Unsupported multi-source historical record");
@@ -546,6 +594,7 @@ function nexusPlanBackedDoseChange(snapshot,entry){
   const index=record?.doses?.findIndex(d=>String(d.id)===String(doseId))??-1;
   if(index<0)fail("Original dose missing");
   const old=record.doses[index];
+  if(old.quickPlanId!==undefined||old.quickPlanLocalDate!==undefined||patch.quickPlanId!==undefined||patch.quickPlanLocalDate!==undefined)fail("Quick Protocol correction requires attribution review");
   if(operation==="undo"&&Array.isArray(old.allocations)&&old.allocations.length>=2)
     return nexusPlanUndoMultiSourceBackedDose(snapshot,entry);
   if(old.trackingMode!=="backed"||old.isBlendDose||old.fromPreparedId||

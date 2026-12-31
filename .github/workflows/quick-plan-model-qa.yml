@@ -11,6 +11,8 @@ on:
       - 'tools/quick-plan-tracking.cjs'
       - 'tests/quick-plan-tracking.test.cjs'
       - 'tests/quick-plan-log-only.test.cjs'
+      - 'tests/quick-plan-runtime-writer.test.cjs'
+      - 'assets/js/01-nexus.js'
       - 'assets/js/04-nexus.js'
       - 'assets/js/07-nexus.js'
       - 'assets/js/nexus-write-coordinator.js'
@@ -42,6 +44,7 @@ jobs:
       - run: node --check tools/quick-plan-tracking.cjs
       - run: TZ=America/Toronto node tests/quick-plan-tracking.test.cjs
       - run: TZ=America/Toronto node tests/quick-plan-log-only.test.cjs
+      - run: TZ=America/Toronto node tests/quick-plan-runtime-writer.test.cjs
       - run: node tools/quick-plan-browser-bundle.cjs --check
   wizard:
     runs-on: ubuntu-latest

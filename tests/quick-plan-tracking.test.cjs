@@ -86,28 +86,4 @@ test('invalid projection date and competing owner reject; no snapshots changed',
  const s=seed(),b=clone(s);assert.throws(()=>project(s,'2026-02-30'));assert.deepEqual(s,b);
  s.protocols.push({id:1,status:'active',compounds:[{name:A}]});assert.throws(()=>project(s),/reserved schedule owner/);
 });
-(async()=>{
- const {create}=require('../assets/js/nexus-write-coordinator.js');
- const src=fs.readFileSync('assets/js/01-nexus.js','utf8');
- const start=src.indexOf('async function nexusCommitUntrackedDose('),end=src.indexOf('/* Physical product classification',start);
- assert.ok(start>=0&&end>start);
- for(const existing of [true,false]){
-  const s=seed();if(!existing)delete s.peptides[A];
-  let raw=JSON.stringify(s),writes=0;
-  const writer=create({read:()=>raw,write:v=>{raw=v;writes++;},lock:async(_,f)=>f(),initialSnapshot:raw});
-  const adapted={expected:writer.expected,transaction:(snapshot,transform)=>writer.transaction(clone(snapshot),prior=>{
-   const proposed=clone(transform(clone(prior)).next);
-   return {next:tag(prior,proposed)};
-  })};
-  const context=vm.createContext({state:clone(s),_demoActive:false,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{}},
-   cfg:()=>({defaultSchedule:7}),dayKey:resolver,nexusWriter:()=>adapted,console:{error:()=>{}},showErrorBanner:()=>{},showSaveWarning:()=>{}});
-  vm.runInContext(src.slice(start,end),context);
-  context.name=A;context.dose=log();
-  const result=await vm.runInContext('nexusCommitUntrackedDose(name,dose,false)',context);
-  assert.equal(result,existing);assert.equal(writes,existing?1:0);
-  if(existing){const t=JSON.parse(raw);assert.equal(project(t).tracking[0].progress.count,1);assert.deepEqual(t.supplies,s.supplies);}
-  else assert.deepEqual(JSON.parse(raw),s);
-  count++;console.log('PASS actual untracked writer / experimental adapter '+(existing?'attributes new log atomically':'rejects implicit owner without write'));
- }
- console.log(count+'/'+count+' Quick Protocol tracking contract checks passed');
-})().catch(e=>{console.error(e);process.exitCode=1;});
+console.log(count+'/'+count+' Quick Protocol tracking contract checks passed; actual writer integration tested separately');
