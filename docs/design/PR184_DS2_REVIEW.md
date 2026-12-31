@@ -1,4 +1,4 @@
-# PR184 DS2 review — dev.4 (pending actual comparison)
+# PR184 DS2 review — dev.5 engineering and owner acceptance complete
 Owner rejected dev.3 style despite 11/11 functional device acceptance. Use the existing established DS2 controls, not novel styling. Governance #193/PR194 not adopted yet; this branch follows its owner direction now.
 | Changed screen | Reused references |
 |---|---|
@@ -15,3 +15,7 @@ Actual review of all eight engine/width/theme contact sheets (48 images, artifac
 
 ## Dev.5 follow-up — validation evidence
 Settled dev.4 flexible screenshot also exposed stale, internal model error after the user corrected the selection. Reuse existing Full Protocol inline-error geometry and role=alert; preflight, field-specific text for missing compound/type/weekdays/weekly count, clear stale schedule feedback on edits. Full existing model validation and exact save/writer path retained. Dedicated test now checks initial plain-language error, missing schedule and target, clear-on-edit, and captures initial error after settlement. Fresh all-engine CI + visual review and device acceptance not yet complete.
+
+## 2026-12-30 Toronto — PR184 dev.5 physical iPhone acceptance (current checkpoint)
+Accepted application source `b2e046312e5dcb4ab487ec1c3a20e62d1eaf580f`, version v0.9.27-beta.8-dev.5. User-reported 9/9 physical iPhone Pass, explicit DS2 consistency, VoiceOver, native date/keyboard, Quick Access/cancel, draft save/edit and both creation routes, protected fictional records, no observations. [owner acceptance](https://github.com/Deidrajw/Peptide-Tracker/pull/184#issuecomment-8241625917). Explicitly no merge/deploy authorization. Exact app CI 10/10 SUCCESS, dedicated #52882767650 8 DEMO + 8 fictional loopback LIVE, comprehensive #52882767741 24/24 and loopback 4/4; 56 settled captures engineering-reviewed, official artifact 18295343677 outer 593 CRC and LIVE 28/28 exact Git blobs; early/dedicated/local same package member bytes. Production beta.7.3 main 4c1e0fce remained both hosts 28/28 at 2026-12-31T02:11:04.894374Z. PR194 governance-only 1d5cd6cb independently 7/7 and still draft, not adopted. No real production records tested or changed. This checkpoint supersedes older pending acceptance notes below, not their historical evidence. Only draft setup is accepted: no activation, ownership, Today/Calendar scheduling, lifecycle or logging/Undo attribution in candidate. Issue #179 remains open. **Next: decide whether to continue scoped lifecycle/ownership development (recommended for usable tracking) or separately approve a draft-only release; no release, version promotion, or governance merge authorized.**
+
