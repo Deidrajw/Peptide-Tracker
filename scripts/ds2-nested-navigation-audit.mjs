@@ -548,7 +548,11 @@ for(const width of [320,390]) for(const theme of ['light','dark']){
  }, '#rvsave');
  await verifyNamed('protocol-name-focus',()=>{
    protocolBuilderModal();
-   for(let i=0;i<5;i++)document.querySelector('#pb-next')?.click();
+   const click=selector=>document.querySelector(selector)?.click();
+   click('.pb-goal[data-id="custom"]');click('#pb-next');
+   click('.pb-tmpl[data-id="custom"]');click('#pb-next');
+   click('.pb-cadd');click('#pb-next');click('#pb-next');
+   const amount=document.querySelector('.pb-phdose');amount.value='1';amount.dispatchEvent(new Event('input',{bubbles:true}));click('#pb-next');
  }, '#pb-name',true);
  // Nested Stash outflow role checks: purely fictional record, no Save/Log clicks.
  try {

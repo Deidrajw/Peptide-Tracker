@@ -883,12 +883,70 @@ function nexusWireProtocolNameSuggestions(root,proto) {
   input.addEventListener("input",update);
 }
 
+function nexusProtocolSetupIssue(proto, stage) {
+  const validDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T12:00:00Z"))&&new Date(value+"T12:00:00Z").toISOString().slice(0,10)===value;
+  const scheduleIssue=s=>{
+    if(!s||!["Daily","Every Other Day","3x/Week","Weekdays","Weekly"].includes(s.type))return "Choose a repeat pattern.";
+    if(!Array.isArray(s.days)||!s.days.length||s.days.some(d=>!Number.isInteger(d)||d<0||d>6))return "Select at least one valid day.";
+    if(!Number.isInteger(s.dosesPerDay)||s.dosesPerDay<1||s.dosesPerDay>4)return "Choose a valid number of entries per day.";
+    if(!Array.isArray(s.times)||Array.from({length:s.dosesPerDay},(_,i)=>s.times[i]).some(t=>typeof t!=="string"||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))return "Enter a valid time for every scheduled entry.";
+    return "";
+  };
+  if(stage==="Goal")return PROTO_GOALS.some(g=>g.id===proto.goalId)?"":"Select a purpose. Choose Custom if none apply.";
+  if(stage==="Template")return (PROTO_TEMPLATES[proto.goalId]||[]).some(t=>t.id===proto._templateId)?"":"Choose a starting point, including Start from scratch.";
+  const compounds=Array.isArray(proto.compounds)?proto.compounds:[];
+  if(stage==="Stack")return compounds.length&&compounds.every(c=>typeof c.name==="string"&&c.name.trim()&&ROUTES.includes(c.route))?"":"Add at least one compound and select its route.";
+  if(stage==="Schedule"){
+    if(!validDate(proto.startDate))return "Choose a valid start date.";
+    const shared=compounds.length<=1||proto._sameSchedule!==false;
+    if(shared)return scheduleIssue(proto.schedule);
+    for(const c of compounds){const error=scheduleIssue(c.schedule||proto.schedule);if(error)return c.name+": "+error;}
+  }
+  if(stage==="Duration & changes"){
+    if(!validDate(proto.startDate))return "Choose a valid start date.";
+    for(const c of compounds){
+      let first=proto.startDate;
+      const phases=c.phases||[];
+      if(!phases.some(ph=>ph.type==="dose"))return c.name+": Add at least one dosing phase.";
+      for(const [i,ph] of phases.entries()){
+        const prefix=c.name+" · Phase "+(i+1)+": ";
+        if(!["dose","rest"].includes(ph.type))return prefix+"Choose a phase type.";
+        if(ph.type==="dose"&&(!String(ph.dose??"").trim()||!Number.isFinite(Number(ph.dose))||Number(ph.dose)<=0))return prefix+"Enter an amount greater than zero.";
+        let days;
+        if(ph.endOnDate){
+          if(!validDate(ph.endOnDate))return prefix+"Choose a valid last planned day.";
+          days=nexusCalendarDaysBetween(first,ph.endOnDate)+1;
+        }else{
+          if(!Number.isInteger(Number(ph.durationWeeks))||Number(ph.durationWeeks)<1)return prefix+"Choose a positive duration in weeks.";
+          days=Number(ph.durationWeeks)*7;
+        }
+        if(!Number.isInteger(days)||days<1||days>36500)return prefix+"Choose a valid duration or last planned day.";
+        if(ph.type==="dose"&&ph.schedule){const error=scheduleIssue(ph.schedule);if(error)return prefix+error;}
+        first=addDays(first,days);
+      }
+    }
+  }
+  if(stage==="Review"&&!String(proto.name||"").trim())return "Enter a protocol name.";
+  return "";
+}
+
+function nexusProtocolReadyForStart(proto){
+  return ["Stack","Schedule","Duration & changes","Review"].every(stage=>!nexusProtocolSetupIssue(proto,stage));
+}
+
 function protocolBuilderModal(existing, renewalCompound) {
   let proto = existing ? JSON.parse(JSON.stringify(existing)) : {
     id:uid(), name:"", goalId:"", goal:"", status:"draft", startDate:localDate(),
     compounds:[], schedule:{type:"Weekly",days:[6],dosesPerDay:1,times:["08:00"]}, notes:""
   };
 
+  // Malformed historical drafts are repairable in the builder without changing
+  // their saved records. Empty schedule fields remain empty until completed.
+  if(!Array.isArray(proto.compounds))proto.compounds=[];
+  if(!proto.schedule)proto.schedule={type:"",days:[],dosesPerDay:1,times:[""]};
+  const prepareSchedule=s=>{if(!Array.isArray(s.days))s.days=[];if(!Array.isArray(s.times))s.times=[];};
+  prepareSchedule(proto.schedule);
+  for(const c of proto.compounds){if(c.schedule)prepareSchedule(c.schedule);for(const ph of c.phases||[])if(ph.schedule)prepareSchedule(ph.schedule);}
   // A post-dose renewal is a NEW unsaved plan, never a clone of a completed protocol.
   // Only the compound is carried forward; the user must explicitly review all scheduling
   // and dosing fields before activating, and historical records stay untouched.
@@ -915,6 +973,22 @@ function protocolBuilderModal(existing, renewalCompound) {
   let focusedPhase=null;
   const phaseLabel=(ph,pi)=>`${pi+1}. ${ph.type==="rest"?"Rest period":"Dosing phase"}`;
   let builderInlineError="";
+  let stepError="";
+  function showStepError(message){
+    stepError=message;
+    const el=document.getElementById("pb-step-error");
+    if(el){el.textContent=message;el.hidden=!message;}
+  }
+  function issueForStage(stage){
+    if(stage==="Duration & changes"&&pendingPhaseRemoval)return "Finish or cancel phase removal before continuing.";
+    if(stage==="Duration & changes"&&builderInlineError)return builderInlineError;
+    return nexusProtocolSetupIssue(proto,stage);
+  }
+  function firstIssue(){
+    const required=[...(!existing&&!renewalCompound?["Goal","Template"]:[]),"Stack","Schedule","Duration & changes","Review"];
+    for(const stage of required){const message=issueForStage(stage);if(message)return {stage,message};}
+    return null;
+  }
   function showBuilderIssue(message){builderInlineError=message;const el=document.getElementById("pb-inline-error");if(el){el.textContent=message;el.hidden=!message;}const cancel=document.getElementById("pb-remove-cancel");if(cancel)cancel.hidden=!pendingPhaseRemoval;}
   // Transient builder-only preference: switching to Weeks must not discard a user's
   // exact date. Never serialize this cache or alter old saved protocol records.
@@ -938,12 +1012,13 @@ function protocolBuilderModal(existing, renewalCompound) {
     const nav=document.getElementById("proto-builder-nav");
     if(nav) nav.innerHTML=buildNav();
     wireStep();
+    if(stepError)showStepError(issueForStage(curStep()));
   }
 
   function buildNav() {
     const isLast=step===STEPS.length-1;
     const isFirst=step===0;
-    return `<div style="display:flex;gap:8px">
+    return `<p id="pb-step-error" role="alert" class="nx-pb-inline-error" ${stepError?"":"hidden"}>${esc(stepError)}</p><div style="display:flex;gap:8px">
       <button id="pb-prev" style="flex:1;padding:11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);color:${isFirst?"var(--t5)":"var(--t2)"};font-size:13px;pointer-events:${isFirst?"none":"auto"}">Back</button>
       ${isLast?`<button id="pb-save-draft" style="flex:1;padding:11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);color:var(--t2);font-size:13px">Save Draft</button>
       <button id="pb-activate" style="flex:1;padding:11px;border-radius:10px;background:#A78BFA;color:#fff;font-size:13px;font-weight:700">▶ Activate</button>`
@@ -983,7 +1058,7 @@ function protocolBuilderModal(existing, renewalCompound) {
       const interactions = getInteractions(proto.compounds);
       const selCards = proto.compounds.map((c,i)=>`<div class="nx-proto-stack-selected" style="background:var(--surface-2);border:1px solid var(--border-sub);border-radius:8px;padding:9px 12px;margin-bottom:6px;display:flex;align-items:center;gap:8px">
         <div style="flex:1;font-size:13px;color:var(--t1)">${esc(c.name)}</div>
-        <select class="pb-route" data-idx="${i}" style="font-size:11px;color:var(--t3);background:var(--surface-3);border:1px solid var(--border);border-radius:5px;padding:2px 6px">${ROUTES.map(r=>`<option${c.route===r?" selected":""}>${r}</option>`).join("")}</select>
+        <select class="pb-route" data-idx="${i}" style="font-size:11px;color:var(--t3);background:var(--surface-3);border:1px solid var(--border);border-radius:5px;padding:2px 6px">${!ROUTES.includes(c.route)?`<option value="">Select route</option>`:""}${ROUTES.map(r=>`<option${c.route===r?" selected":""}>${r}</option>`).join("")}</select>
         <button class="pb-crem" data-idx="${i}" type="button" aria-label="Remove ${esc(c.name)}" style="color:var(--t5);font-size:13px">✕</button>
       </div>`).join("");
       return prog+
@@ -1026,7 +1101,7 @@ function protocolBuilderModal(existing, renewalCompound) {
             <span style="font-size:14px;font-weight:700;min-width:20px;text-align:center">${s.dosesPerDay}</span>
             <button class="pb-dpinc" data-ci="${ci}" style="width:28px;height:28px;border-radius:50%;border:1px solid var(--border);color:var(--t2);font-size:16px">+</button>
           </div>
-          ${Array.from({length:s.dosesPerDay},(_,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span style="font-size:11px;color:var(--t4)">${s.dosesPerDay>1?"Dose "+(i+1):"Time"}</span><input type="time" class="pb-time inp" data-ci="${ci}" data-i="${i}" value="${s.times[i]||"08:00"}" style="min-height:44px;padding:0 10px;width:132px;max-width:58%"></div>`).join("")}
+          ${Array.from({length:s.dosesPerDay},(_,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span style="font-size:11px;color:var(--t4)">${s.dosesPerDay>1?"Dose "+(i+1):"Time"}</span><input type="time" class="pb-time inp" data-ci="${ci}" data-i="${i}" value="${s.times[i]??""}" style="min-height:44px;padding:0 10px;width:132px;max-width:58%"></div>`).join("")}
           <div class="nx-proto-frequency-note">${dpw} dose${dpw!==1?"s":""} per week</div>
         </div>`;
       };
@@ -1085,7 +1160,7 @@ function protocolBuilderModal(existing, renewalCompound) {
                 <span style="font-size:12px;font-weight:700;min-width:14px;text-align:center">${s.dosesPerDay||1}</span>
                 <button type="button" class="pb-ph-dpinc nx-pb-stepper" aria-label="Increase doses per day" data-ci="${ci}" data-pi="${pi}">+</button>
               </div>
-              ${Array.from({length:s.dosesPerDay||1},(_,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px"><span style="font-size:10px;color:var(--t4)">${(s.dosesPerDay||1)>1?"Dose "+(i+1):"Time"}</span><input type="time" class="pb-ph-time inp" data-ci="${ci}" data-pi="${pi}" data-i="${i}" value="${(s.times||[])[i]||"08:00"}" style="height:28px;padding:0 6px;width:100px;font-size:11px"></div>`).join("")}
+              ${Array.from({length:s.dosesPerDay||1},(_,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px"><span style="font-size:10px;color:var(--t4)">${(s.dosesPerDay||1)>1?"Dose "+(i+1):"Time"}</span><input type="time" class="pb-ph-time inp" data-ci="${ci}" data-pi="${pi}" data-i="${i}" value="${(s.times||[])[i]??""}" style="height:28px;padding:0 6px;width:100px;font-size:11px"></div>`).join("")}
             </div>`;
           })() : ""}
           ${advancedPhaseOptions&&pi>0?`<button type="button" class="pb-phrem nx-pb-remove-trigger" data-ci="${ci}" data-pi="${pi}">Remove this phase</button>`:""}
@@ -1142,13 +1217,16 @@ function protocolBuilderModal(existing, renewalCompound) {
 
   function wireStep() {
     const m=document.getElementById("proto-builder-wrap");if(!m)return;
-    m.querySelector("#pb-prev")?.addEventListener("click",()=>{step--;rebuildModal();});
-    m.querySelector("#pb-next")?.addEventListener("click",()=>{step++;rebuildModal();});
+    m.querySelector("#pb-prev")?.addEventListener("click",()=>{if(step>0){showStepError("");step--;rebuildModal();}});
+    m.querySelector("#pb-next")?.addEventListener("click",()=>{
+      const error=issueForStage(curStep());if(error){showStepError(error);return;}
+      showStepError("");step++;rebuildModal();
+    });
     m.querySelector("#pb-save-draft")?.addEventListener("click",()=>saveProto("draft"));
     m.querySelector("#pb-activate")?.addEventListener("click",()=>saveProto("active"));
     m.querySelector("#pb-personal-goal")?.addEventListener("change",ev=>{proto.linkedGoalId=ev.target.value||"";});
 
-    m.querySelectorAll(".pb-goal").forEach(b=>b.onclick=()=>{proto.goalId=b.dataset.id;proto.goal=b.dataset.label;rebuildModal();});
+    m.querySelectorAll(".pb-goal").forEach(b=>b.onclick=()=>{if(proto.goalId!==b.dataset.id)delete proto._templateId;proto.goalId=b.dataset.id;proto.goal=b.dataset.label;rebuildModal();});
     m.querySelectorAll(".pb-tmpl").forEach(b=>b.onclick=()=>{
       const templates=PROTO_TEMPLATES[proto.goalId]||[];
       const tmpl=templates.find(t=>t.id===b.dataset.id);
@@ -1178,7 +1256,7 @@ function protocolBuilderModal(existing, renewalCompound) {
       if(e.target.checked) proto.compounds.forEach(c=>c.schedule=JSON.parse(JSON.stringify(proto.schedule)));
       rebuildModal();
     });
-    const getS=(ci)=>(ci==="-1"||ci===-1||proto._sameSchedule!==false)?proto.schedule:(proto.compounds[+ci]?.schedule||proto.schedule);
+    const getS=(ci)=>(ci==="-1"||ci===-1||proto.compounds.length<=1||proto._sameSchedule!==false)?proto.schedule:(proto.compounds[+ci]?.schedule||proto.schedule);
     m.querySelectorAll(".pb-sched").forEach(b=>b.onclick=()=>{
       const s=getS(b.dataset.ci);const sc=b.dataset.s;s.type=sc;
       if(sc==="Daily")s.days=[0,1,2,3,4,5,6];
@@ -1197,7 +1275,7 @@ function protocolBuilderModal(existing, renewalCompound) {
     });
     m.querySelectorAll(".pb-dpdec").forEach(b=>b.onclick=()=>{const s=getS(b.dataset.ci);if(s.dosesPerDay>1)s.dosesPerDay--;if(proto._sameSchedule!==false)proto.compounds.forEach(c=>c.schedule=JSON.parse(JSON.stringify(proto.schedule)));rebuildModal();});
     m.querySelectorAll(".pb-dpinc").forEach(b=>b.onclick=()=>{const s=getS(b.dataset.ci);if(s.dosesPerDay<4)s.dosesPerDay++;if(proto._sameSchedule!==false)proto.compounds.forEach(c=>c.schedule=JSON.parse(JSON.stringify(proto.schedule)));rebuildModal();});
-    m.querySelectorAll(".pb-time").forEach(b=>b.oninput=()=>{const s=getS(b.dataset.ci);s.times[+b.dataset.i]=b.value;});
+    m.querySelectorAll(".pb-time").forEach(b=>b.oninput=()=>{const s=getS(b.dataset.ci);s.times[+b.dataset.i]=b.value;if(proto.compounds.length<=1||proto._sameSchedule!==false)proto.compounds.forEach(c=>c.schedule=JSON.parse(JSON.stringify(proto.schedule)));});
     m.querySelector("#pb-advanced-toggle")?.addEventListener("click",()=>{advancedPhaseOptions=!advancedPhaseOptions;focusedPhase=null;pendingPhaseRemoval=null;showBuilderIssue("");rebuildModal();});
     m.querySelector("#pb-protocol-start")?.addEventListener("change",e=>{
       const next=e.target.value;
@@ -1224,7 +1302,7 @@ function protocolBuilderModal(existing, renewalCompound) {
         const lastDay=remembered&&remembered>=first?remembered:addDays(first,phaseDuration(ph)-1);
         applyExactEnd(ph,first,lastDay);
       }
-      rebuildModal();
+      showBuilderIssue("");rebuildModal();
     });
     m.querySelectorAll(".pb-phase-end").forEach(b=>b.onchange=()=>{
       const ci=+b.dataset.ci,pi=+b.dataset.pi,c=proto.compounds[ci],ph=c?.phases?.[pi];
@@ -1306,6 +1384,8 @@ function protocolBuilderModal(existing, renewalCompound) {
   }
 
   async function saveProto(status){
+    const invalid=firstIssue();
+    if(invalid){step=STEPS.indexOf(invalid.stage);showStepError(invalid.message);rebuildModal();return;}
     // Validate every exact end before mutating app state or showing save success.
     if(pendingPhaseRemoval){showBuilderIssue("Finish or cancel phase removal before saving.");return;}
     for(const c of proto.compounds)for(let pi=0;pi<(c.phases||[]).length;pi++){
@@ -1314,7 +1394,8 @@ function protocolBuilderModal(existing, renewalCompound) {
         showErrorBanner("End date must be on or after the phase start. Nothing was saved.");return;
       }
     }
-    if(!proto.name.trim()){proto.name=proto.goal||"New Protocol";}
+    proto.name=proto.name.trim();
+    if(proto.compounds.length<=1||proto._sameSchedule!==false)proto.compounds.forEach(c=>c.schedule=JSON.parse(JSON.stringify(proto.schedule)));
     proto.status=status;
     if(!state.protocols)state.protocols=[];
     const idx=state.protocols.findIndex(p=>String(p.id)===String(proto.id));
@@ -1331,6 +1412,10 @@ function protocolBuilderModal(existing, renewalCompound) {
     if(!await nexusCommitCurrentState())return;closeModal();renderBody();
   }
 
+  if(existing){
+    const invalid=firstIssue();
+    if(invalid&&STEPS.indexOf(invalid.stage)<step)step=STEPS.indexOf(invalid.stage);
+  }
   const m=openModal(`<div id="proto-builder-wrap" style="display:flex;flex-direction:column;max-height:85vh">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-shrink:0">
       <button id="proto-builder-x" style="color:var(--t4);font-size:20px;padding:4px">✕</button>
@@ -1341,6 +1426,9 @@ function protocolBuilderModal(existing, renewalCompound) {
     <div id="proto-builder-nav" style="flex-shrink:0;padding-top:8px">${buildNav()}</div>
   </div>`,"#A78BFA");
   m.querySelector("#proto-builder-x").onclick=closeModal;
+  const refreshValidation=()=>{if(stepError)showStepError(issueForStage(curStep()));};
+  m.addEventListener("input",refreshValidation);
+  m.addEventListener("change",refreshValidation);
   wireStep();
 }
 
@@ -1944,7 +2032,7 @@ function protocolsView() {
     const startEligible=["draft","planned","active","in_progress"].includes(p.status)&&!alreadyExplicitlyStarted&&!loggedForThisProtocol;
     const sc = futureStart&&!alreadyExplicitlyStarted&&!loggedForThisProtocol ? {label:"Scheduled",color:"#8AB4FF"} : STATUS_CFG[p.status] || STATUS_CFG.draft;
     const needsFirstDose = !futureStart && p.status==="active" && !loggedForThisProtocol && !startEligible;
-    const startReady=Array.isArray(p.compounds)&&p.compounds.length>0&&p.compounds.every(c=>(c.phases||[]).some(ph=>ph.type!=="rest"&&Number(ph.dose)>0));
+    const startReady=nexusProtocolReadyForStart(p);
     const fc = (p.compounds||[])[0]?.name;
     const compounds = p.compounds||[];
     const names = compounds.map(c=>c.name).filter(Boolean);
@@ -1983,7 +2071,7 @@ function protocolsView() {
         <div style="flex:1;min-width:0"><div class="nx-proto-firstlog-title">Ready for first log</div><div class="nexus-protocol-muted">Protocol is active. You can record the first dose whenever you are ready.</div></div>
         <button class="proto-log-first nx-proto-firstlog-action" data-name="${esc(fc)}">Log first dose</button>
       </div>`:""}
-      ${startEligible&&fc&&startReady?`<button type="button" class="proto-start-now nx-proto-firstlog-action" data-id="${p.id}" data-name="${esc(fc)}" style="width:100%;min-height:48px;margin-top:10px">Start now</button><div class="nexus-protocol-muted" style="margin-top:6px">Sets today as the start date. Logging your first dose is optional.</div>`:(p.status==="draft"||p.status==="planned")&&fc?`<button type="button" class="proto-finish-setup nx-proto-firstlog-action" data-id="${p.id}" style="width:100%;min-height:48px;margin-top:10px">Finish setup</button><div class="nexus-protocol-muted" style="margin-top:6px">Add a dose to the protocol before starting.</div>`:""}
+      ${startEligible&&fc&&startReady?`<button type="button" class="proto-start-now nx-proto-firstlog-action" data-id="${p.id}" data-name="${esc(fc)}" style="width:100%;min-height:48px;margin-top:10px">Start now</button><div class="nexus-protocol-muted" style="margin-top:6px">Sets today as the start date. Logging your first dose is optional.</div>`:(p.status==="draft"||p.status==="planned")?`<button type="button" class="proto-finish-setup nx-proto-firstlog-action" data-id="${p.id}" style="width:100%;min-height:48px;margin-top:10px">Finish setup</button><div class="nexus-protocol-muted" style="margin-top:6px">Complete the required protocol details before starting.</div>`:""}
     </div>`;
   };
 

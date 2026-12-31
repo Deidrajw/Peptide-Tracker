@@ -43,3 +43,7 @@ Main d81ab927 all four final push workflows SUCCESS, including #52690532027. PR1
 ## 2026-12-30 — v0.9.27-beta.7.3 application publication verified
 - Explicit PR178-only approval; exact candidate 5662cf566879b4baf18a41f8defc6ce9a9473ffe 9/9 CI, 24/24 browser, 8/8 dedicated pause, 80/80 synthetic math, 4/4 fictional loopback, artifact 18252084149 independently 28/28 exact sources and CRC. [User-reported physical iPhone 10/10 including VoiceOver](https://github.com/Deidrajw/Peptide-Tracker/pull/178#issuecomment-8225134320) at f3e2747a unchanged functional scope.
 - Sole squash 29efb6060b22772db627b916d2a0e0a231700424; all 23 changed blobs match candidate. [Primary parity #52823370092](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/52823370092) SUCCESS artifact 18271600882 verified true 16/16 2026-12-30T19:27:21.651Z; independent both-host 28/28 at 19:28:15.214183Z, secondary initial 24/28 transient corrected. No migration or real records tested. Final publication metadata verification separate. PR184 preserved.
+
+
+## 2026-12-30 — Issue195 pending candidate (not publication)
+v0.9.27-beta.7.4-dev.1 on isolated branch from published main 4c1e0fce; prior beta.7.3 retained in canonical publication ledger. Full builder and timing card correction only; no merges/deployment or migration. Fresh CI/physical acceptance required; do not mark released.

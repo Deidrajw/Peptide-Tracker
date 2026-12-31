@@ -16,7 +16,7 @@ const url=pathToFileURL(path.resolve("dist", "Nexus_"+version+"_FULL_DEMO.html")
      await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
      const original=await page.evaluate(()=>JSON.stringify(state.protocols));
      // Real existing builder, with entirely fictional draft inputs and no persistent writes.
-     await page.evaluate(()=>protocolBuilderModal({id:"qa-naming",name:"Original name",goal:"Research focus",status:"draft",startDate:localDate(),compounds:[{name:Object.keys(PEPTIDES)[0],route:"SubQ",unit:"mg",phases:[{type:"dose",durationWeeks:4,dose:""}]}],schedule:{type:"Weekly",days:[1],dosesPerDay:1,times:["08:00"]},notes:""}));
+     await page.evaluate(()=>protocolBuilderModal({id:"qa-naming",name:"Original name",goal:"Research focus",status:"draft",startDate:localDate(),compounds:[{name:Object.keys(PEPTIDES)[0],route:"SubQ",unit:"mg",phases:[{type:"dose",durationWeeks:4,dose:"1"}]}],schedule:{type:"Weekly",days:[1],dosesPerDay:1,times:["08:00"]},notes:""}));
      await page.locator("#pb-next").click();
      const input=page.locator("#pb-name");assert.equal(await input.inputValue(),"Original name");
      await page.locator("#pb-name-suggest").click();

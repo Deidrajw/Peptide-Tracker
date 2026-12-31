@@ -2,6 +2,37 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "v0.9.27-beta.7.3",
+      "publishedAt": "2026-12-30T19:27:21.651Z",
+      "title": "More reliable protocol pauses and resumes",
+      "sourceCommit": "29efb6060b22772db627b916d2a0e0a231700424",
+      "verification": "PR178 primary parity #52823370092 verified 16/16; independent primary and secondary 28/28 at 2026-12-30T19:28:15Z. Final metadata main 4c1e0fce.",
+      "changes": [
+        {
+          "key": "verified-protocol-pause",
+          "title": "Pause and resume with verified saves",
+          "detail": "Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.",
+          "screen": "Protocols",
+          "kind": "safety"
+        },
+        {
+          "key": "independent-pause-isolation",
+          "title": "Keep independently paused protocols paused",
+          "detail": "Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.",
+          "screen": "Protocols",
+          "kind": "safety"
+        },
+        {
+          "key": "pause-history-protection",
+          "title": "Preserve your history during protocol changes",
+          "detail": "Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.",
+          "screen": "Protocols / Today / Calendar",
+          "kind": "safety"
+        }
+      ],
+      "dataImpact": "No storage key or schema migration, automatic correction, change to dosage calculations or inventory deductions. Explicit verified pause/resume actions update only eligible protocol lifecycle records and linked pause history. Fictional isolated DEMO does not write or sync live data."
+    },
+    {
       "version": "v0.9.27-beta.7.2",
       "publishedAt": "2026-12-30T05:51:06.331Z",
       "title": "Clearer vial selection and safer dose Undo",
