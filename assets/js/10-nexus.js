@@ -1690,7 +1690,8 @@ const NX_QUICK_TOOLS=[
   {id:"history",label:"Compound history",hint:"Recorded doses",icon:nxQuickSvg('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3.5 2"/>')},
   {id:"learn",label:"Learn",hint:"Guides & tools",icon:nxQuickSvg('<path d="M12 6c-2-2-5-2-8-1v14c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v14"/>')},
   {id:"journal",label:"Journal",hint:"Your entries",icon:nxQuickSvg('<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M12 8h5M12 12h5M12 16h4"/>')},
-  {id:"plans",label:"Plans",hint:"Goals & research",icon:nxQuickSvg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>')}
+  {id:"plans",label:"Plans",hint:"Goals & research",icon:nxQuickSvg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>')},
+  {id:"quick-protocol",label:"Quick Protocol",hint:"Create a draft",icon:nxQuickSvg('<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>')}
 ];
 function nxQuickIds(){
   const ids=state.settings?.nxQuickAccess;
@@ -1711,6 +1712,7 @@ async function nxUsageEvent(feature){
 }
 function nxQuickGo(id){
   nxUsageEvent(id);
+  if(id==="quick-protocol")return nexusQuickPlanWizard();
   if(id==="calc")return nxOpenCalculator();
   if(id==="changes")return nxCheckinComparison(14);
   if(id==="stash"||id==="supplies"){tab="stash";state._stashSub=id==="supplies"?"equipment":"kits";render();window.scrollTo(0,0);return;}

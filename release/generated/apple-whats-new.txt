@@ -1,2 +1,3 @@
 Quick Protocol draft setup candidate
 - Create a lightweight Quick Protocol draft: Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.
+- Optional Quick Protocol shortcut: Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.

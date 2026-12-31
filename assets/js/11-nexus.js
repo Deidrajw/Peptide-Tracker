@@ -2673,8 +2673,10 @@ function nexusQuickPlanWizard(existing){
         clearSaveWarningAfterVerifiedWrite();
       }
       state=result.next;
+      const showSavedDraft=tab==="home"&&modalEl?.querySelector(".modal")===m;
       if(modalEl?.querySelector(".modal")===m)closeModal();
-      renderBody();
+      if(showSavedDraft){tab="protocols";render();window.scrollTo(0,0);}
+      else renderBody();
     }catch(error){
       if(saving&&!_demoActive)showSaveWarning();
       if(modalEl?.querySelector(".modal")===m){saving=false;next.disabled=false;next.textContent=step===1?"Continue":"Save draft";issue(String(error?.message||"Draft could not be saved.").replace(/\bQuick Plans\b/g,"Quick Protocols").replace(/\bQuick Plan\b/g,"Quick Protocol"));}

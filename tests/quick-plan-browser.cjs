@@ -4,6 +4,45 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const version=require('../release/release.json').version;
 const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html')).href;
+const today=page=>page.locator('nav[aria-label="Primary navigation"] button[data-tab="home"]').click();
+const protocols=page=>page.locator('nav[aria-label="Primary navigation"] button[data-tab="protocols"]').click();
+const shortcut=page=>page.getByRole('button',{name:'Open Quick Protocol',exact:true});
+async function configureShortcut(page){
+ await today(page);
+ const before=await page.evaluate(()=>nxQuickIds());
+ assert.deepEqual(before,['calc','changes','stash','history']);
+ assert.equal(await shortcut(page).count(),0);
+ await page.locator('#nx-qa-customize').click();
+ const choice=page.locator('.nx-qa-picker input[value="quick-protocol"]');
+ assert.equal(await choice.isChecked(),false);
+ await choice.click();
+ assert.equal(await choice.isChecked(),false);
+ assert.match(await page.locator('#nx-qa-error').textContent(),/up to four/);
+ await page.locator('.nx-qa-picker input[value="history"]').uncheck();
+ await choice.check();
+ await page.locator('#nx-qa-save').click();
+ await shortcut(page).waitFor();
+ assert.deepEqual(await page.evaluate(()=>nxQuickIds()),['calc','changes','stash','quick-protocol']);
+ assert.ok((await shortcut(page).boundingBox()).height>=44);
+ assert.ok(await page.evaluate(()=>{const e=document.querySelector('.nx-qa-grid');return e.scrollWidth<=e.clientWidth+1;}));
+ const snapshot=await page.evaluate(()=>JSON.stringify(state.quickPlans||[]));
+ await shortcut(page).click();
+ assert.ok(await page.locator('#nx-quick-wizard').isVisible());
+ assert.equal(await page.locator('#nx-protocol-create-menu').count(),0);
+ await page.locator('#nx-quick-wizard #x').click();
+ assert.ok(await shortcut(page).isVisible());
+ assert.equal(await page.evaluate(()=>JSON.stringify(state.quickPlans||[])),snapshot);
+}
+async function removeShortcut(page){
+ await today(page);
+ await shortcut(page).waitFor();
+ await page.locator('#nx-qa-customize').click();
+ await page.locator('.nx-qa-picker input[value="quick-protocol"]').uncheck();
+ await page.locator('.nx-qa-picker input[value="history"]').check();
+ await page.locator('#nx-qa-save').click();
+ await page.waitForFunction(()=>!document.querySelector('[data-nx-quick="quick-protocol"]'));
+ assert.deepEqual(await page.evaluate(()=>nxQuickIds()),['calc','changes','stash','history']);
+}
 (async()=>{
  for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
   const browser=await engine.launch({headless:true});
@@ -14,7 +53,8 @@ const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html'))
     await page.goto(url);
     await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true&&typeof nexusQuickPlanWizard==='function');
     await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
-    await page.locator('nav[aria-label="Primary navigation"] button[data-tab="protocols"]').click();
+    await configureShortcut(page);
+    await protocols(page);
     const original=await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies]));
     assert.ok(await page.locator('#new-protocol').isVisible());
     assert.equal(await page.locator('#nx-quick-new').count(),0,'no hidden duplicate quick create button');
@@ -35,8 +75,8 @@ const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html'))
     assert.equal(await page.locator('#nx-protocol-create-menu').count(),0);
     await page.locator('#proto-builder-x').click();
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
-    await create.click();
-    await page.locator('#nx-quick-new').click();
+    await today(page);
+    await shortcut(page).click();
     assert.match(await page.locator('#nx-quick-wizard').textContent(),/New Quick Protocol/);
     assert.equal(await page.locator('#nx-protocol-create-menu').count(),0);
     assert.equal(await page.locator('#nx-quick-compound').inputValue(),'');
@@ -73,6 +113,7 @@ const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html'))
     await page.waitForFunction(()=>state.quickPlans[0].revision===2);
     assert.equal(await page.evaluate(()=>state.quickPlans[0].name),'Edited draft');
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
+    await removeShortcut(page);
     await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
     assert.deepEqual(errors,[]);console.log('PASS',name,width,theme);
    }finally{await page.close();}
@@ -121,10 +162,19 @@ async function runLive(engine,name){
    const durable=()=>page.evaluate(()=>JSON.parse(localStorage.getItem(STORE_KEY)));
    await page.goto(origin);await ready();
    assert.equal(await page.evaluate(()=>_demoActive),false);
+   const beforePrefs=await durable();
+   await configureShortcut(page);
+   const afterPrefs=await durable();
+   const stripPrefs=s=>{const copy=structuredClone(s);for(const k of Object.keys(copy))if(k.startsWith("_"))delete copy[k];delete copy.settings.nxQuickAccess;return copy;};
+   assert.deepEqual(stripPrefs(afterPrefs),stripPrefs(beforePrefs));
+   assert.deepEqual(afterPrefs.settings.nxQuickAccess,["calc","changes","stash","quick-protocol"]);
+   await page.reload();await ready();
+   await today(page);await shortcut(page).waitFor();
+   await protocols(page);
    for(const type of ['fixed','flexible','as_needed']){
     const before=await durable();
-    await page.locator('#new-protocol').click();
-    await page.locator('#nx-quick-new').click();
+    if(type==="fixed"){await today(page);await shortcut(page).click();}
+    else {await page.locator('#new-protocol').click();await page.locator('#nx-quick-new').click();}
     const compound=await page.evaluate(()=>nexusQuickPlanCatalogue()[0]);
     await page.locator('#nx-quick-compound').selectOption(compound);
     await page.locator('input[name="nx-quick-type"][value="'+type+'"]').check();
@@ -146,6 +196,9 @@ async function runLive(engine,name){
    await page.locator('#nx-quick-next').click();await page.waitForFunction(()=>state.quickPlans[0].revision===2);
    const after=await durable();assert.equal(after.quickPlans[0].name,'Edited verified draft');
    assert.deepEqual(protectedState(after),protectedState(before));
+   await removeShortcut(page);
+   await page.reload();await ready();
+   assert.deepEqual((await durable()).settings.nxQuickAccess,["calc","changes","stash","history"]);
    // Simulate another same-origin tab updating a shared key while the draft form is open.
    await page.locator('.nx-quick-edit').first().click();await page.locator('#nx-quick-next').click();
    await page.locator('#nx-quick-name').fill('Stale form must not overwrite');

@@ -56,3 +56,6 @@ Preserve fixed, flexible and as-needed distinctions; no clinical defaults, autom
 
 ## 2026-12-30 — Quick Protocol discoverability correction (draft only)
 Explicit user approval: rename visible feature to Quick Protocols and use existing Create protocol CTA to choose Quick Protocol / Full Protocol. Keep existing full builder, internal data representation, and scope of draft writer. No approval for release or activation.
+
+## 2026-12-30 — Optional Quick Protocol shortcut (#179 / PR184)
+User approved optional Quick Protocol shortcut in the existing customizable Today Quick Access area. No forced addition, no fifth slot, no new navigation tab. Reuse identical draft wizard, existing preference persistence and local opt-in usage-count policy; cancel keeps Today, successful draft save surfaces Protocol draft list. Keep full builder and prior decisions unchanged. No activation or release approval.
