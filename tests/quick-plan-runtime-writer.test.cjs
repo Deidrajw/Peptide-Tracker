@@ -416,7 +416,8 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
    const bad=clone(saved);change(bad);const r=harness(saved);await assert.rejects(r.restore(bad));assert.equal(r.writes(),0);assert.equal(r.recoveryWrites(),0);
   }
   const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
-  const f=harness(blank);await assert.rejects(f.restore(saved),/source provenance/);assert.equal(f.recoveryWrites(),0);
+  const f=harness(blank);await f.restore(saved);assert.deepEqual(f.raw().supplies,saved.supplies);assert.deepEqual(f.raw().peptides,saved.peptides);
+  const corrupt=clone(saved);corrupt.supplies[0].vials[0].remainingMg++;const bad=harness(blank);await assert.rejects(bad.restore(corrupt));assert.equal(bad.recoveryWrites(),0);
  });
  await test('fresh restore rejects forged lifecycle transitions, orphan source metadata and populated legacy replacement',async()=>{
   const s=seed();s.quickPlans[0]={...s.quickPlans[0],name:"Fictional tracking",notes:""};
@@ -515,6 +516,56 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   const q=harness(saved);await q.restore(incoming);assert.deepEqual(q.raw().peptides,saved.peptides);assert.deepEqual(q.raw().nexusQuickComboSessions,saved.nexusQuickComboSessions);
   const bad=clone(incoming);bad.nexusQuickComboSessions[0].sources[0].id="tampered";
   const r=harness(saved);await assert.rejects(r.restore(bad));assert.equal(r.recoveryWrites(),0);
+ });
+ await test('fresh restore validates captured physical, blend and legacy-v2 grouped history, edited and reversed sessions',async()=>{
+  const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
+  for(const mode of ['physical','ledger','legacy-v2']){
+   const s=comboFixture(mode);s.quickPlans.forEach(p=>Object.assign(p,{name:p.id,notes:""}));
+   const h=harness(s);await comboCall(h,comboCommand(mode));
+   for(const operation of ["initial","edit","undo"]){
+    if(operation==="edit")await comboCall(h,correctionCommand(h,"edit","combo-session",replacementCommand(mode)));
+    if(operation==="undo")await comboCall(h,correctionCommand(h,"undo","combo-replacement"));
+    const saved=h.raw(),q=harness(blank);await q.restore(saved,"onboarding");
+    assert.deepEqual(q.raw().nexusQuickComboSessions,saved.nexusQuickComboSessions);assert.deepEqual(q.raw().supplies,saved.supplies);assert.deepEqual(q.raw().peptides,saved.peptides);
+    for(const change of [v=>v.supplies[0].vials[0].remainingMg++,v=>v.nexusQuickComboSessions[0].sources[0].before.vials[0].remainingMg++,v=>v.nexusQuickComboSessions[0].members[0].dose.dose="9"]){
+     const bad=clone(saved);change(bad);const r=harness(blank);await assert.rejects(r.restore(bad));assert.equal(r.recoveryWrites(),0);assert.equal(r.writes(),0);
+    }
+   }
+  }
+ });
+ await test('fresh restore validates formulation original and correction ledgers and refuses changed terminal source',async()=>{
+  const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
+  for(const kind of ["nasal","capsule"]){
+   const s=formulationFixture(kind);Object.assign(s.quickPlans[0],{name:"Fictional tracking",notes:""});
+   const h=harness(s);await formulationCall(h,kind,formulationTx(kind));
+   const verify=async()=>{const saved=h.raw(),q=harness(blank);await q.restore(saved);assert.deepEqual(q.raw().formulationStocks,saved.formulationStocks);assert.deepEqual(q.raw().peptides,saved.peptides);
+   for(const change of [v=>v.formulationStocks[0][kind==="nasal"?"remainingMg":"remainingCount"]++,v=>v.formulationStocks[0].transactions[0].quickProtocolCheckpoint.before[kind==="nasal"?"remainingMg":"remainingCount"]++,v=>v.formulationStocks[0].transactions[0].doseSnapshot.dose="999"]){
+     const bad=clone(saved);change(bad);const r=harness(blank);await assert.rejects(r.restore(bad));assert.equal(r.recoveryWrites(),0);}};
+   await verify();
+   await editFormulation(h,kind);await verify();
+   const edited=h.raw().peptides[A].doses[0];await formulationCall(h,kind,{type:"reverse",tx:{transactionId:"form-edit-t",reversalId:"form-edit-u",compound:A,doseId:"form-edit-d",sourceId:"source"}},{...intent,expectedDose:edited});await verify();
+  }
+ });
+ await test('fresh restore verifies standalone backed edit and Undo audit against original physical source',async()=>{
+  const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};
+  const s=seed();Object.assign(s.quickPlans[0],{name:"Fictional tracking",notes:""});
+  for(const kind of ["backed","untracked"]){
+   const h=harness(s);await h.call(kind,kind==="backed"?entry:dose);
+   await h.correct(kind,{dose:"2"},"edit");
+   for(const operation of ["edit","undo"]){
+    if(operation==="undo")await h.correct(kind,{},"undo");
+    const saved=h.raw(),q=harness(blank);await q.restore(saved);assert.deepEqual(q.raw().nexusDoseAudit,saved.nexusDoseAudit);assert.deepEqual(q.raw().supplies,saved.supplies);
+    const bad=clone(saved);bad.nexusDoseAudit[0].previousDose.quickPlanId="missing";const r=harness(blank);await assert.rejects(r.restore(bad));assert.equal(r.recoveryWrites(),0);
+   }
+  }
+ });
+ await test('generic fictional save cannot remove protected Quick history after explicit logging; durable real state untouched',async()=>{
+  const s=seed(),h=harness(s,{demo:true});await h.call("untracked");
+  const saved=h.state();vm.runInContext("state.peptides['Fictional A'].doses=[]",h.c);
+  assert.equal(await vm.runInContext("nexusCommitCurrentState()",h.c),false);
+  assert.deepEqual(h.state(),saved);assert.deepEqual(h.raw(),s);assert.equal(h.writes(),0);
+  vm.runInContext("state.dailyLogs.push({id:111})",h.c);assert.equal(await vm.runInContext("nexusCommitCurrentState()",h.c),true);
+  assert.equal(h.state().dailyLogs.length,s.dailyLogs.length+1);assert.deepEqual(h.raw(),s);
  });
  await test('grouped correction rejects quota and stale competing tabs; isolated DEMO restores only fictional stock',async()=>{
   const s=comboFixture("ledger"),h=harness(s);await comboCall(h,comboCommand("ledger"));const saved=h.raw();

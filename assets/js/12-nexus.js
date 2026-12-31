@@ -469,11 +469,15 @@ function wireBody() {
         const unit=cfg(name).unit;
         const label=slots.length>1?name+" · "+(index+1):name;
         const done=slot.status==="taken";
+        if(done&&slot.dose?.quickPlanId)return; // rendered by explicit Quick projection below
         const desc=done?("Recorded"+(slot.dose?.dose?" · "+slot.dose.dose+" "+unit:"")+(slot.dose?.site?" · "+slot.dose.site:""))
           :slot.status==="moved"?"Rescheduled":slot.status==="skipped"?"Skipped":slot.status==="overdue"?"Overdue · unresolved":"Scheduled"+(slot.time?" · "+slot.time:"");
         (done?grouped.completed:grouped.scheduled).push({label,desc,status:slot.status});
       });
     });
+    const quick=nexusQuickDisplayProjection(date);
+    grouped.completed.push(...nexusQuickHistoryRows(quick));
+    grouped.scheduled.push(...nexusQuickScheduleRows(quick));
     state.dailyLogs.filter(l=>dayKey(l.date)===date).forEach(l=>grouped.wellness.push({label:"Daily check-in",desc:"Mood: "+(l.mood||"Not specified")}));
     state.weightLogs.filter(l=>dayKey(l.date)===date).forEach(l=>grouped.wellness.push({label:"Weight",desc:l.weight+" "+(state.settings.weightUnit||"lbs")}));
     (state.measurementLogs||[]).filter(l=>dayKey(l.date)===date).forEach(l=>grouped.wellness.push({label:"Measurements",desc:[l.waist?"Waist: "+l.waist:"",l.hips?"Hips: "+l.hips:""].filter(Boolean).join(" · ")||"Recorded"}));

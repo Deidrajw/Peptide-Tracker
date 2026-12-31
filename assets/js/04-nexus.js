@@ -2541,6 +2541,9 @@ function restDayOnCadence(data, day) {
   return (sch.scheduleDays || 1) === 1;
 }
 function doseDayFor(data, d) {
+  // The original attributed logical date is immutable; later rollover or a
+  // legacy cadence must never move a Quick Protocol record to another day.
+  if(typeof d?.quickPlanId==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.quickPlanLocalDate||""))return d.quickPlanLocalDate;
   const R = dayRolloverHours();
   if (!d || !d.date) return dayKey(d && d.date);
   const cal = calendarDayKey(d.date);

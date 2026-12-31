@@ -251,6 +251,227 @@ function nexusRestoreHasRecords(snapshot,plans){
    ["dailyLogs","weightLogs","measurementLogs","activityLogs","macroLogs","supplementLogs","protocols","supplies","formulationStocks","equipmentItems","comboPresets","preparedDoses","nexusDoseAudit","nexusQuickComboSessions"].some(k=>Array.isArray(snapshot[k])&&snapshot[k].length)||
    ["goals","research","shopping"].some(k=>Array.isArray(snapshot.plans?.[k])&&snapshot.plans[k].length));
 }
+// Validate the supplied snapshot without replaying inventory mutations. Exact
+// terminal checks are conservative: if a source changed outside the recorded
+// chain, the backup remains review-only instead of manufacturing provenance.
+function nexusValidateFreshQuickSources(snapshot){
+ const fail=m=>{throw Error("Quick Protocol restore blocked: "+m);},same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const copy=v=>JSON.parse(JSON.stringify(v)),near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=0.000001;
+ const exact=(a,id)=>{const matches=(a||[]).filter(x=>String(x.id)===String(id));if(matches.length!==1)fail("Unique original source required.");return matches[0];};
+ const rows=["peptides","customPeptides"].flatMap(bucket=>Object.entries(snapshot[bucket]||{}).flatMap(([name,record])=>(record.doses||[]).map(dose=>({bucket,name,dose}))));
+ const plans=snapshot.quickPlans||[],journal=nexusQuickComboLedger(snapshot);
+ for(const k of ["supplies","formulationStocks","nexusDoseAudit","preparedDoses"])if(snapshot[k]!==undefined&&!Array.isArray(snapshot[k]))fail("Malformed source collection.");
+ const rowKey=(bucket,name,d)=>JSON.stringify([bucket,name,String(d.id)]);
+ const tagged=d=>d?.quickPlanId!==undefined;
+ const identity=(name,d)=>{
+   const p=plans.find(x=>x.id===d.quickPlanId);
+   if(!p||p.status==="draft"||p.compoundKey!==name||typeof d.quickPlanLocalDate!=="string"||
+      d.quickPlanLocalDate<p.startDate||(p.endDate&&d.quickPlanLocalDate>p.endDate)||
+      typeof d.date!=="string"||!Number.isFinite(Date.parse(d.date)))fail("Original attribution proof invalid.");
+ };
+ const seenRows=new Set(),groupKits=new Map(),physical=new Map(),formEvents=new Set();
+ const physicalProof=(name,dose,source=undefined,unit=undefined,record=true)=>{
+   if(dose.trackingMode!=="backed"||dose.isBlendDose||dose.fromPreparedId!=null||dose.sourceKind!=null||
+      !Array.isArray(dose.allocations)||!dose.allocations.length||!Number.isFinite(Number(dose.dose))||Number(dose.dose)<=0)fail("Original physical allocation missing.");
+   const used=new Set();let total=0,scale=unit==="mg"?1:unit==="mcg"?1000:null;
+   for(const a of dose.allocations){
+     if(a.kitId==null||a.vialId==null)fail("Original source identity missing.");
+     const key=JSON.stringify([String(a.kitId),String(a.vialId)]),kit=source||exact(snapshot.supplies,a.kitId);
+     const v=exact(kit.vials,a.vialId),mass=a.beforeRemainingMg-a.afterRemainingMg,amount=Number(a.amount);
+     const capacity=Number(v.vialMg||kit.vialMg);
+     if(used.has(key)||kit.name!==name||kit.isBlend||String(kit.id)!==String(a.kitId)||!Number.isFinite(capacity)||
+        !Number.isFinite(a.beforeRemainingMg)||!Number.isFinite(a.afterRemainingMg)||a.beforeRemainingMg>capacity||a.afterRemainingMg<0||
+        mass<=0||!Number.isFinite(amount)||amount<=0||!["open","active","empty"].includes(a.afterStatus)||
+        (a.afterStatus==="empty")!==(a.afterRemainingMg===0))fail("Physical source checkpoint invalid.");
+     const factor=near(amount,mass)?1:near(amount,mass*1000)?1000:null;
+     if(!factor||(scale!==null&&scale!==factor))fail("Physical source amount differs from checkpoint.");
+     scale=factor;used.add(key);total+=amount;
+     if(!source&&record){
+       const events=physical.get(key)||[];
+       events.push({date:dose.date,before:a.beforeRemainingMg,after:a.afterRemainingMg,status:a.afterStatus,vial:v,kitId:String(a.kitId)});
+       physical.set(key,events);
+     }
+   }
+   if(!near(total,Number(dose.dose)))fail("Physical allocation does not match original dose.");
+ };
+ // Each captured group proves the full source delta and complete member set;
+ // a reversed session has no remaining dose rows, but retains the same proof.
+ const sessions=new Map(journal.filter(e=>e.kind==="session").map(e=>[e.id,e])),reversals=new Map(journal.filter(e=>e.kind==="reversal").map(e=>[e.reverses,e]));
+ for(const e of journal){
+   if(e.kind==="reversal"){
+     const original=sessions.get(e.reverses);
+     if(!original||e.day!==original.day||!["undo","edit"].includes(e.operation)||
+       (e.operation==="edit"?(!sessions.has(e.replacementId)||journal.indexOf(sessions.get(e.replacementId))<=journal.indexOf(e)):e.replacementId!==undefined))fail("Invalid group reversal proof.");
+     if(e.operation==="edit"){
+       const replacement=sessions.get(e.replacementId),membership=x=>x.members.map(m=>[m.bucket,m.name,m.kind,m.nativeUnit,m.dose.quickPlanId??null,m.dose.site,m.sources]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+       if(replacement.sessionKind!==original.sessionKind||replacement.date!==original.date||replacement.method!==original.method||replacement.grouping!==original.grouping||!same(membership(replacement),membership(original)))fail("Replacement group membership differs.");
+     }
+     for(const s of original.sources){if(!same(groupKits.get(s.id),s.after))fail("Group source reversal chain differs.");groupKits.set(s.id,s.before);}
+     continue;
+   }
+   const expected=new Map(),memberIds=new Set();
+   if(!["combo","blend-session"].includes(e.sessionKind)||!["SubQ","IM"].includes(e.method)||!["mixed_syringe","separate_injection"].includes(e.grouping)||
+      !Number.isFinite(Date.parse(e.date))||(e.sessionKind==="combo"?e.members.length<2:e.members.length!==1)||
+      !e.members.some(m=>tagged(m.dose)))fail("Invalid group session proof.");
+   for(const m of e.members){
+     const d=m.dose,key=rowKey(m.bucket,m.name,d);
+     if(memberIds.has(key)||seenRows.has(key)||!["peptides","customPeptides"].includes(m.bucket)||!["physical","blend"].includes(m.kind)||
+       !["mg","mcg"].includes(m.nativeUnit)||d.trackingMode!=="backed"||d.fromPreparedId!=null||d.sourceKind!=null||
+       (m.kind==="blend"?d.isBlendDose!==true:!!d.isBlendDose)||d.comboId!==e.id||d.date!==e.date||d.method!==e.method||d.comboAdministration!==e.grouping||
+       !Array.isArray(d.allocations)||!d.allocations.length||!Array.isArray(m.sources)||m.sources.length!==d.allocations.length||
+       !near(d.allocations.reduce((v,a)=>v+Number(a.amount),0),Number(d.dose)))fail("Invalid group member proof.");
+     if(tagged(d)){identity(m.name,d);if(d.quickPlanLocalDate!==e.day)fail("Group attribution day differs.");}
+     const actual=rows.filter(r=>rowKey(r.bucket,r.name,r.dose)===key);
+     if(reversals.has(e.id)?actual.length!==0:actual.length!==1||!same(actual[0].dose,d))fail("Group member history differs.");
+     memberIds.add(key);seenRows.add(key);
+     const pairs=new Set();
+     for(const a of d.allocations){
+       const pair=JSON.stringify([String(a.kitId),String(a.vialId)]);
+       if(pairs.has(pair)||!m.sources.some(s=>same(s,[String(a.kitId),String(a.vialId)])))fail("Group allocation identity differs.");
+       pairs.add(pair);const list=expected.get(String(a.kitId))||[];list.push({a,m});expected.set(String(a.kitId),list);
+     }
+   }
+   if(e.sources.length!==expected.size||new Set(e.sources.map(s=>s.id)).size!==e.sources.length)fail("Group source set differs.");
+   for(const s of e.sources){
+     const allocations=expected.get(s.id),before=s.before,after=s.after;
+     if(!allocations?.length||String(before?.id)!==s.id||String(after?.id)!==s.id||before.name!==after.name||
+       (groupKits.has(s.id)&&!same(groupKits.get(s.id),before)))fail("Group checkpoint chain differs.");
+     const normalized=copy(after);
+     for(const {a,m} of allocations){
+       const old=exact(before.vials,a.vialId),changed=exact(after.vials,a.vialId),v=exact(normalized.vials,a.vialId);
+       const mass=Number(a.amount)/(m.nativeUnit==="mcg"?1000:1);
+       if(m.name!==before.name||!["open","active"].includes(old.status)||!["open","active","empty"].includes(changed.status)||!Number.isFinite(mass)||mass<=0)fail("Invalid group source.");
+       v.remainingMg=old.remainingMg;v.status=old.status;
+       if(m.kind==="physical"){
+         if(before.isBlend||!near(old.remainingMg-changed.remainingMg,mass)||!near(old.remainingMg,a.beforeRemainingMg)||
+           !near(changed.remainingMg,a.afterRemainingMg)||changed.status!==a.afterStatus||!Number.isFinite(Number(old.vialMg||before.vialMg))||old.remainingMg>Number(old.vialMg||before.vialMg))fail("Group physical debit differs.");
+       }else{
+         const ledger=after.doseLog?.at(-1),b=copy(before),n=copy(after);
+         if(!before.isBlend||!m.dose.isBlendDose||allocations.length!==1||!ledger||ledger.id!==a.ledgerId||
+           String(ledger.vialId)!==String(a.vialId)||ledger.transactionId!==e.id||!near(ledger.totalMgDrawn,mass)||
+           !same(after.doseLog.slice(0,-1),before.doseLog)||!near(getBlendOpenVialRemainingMg(b)-(changed.status==="empty"?0:getBlendOpenVialRemainingMg(n)),mass)||
+           !same(b,before)||!same(n,after))fail("Group blend ledger differs.");
+         normalized.doseLog=before.doseLog;normalized.emptyVials=before.emptyVials;normalized.reconDate=before.reconDate;
+       }
+     }
+     if(!same(normalized,before))fail("Group source contains unrelated changes.");
+     groupKits.set(s.id,after);
+   }
+ }
+ for(const [id,terminal] of groupKits)if(!same(exact(snapshot.supplies,id),terminal))fail("Group source terminal balance differs.");
+ // Formulation events and their inverses retain exact tagged dose snapshots.
+ for(const stock of snapshot.formulationStocks||[]){
+   const events=stock.transactions||[];
+   if(!Array.isArray(events))fail("Malformed formulation ledger.");
+   const quick=events.filter(e=>tagged(e.doseSnapshot)||e.quickProtocolCheckpoint!==undefined);
+   if(!quick.length)continue;
+   exact(snapshot.formulationStocks,stock.id);
+   const map=new Map(),reversed=new Set(),capsule=stock.containerType==="capsule-bottle",nasal=stock.containerType==="nasal-bottle";
+   const fields=capsule?["remainingCount"]:["remainingMg","remainingMl"];
+   let terminal=null;
+   if(!capsule&&!nasal||new Set(events.map(e=>e.id)).size!==events.length)fail("Invalid formulation source ledger.");
+   for(const event of events){
+     if(!quick.includes(event)&&!map.has(event.reverses)){if(terminal)fail("Later formulation event needs review.");continue;}
+     if(map.has(event.reverses)){
+       const original=map.get(event.reverses);
+       if(reversed.has(event.reverses)||event.kind!==(capsule?"reverse-capsules":"reverse-prepared-nasal")||
+         String(event.doseId)!==String(original.doseId)||String(event.sourceContainerId)!==String(stock.id)||
+         !same(terminal,original.quickProtocolCheckpoint.after)||
+         (capsule?event.count!==original.count:!near(event.amountMg,original.amountMg)||!near(event.volumeMl,original.volumeMl)))fail("Formulation reversal differs.");
+       reversed.add(event.reverses);terminal=original.quickProtocolCheckpoint.before;continue;
+     }
+     const d=event.doseSnapshot,p=event.quickProtocolCheckpoint;
+     if(!tagged(d)||event.kind!==(capsule?"administer-capsules":"administer-prepared-nasal")||
+       event.compound!==stock.compound||String(event.sourceContainerId)!==String(stock.id)||String(d.sourceContainerId)!==String(stock.id)||
+       d.sourceKind!=="formulation-container"||d.trackingMode!=="backed"||String(d.id)!==String(event.doseId)||d.date!==event.date||
+       (capsule?d.capsuleTransactionId:d.preparedTransactionId)!==event.id||!p||!p.before||!p.after||
+       (terminal&&!same(terminal,p.before))||fields.some(k=>!Number.isFinite(p.before[k])||!Number.isFinite(p.after[k])||p.after[k]<0||p.before[k]<=p.after[k])||
+       !near(d.amountMg,event.amountMg)||!(near(Number(d.dose),event.amountMg)||near(Number(d.dose),event.amountMg*1000)))fail("Formulation checkpoint differs.");
+     if(capsule?(!Number.isSafeInteger(event.count)||event.count<=0||d.capsuleCount!==event.count||!near(p.before.remainingCount-p.after.remainingCount,event.count)||
+       !near(event.count*event.mgPerCapsule,event.amountMg)||d.mgPerCapsule!==event.mgPerCapsule):
+       (!Number.isSafeInteger(event.sprays)||event.sprays<=0||d.sprayCount!==event.sprays||!near(event.sprays*event.mgPerSpray,event.amountMg)||
+       !near(event.sprays*event.mlPerSpray,event.volumeMl)||!near(d.volumeMl,event.volumeMl)||!near(p.before.remainingMg-p.after.remainingMg,event.amountMg)||
+       !near(p.before.remainingMl-p.after.remainingMl,event.volumeMl)))fail("Formulation source debit differs.");
+     if(event.replacesTransactionId!==undefined||event.replacesDoseId!==undefined){
+       const replaced=map.get(event.replacesTransactionId);
+       if(!replaced||!reversed.has(replaced.id)||String(replaced.doseId)!==String(event.replacesDoseId)||replaced.doseSnapshot.quickPlanId!==d.quickPlanId||replaced.date!==event.date)fail("Formulation replacement provenance differs.");
+     }
+     identity(stock.compound,d);map.set(event.id,event);terminal=p.after;
+   }
+   if(!terminal||fields.some(k=>!near(stock[k],terminal[k])))fail("Formulation terminal balance differs.");
+   for(const [id,e] of map){
+     const matches=rows.filter(r=>r.name===stock.compound&&String(r.dose.id)===String(e.doseId));
+     if(reversed.has(id)?matches.length!==0:matches.length!==1||!same(matches[0].dose,e.doseSnapshot))fail("Formulation history differs.");
+     if(matches.length)formEvents.add(rowKey(matches[0].bucket,matches[0].name,matches[0].dose));
+   }
+ }
+ // Corrected standalone histories retain original audit rows; validate an
+ // explicit undo or edit chain before considering current exact allocations.
+ const audit=(snapshot.nexusDoseAudit||[]).filter(e=>tagged(e.previousDose));
+ const finalAudit=new Map(),auditIds=new Set();
+ const allocationMass=(a,mg)=>near(Number(a.amount),mg)||near(Number(a.amount),mg*1000);
+ const sameSource=(a,b)=>String(a.kitId)===String(b.kitId)&&String(a.vialId)===String(b.vialId)&&near(a.beforeRemainingMg,b.beforeRemainingMg);
+ for(const e of audit){
+   const d=e.previousDose,key=JSON.stringify([e.compound,String(e.doseId)]),prior=finalAudit.get(key);
+   identity(e.compound,d);
+   if(!e.id||auditIds.has(e.id)||String(d.id)!==String(e.doseId)||!["edit","undo"].includes(e.operation)||prior?.operation==="undo")fail("Invalid dose correction audit.");
+   auditIds.add(e.id);
+   if(prior&&(prior.previousDose.quickPlanId!==d.quickPlanId||prior.previousDose.date!==d.date||prior.previousDose.trackingMode!==d.trackingMode))fail("Correction attribution changed.");
+   if(d.trackingMode==="backed"){
+     if(d.comboId!=null||d.sourceKind!=null)fail("Correction source proof missing.");
+     physicalProof(e.compound,d,undefined,undefined,false);
+     if(prior&&(!sameSource(prior.previousDose.allocations[0],d.allocations[0])||!allocationMass(d.allocations[0],prior.afterMg)))fail("Physical correction chain differs.");
+     if(d.allocations.length===1){
+       const a=d.allocations[0];
+       if(String(a.kitId)!==String(e.kitId)||String(a.vialId)!==String(e.vialId)||
+         !near(a.beforeRemainingMg-a.afterRemainingMg,e.beforeMg)||!allocationMass(a,e.beforeMg)||
+         !Number.isFinite(e.afterMg)||e.afterMg<0||(e.operation==="undo"?e.afterMg!==0:e.afterMg<=0))fail("Correction source differs.");
+     }else{
+       if(e.operation!=="undo"||!Array.isArray(e.sources)||e.sources.length!==d.allocations.length)fail("Correction split-source proof missing.");
+       for(const a of d.allocations){
+         const matches=e.sources.filter(x=>String(x.kitId)===String(a.kitId)&&String(x.vialId)===String(a.vialId));
+         if(matches.length!==1||!near(matches[0].beforeMg,a.afterRemainingMg)||!near(matches[0].afterMg,a.beforeRemainingMg)||
+            !near(matches[0].restoredMg,a.beforeRemainingMg-a.afterRemainingMg))fail("Correction split-source proof differs.");
+       }
+     }
+   }else if(d.trackingMode!=="untracked"||d.kitId!=null||d.allocations!=null||d.sourceKind!=null||d.comboId!=null)fail("Correction source cannot be verified.");
+   finalAudit.set(key,e);
+ }
+ for(const [key,e] of finalAudit){
+   const d=e.previousDose,matches=rows.filter(r=>JSON.stringify([r.name,String(r.dose.id)])===key);
+   if(e.operation==="undo"?matches.length!==0:matches.length!==1||matches[0].dose.quickPlanId!==d.quickPlanId||matches[0].dose.date!==d.date||
+      matches[0].dose.trackingMode!==d.trackingMode)fail("Correction history differs.");
+   if(d.trackingMode==="backed"){
+     if(e.operation==="edit"){
+       const current=matches[0].dose;
+       if(current.allocations?.length!==1||!sameSource(current.allocations[0],d.allocations[0])||!allocationMass(current.allocations[0],e.afterMg)||
+         !near(current.allocations[0].beforeRemainingMg-current.allocations[0].afterRemainingMg,e.afterMg))fail("Edited original checkpoint differs.");
+     }else for(const a of d.allocations){
+       const kit=exact(snapshot.supplies,a.kitId),vial=exact(kit.vials,a.vialId),k=JSON.stringify([String(a.kitId),String(a.vialId)]);
+       const events=physical.get(k)||[];
+       // Net-zero event: the exact original debit was reversed. No stock is
+       // credited during import; verify the selected backup already has it.
+       events.push({date:d.date,before:a.beforeRemainingMg,after:a.beforeRemainingMg,status:null,vial,kitId:String(a.kitId)});
+       physical.set(k,events);
+     }
+   }
+ }
+ for(const r of rows){
+   const d=r.dose,key=rowKey(r.bucket,r.name,d);
+   if(d.comboId!=null&&sessions.has(String(d.comboId))&&!seenRows.has(key))fail("Unrecognized group member.");
+   if(!tagged(d)||seenRows.has(key)||formEvents.has(key))continue;
+   identity(r.name,d);
+   if(d.trackingMode==="untracked"){
+     if(d.kitId!=null||d.allocations!=null||d.fromPreparedId!=null||d.sourceKind!=null||d.sourceContainerId!=null||d.comboId!=null||d.isBlendDose)fail("Untracked original has source metadata.");
+   }else physicalProof(r.name,d);
+ }
+ for(const chain of physical.values()){
+   chain.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+   for(let i=1;i<chain.length;i++)if(!near(chain[i-1].after,chain[i].before))fail("Physical source history chain differs.");
+   const last=chain.at(-1);
+   if(groupKits.has(last.kitId)||!near(last.vial.remainingMg,last.after)||(last.status===null?!["active","open"].includes(last.vial.status):last.vial.status!==last.status))fail("Physical source terminal balance differs.");
+ }
+}
 function nexusPlanReviewedRestore(prior,next,mode){
  const previous=nexusRestoreQuickDrafts(prior),incoming=nexusRestoreQuickDrafts(next);
  const before=nexusQuickRestoreEvidence(prior,previous),after=nexusQuickRestoreEvidence(next,incoming);
@@ -260,14 +481,8 @@ function nexusPlanReviewedRestore(prior,next,mode){
    throw Error("Quick Protocol restore blocked: the backup would remove or change an existing draft or protocol. Export your current records first.");
  if(before&&before!==after)throw Error("Quick Protocol restore blocked: protected history or source evidence differs from saved records.");
  if(after&&!before){
-   // New-device restoration is currently restricted to source-free Quick
-   // history. Exact-source and audit import require separate provenance QA.
    if(nexusRestoreHasRecords(prior,previous))throw Error("Quick Protocol restore blocked: existing records require exact protected evidence.");
-   if((next.nexusQuickComboSessions||[]).length||(next.nexusDoseAudit||[]).length||
-      ["peptides","customPeptides"].some(b=>Object.values(next[b]||{}).some(r=>(r.doses||[]).some(d=>
-        d.quickPlanId!==undefined&&(d.trackingMode!=="untracked"||d.kitId!=null||d.allocations!=null||
-        d.fromPreparedId!=null||d.sourceKind!=null||d.sourceContainerId!=null||d.comboId!=null||d.isBlendDose)))))
-      throw Error("Quick Protocol restore blocked: imported source provenance needs separate review.");
+   nexusValidateFreshQuickSources(next);
  }
  if(incoming.length){
    const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(next.peptides||{}),...Object.keys(next.customPeptides||{})])];
@@ -309,13 +524,38 @@ async function nexusCommitReviewedRestore(incoming,mode){
  return {hadRecovery:originalRaw!==null};
 }
 
+// DEMO has a separate, in-memory verified checkpoint. Never read the real
+// storage snapshot to establish or roll back fictional protected history.
+let _nexusDemoQuickCheckpoint=null;
+function nexusDemoQuickRemember(next){
+ if(!_demoActive)throw Error("Fictional checkpoint requires DEMO");
+ state=next;
+ if(_nexusDemoQuickCheckpoint!==null||Object.prototype.hasOwnProperty.call(next,"quickPlans")||
+    (next.nexusQuickComboSessions||[]).length)_nexusDemoQuickCheckpoint=JSON.stringify(next);
+ return next;
+}
+function nexusDemoQuickVerifyCurrent(){
+ if(_nexusDemoQuickCheckpoint!==null)nexusPlanOrdinaryTransition(JSON.parse(_nexusDemoQuickCheckpoint),state);
+}
+function nexusDemoQuickOrdinaryCommit(){
+ try{
+   nexusDemoQuickVerifyCurrent();
+   if(_nexusDemoQuickCheckpoint===null&&Object.prototype.hasOwnProperty.call(state,"quickPlans"))
+     throw Error("Quick Protocol DEMO requires an explicit verified transaction");
+   nexusDemoQuickRemember(state);return true;
+ }catch(error){
+   if(_nexusDemoQuickCheckpoint!==null)state=JSON.parse(_nexusDemoQuickCheckpoint);
+   if(typeof showErrorBanner==="function")showErrorBanner("Fictional changes were not saved. Quick Protocol history requires explicit review.");
+   return false;
+ }
+}
 /* Transitional exclusive CAS for reviewed legacy handlers whose validated
  * mutation is already applied to app state. Snapshot the proposed state before
  * awaiting the shared lock, never silently merge another tab's changes.
  * The caller MUST await the boolean and cannot close/re-render on failure.
  */
 async function nexusCommitCurrentState(){
- if(_demoActive)return true;
+ if(_demoActive)return nexusDemoQuickOrdinaryCommit();
  try{
   const writer=nexusWriter();
   const raw=writer.expected();
@@ -467,7 +707,7 @@ function nexusPlanScopedStateChange(snapshot,operation){
 async function nexusCommitScopedStateChange(operation){
  if(_demoActive){
   const result=nexusPlanOrdinaryTransition(state,nexusPlanScopedStateChange(state,operation).next);
-  state=result.next;return true;
+  nexusDemoQuickRemember(result.next);return true;
  }
  try{
   const writer=nexusWriter();
@@ -543,7 +783,7 @@ function nexusPlanQuickLifecycleChange(prior,command){
 }
 async function nexusCommitQuickLifecycleChange(command){
  const captured=JSON.parse(JSON.stringify(command)),plan=prior=>nexusPlanQuickLifecycleChange(prior,captured);
- if(_demoActive){const result=plan(state);state=result.next;return result;}
+ if(_demoActive){nexusDemoQuickVerifyCurrent();const result=plan(state);nexusDemoQuickRemember(result.next);return result;}
  const writer=nexusWriter(),raw=writer.expected();
  if(typeof raw!=="string")throw Error("Verified saved state unavailable");
  const durable=JSON.parse(raw),persistent=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!k.startsWith("_")));
@@ -832,7 +1072,7 @@ function nexusPlanQuickComboCorrection(prior,command){
 }
 async function nexusCommitQuickComboBatch(command){
  const captured=JSON.parse(JSON.stringify(command)),plan=prior=>captured.operation?nexusPlanQuickComboCorrection(prior,captured):nexusPlanQuickComboBatch(prior,captured);
- if(_demoActive){const result=plan(state);state=result.next;return result;}
+ if(_demoActive){nexusDemoQuickVerifyCurrent();const result=plan(state);nexusDemoQuickRemember(result.next);return result;}
  const writer=nexusWriter(),raw=writer.expected();
  if(typeof raw!=="string")throw Error("Verified saved state unavailable");
  const durable=JSON.parse(raw),persistent=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!k.startsWith("_")));
@@ -952,7 +1192,7 @@ async function nexusCommitQuickFormulationOperation(kind,operation,intent){
  if(kind==="nasal"&&!NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED)throw Error("Prepared nasal logging is disabled");
  const command=JSON.parse(JSON.stringify(operation)),captured=JSON.parse(JSON.stringify(intent));
  const plan=prior=>command.type==="edit"?nexusPlanQuickFormulationEdit(prior,kind,command,captured):nexusPlanQuickFormulationOperation(prior,kind,command,captured);
- if(_demoActive){const result=plan(state);state=result.next;return result;}
+ if(_demoActive){nexusDemoQuickVerifyCurrent();const result=plan(state);nexusDemoQuickRemember(result.next);return result;}
  const writer=nexusWriter(),raw=writer.expected();
  if(typeof raw!=="string")throw Error("Verified saved state unavailable");
  const durable=JSON.parse(raw);
@@ -996,7 +1236,7 @@ async function nexusCommitUntrackedDose(name,dose,editing,quickIntent){
     };
     if(_demoActive){
       // DEMO remains strictly in memory; no live localStorage writes or locks.
-      state=plan(JSON.parse(JSON.stringify(state))).next;
+      nexusDemoQuickVerifyCurrent();nexusDemoQuickRemember(plan(JSON.parse(JSON.stringify(state))).next);
       return true;
     }
     const writer=nexusWriter();
@@ -1131,8 +1371,8 @@ async function nexusCommitBackedPhysicalDose(entry,quickIntent){
       return guarded?nexusPlanQuickAwareDose(prior,name,builtin,dose,false,intent,p=>nexusPlanBackedPhysicalDose(p,entry)):nexusPlanBackedPhysicalDose(prior,entry);
     };
     if(_demoActive){
-      const result=plan(state);
-      state=result.next;return result;
+      nexusDemoQuickVerifyCurrent();const result=plan(state);
+      nexusDemoQuickRemember(result.next);return result;
     }
     const writer=nexusWriter();
     // UI navigation, opened forms and filters can change transient state without
@@ -1375,7 +1615,7 @@ async function nexusCommitQuickUntrackedDoseChange(entry,intent){
   try{
     const command=JSON.parse(JSON.stringify(entry)),captured=JSON.parse(JSON.stringify(intent));
     const plan=prior=>nexusPlanQuickDoseCorrection(prior,command,captured,false);
-    if(_demoActive){const result=plan(state);state=result.next;return result;}
+    if(_demoActive){nexusDemoQuickVerifyCurrent();const result=plan(state);nexusDemoQuickRemember(result.next);return result;}
     const writer=nexusWriter(),expected=writer.expected();
     if(typeof expected!=="string")throw Error("Verified saved state unavailable");
     const result=await writer.transaction(JSON.parse(expected),plan);
@@ -1392,7 +1632,7 @@ async function nexusCommitBackedDoseChange(entry,quickIntent){
     const intent=quickIntent==null?null:JSON.parse(JSON.stringify(quickIntent));
     if(intent!==null)entry=JSON.parse(JSON.stringify(entry));
     const plan=prior=>intent!==null?nexusPlanQuickDoseCorrection(prior,entry,intent,true):nexusPlanBackedDoseChange(prior,entry);
-    if(_demoActive){const result=plan(state);state=result.next;return result;}
+    if(_demoActive){nexusDemoQuickVerifyCurrent();const result=plan(state);nexusDemoQuickRemember(result.next);return result;}
     const writer=nexusWriter();
     const expected=intent!==null?writer.expected():null;
     if(intent!==null&&typeof expected!=="string")throw Error("Verified saved state unavailable");
@@ -1410,6 +1650,7 @@ function enterDemoMode(scenario) {
   if(_demoActive) return;
   _realState = JSON.parse(JSON.stringify(state)); // deep clone real state
   _demoActive = true;
+  _nexusDemoQuickCheckpoint=null;
   state = buildDemoState(scenario||"weight_loss");
   // Demo Mode can be entered mid-session, well after the real boot-time migration already
   // ran and set inventoryModelVersion=2 on the PREVIOUS state object — but state here was
@@ -1425,6 +1666,7 @@ function enterDemoMode(scenario) {
 function exitDemoMode() {
   if(!_demoActive) return;
   _demoActive = false;
+  _nexusDemoQuickCheckpoint=null;
   state = _realState;
   _realState = null;
   render();

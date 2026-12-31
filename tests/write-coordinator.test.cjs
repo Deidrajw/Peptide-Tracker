@@ -222,7 +222,9 @@ const tx={id:"T1",doseId:"D1",compound:"Sample A",method:"Nasal",trackingMode:"b
  const begin=appSource.indexOf("async function nexusCommitUntrackedDose(");
  const end=appSource.indexOf("\nfunction enterDemoMode(",begin);
  assert.ok(begin>0&&end>begin,"real Log Dose helper must exist");
- const helper=appSource.slice(begin,end);
+ const demoBegin=appSource.indexOf("let _nexusDemoQuickCheckpoint"),demoEnd=appSource.indexOf("/* Transitional exclusive CAS",demoBegin);
+ assert.ok(demoBegin>=0&&demoEnd>demoBegin);
+ const demoGuard=appSource.slice(demoBegin,demoEnd),helper=appSource.slice(begin,end);
  let durable=JSON.stringify({peptides:{"Sample A":{enabled:true,doses:[],reschedules:[{newDate:"2026-10-31",doseId:null}]}},customPeptides:{},supplies:[{id:"V1",remainingMg:10}]});
  let queue=Promise.resolve(),acquired=0;
  const gate=(_name,fn)=>{const job=queue.then(async()=>{acquired++;return fn()});queue=job.catch(()=>{});return job};
@@ -234,7 +236,7 @@ const tx={id:"T1",doseId:"D1",compound:"Sample A",method:"Nasal",trackingMode:"b
    const coordinator=create({read:()=>durable,write,lock:gate,initialSnapshot:durable});
    scope.nexusWriter=()=>coordinator;
    vm.createContext(scope);
-   vm.runInContext(helper+";globalThis.commit=nexusCommitUntrackedDose;",scope);
+   vm.runInContext(demoGuard+helper+";globalThis.commit=nexusCommitUntrackedDose;",scope);
    return {scope,commit:scope.globalThis.commit,coordinator};
  };
  const dose={id:"D-A",date:"2026-10-31T10:00",dose:"1",trackingMode:"untracked",kitId:null};
@@ -282,7 +284,7 @@ const tx={id:"T1",doseId:"D1",compound:"Sample A",method:"Nasal",trackingMode:"b
    const scope={state:JSON.parse(raw),_demoActive:mode,_nexusLastSavedSnapshot:raw,
      nexusWriter:()=>writer,showSaveWarning:()=>{},console,JSON,Error,String,Number,Math,globalThis:{}};
    vm.createContext(scope);
-   vm.runInContext(backedSource+";globalThis.plan=nexusPlanBackedPhysicalDose;globalThis.commit=nexusCommitBackedPhysicalDose;globalThis.change=nexusCommitBackedDoseChange;globalThis.planChange=nexusPlanBackedDoseChange;",scope);
+   vm.runInContext(demoGuard+backedSource+";globalThis.plan=nexusPlanBackedPhysicalDose;globalThis.commit=nexusCommitBackedPhysicalDose;globalThis.change=nexusCommitBackedDoseChange;globalThis.planChange=nexusPlanBackedDoseChange;",scope);
    return {scope,plan:scope.globalThis.plan,commit:scope.globalThis.commit,change:scope.globalThis.change,planChange:scope.globalThis.planChange};
  };
  let physical=JSON.stringify(fixture()),countWrites=0,lockChain=Promise.resolve();

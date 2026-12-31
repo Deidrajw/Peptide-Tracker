@@ -9,6 +9,8 @@ const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html'))
 const today=page=>page.locator('nav[aria-label="Primary navigation"] button[data-tab="home"]').click();
 const protocols=page=>page.locator('nav[aria-label="Primary navigation"] button[data-tab="protocols"]').click();
 const shortcut=page=>page.getByRole('button',{name:'Open Quick Protocol',exact:true});
+const engines=process.env.NEXUS_LOCAL_CHROMIUM?[['Chromium-system',chromium]]:[['Chromium',chromium],['WebKit',webkit]];
+const launchOptions=process.env.NEXUS_LOCAL_CHROMIUM?{headless:true,executablePath:process.env.NEXUS_LOCAL_CHROMIUM,args:['--no-sandbox']}:{headless:true};
 async function configureShortcut(page){
  await today(page);
  const before=await page.evaluate(()=>nxQuickIds());
@@ -46,8 +48,8 @@ async function removeShortcut(page){
  assert.deepEqual(await page.evaluate(()=>nxQuickIds()),['calc','changes','stash','history']);
 }
 (async()=>{
- for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
-  const browser=await engine.launch({headless:true});
+ for(const [name,engine] of engines){
+  const browser=await engine.launch(launchOptions);
   try{for(const width of [320,390])for(const theme of ['light','dark']){
    const page=await browser.newPage({viewport:{width,height:844}});
    try{
@@ -185,11 +187,54 @@ async function removeShortcut(page){
       assert.deepEqual(result,{rejected:false,unchanged:true,untracked:true,backed:'qp-browser-fictional',remaining:3,status:'log_only',progress:2,nextDue:null,demo:true,edited:'qp-browser-fictional',editedStock:2,backedUndo:true,untrackedEdit:true,untrackedUndo:true,finalStock:4,finalProgress:0});
       console.log('PASS full-app DEMO explicit Quick Protocol writer fixture',name);
     }
+    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+    const sample=await page.evaluate(async()=>{
+      const names=nexusQuickPlanCatalogue().filter(n=>!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
+      const day=localDate(),compound=names[0],fixed=names[1],prn=names[2];
+      const snapshot=JSON.stringify([state.protocols,state.supplies,state.dailyLogs]);
+      for(const [id,name,type,details] of [["qp-reader-flex",compound,"flexible",{weeklyTarget:2}],["qp-reader-fixed",fixed,"fixed",{weekdays:[new Date(day+"T12:00").getDay()]}],["qp-reader-prn",prn,"as_needed",{}]]){
+        const draft={id,compoundKey:name,type,status:"draft",startDate:day,endDate:null,name:id,notes:"",...details};
+        nexusDemoQuickRemember(NexusQuickPlans.persistence.planDraftChange(state,{kind:"create-draft",draft},nexusQuickPlanCatalogue()).next);
+        await nexusCommitQuickLifecycleChange({kind:"activate-draft",planId:id,expectedRevision:1});
+      }
+      const recorded=await nexusCommitUntrackedDose(compound,{id:"reader-dose",date:localDatetime(),dose:"1",trackingMode:"untracked"},false,{planId:"qp-reader-flex",expectedRevision:2});
+      if(!recorded)throw Error("Fictional record rejected");
+      return {day,compound,fixed,prn,snapshot,actual:JSON.stringify([state.protocols,state.supplies,state.dailyLogs])};
+    });
+    assert.equal(sample.snapshot,sample.actual);
+    await protocols(page);
+    await page.locator('.nx-quick-lifecycle').first().waitFor();
+    assert.equal(await page.locator('.nx-quick-lifecycle').count(),3);
+    await page.locator('.nx-quick-lifecycle').filter({hasText:'qp-reader-flex'}).locator('summary').click();
+    assert.match(await page.locator('.nx-quick-lifecycle').filter({hasText:'qp-reader-flex'}).innerText(),/1 recorded/);
+    await today(page);
+    assert.match(await page.locator('.nx-quick-today').innerText(),/1 \/ 2 recorded this week/);
+    assert.match(await page.locator('.nx-quick-today').innerText(),/As needed · no schedule/);
+    assert.match(await page.locator('.nx-quick-today').innerText(),/Planned day · no time assigned/);
+    await page.locator('nav[aria-label="Primary navigation"] button[data-tab="calendar"]').click();
+    const dayCell=page.locator('.cal-day[data-date="'+sample.day+'"]');await dayCell.click();
+    const panel=page.locator('#cal-day-detail');
+    assert.match(await panel.innerText(),/Quick Protocol · qp-reader-flex/);
+    assert.equal(await panel.locator('.nx-cal-history-row').filter({hasText:'qp-reader-flex'}).count(),1);
+    await panel.locator('[data-category="scheduled"]').click();
+    assert.match(await panel.innerText(),/Quick Protocol · qp-reader-fixed · Planned day/);
+    assert.doesNotMatch(await panel.innerText(),/qp-reader-prn/);
+    await page.evaluate(async()=>{await nexusCommitQuickLifecycleChange({kind:"pause",planId:"qp-reader-fixed",expectedRevision:2});renderBody();});
+    await panel.locator('[data-category="scheduled"]').click();
+    assert.doesNotMatch(await panel.innerText(),/qp-reader-fixed/);
+    await panel.locator('#nx-open-day-logs').click();
+    assert.match(await page.locator('.nx-journal').innerText(),/Quick Protocol · qp-reader-flex/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+    await protocols(page);
+    await page.evaluate(async()=>{await nexusCommitQuickLifecycleChange({kind:"end",planId:"qp-reader-flex",expectedRevision:2});await nexusCommitQuickLifecycleChange({kind:"archive",planId:"qp-reader-flex",expectedRevision:3});renderBody();});
+    const archive=page.locator('.nx-quick-plans .nexus-protocol-archive');await archive.locator('summary').first().click();
+    assert.match(await archive.innerText(),/qp-reader-flex/);
+    assert.deepEqual(errors,[]);console.log('PASS actual Quick Protocol read projection',name,width,theme);
     assert.deepEqual(errors,[]);console.log('PASS',name,width,theme);
    }finally{await page.close();}
   }}finally{await browser.close();}
  }
- for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])await runLive(engine,name);
+ for(const [name,engine] of engines)await runLive(engine,name);
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 // Real application writer, never the public host. Full candidate source served on an
@@ -212,7 +257,7 @@ async function runLive(engine,name){
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port+'/';
- const browser=await engine.launch({headless:true});
+ const browser=await engine.launch(launchOptions);
  const protectedState=s=>{const copy={...s};delete copy.quickPlans;return copy;};
  try{for(const width of [320,390])for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:844}});
