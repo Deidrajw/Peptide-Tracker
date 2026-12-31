@@ -9,6 +9,7 @@ on:
       - 'assets/js/nexus-write-coordinator.js'
       - 'assets/js/03-nexus.js'
       - 'assets/js/11-nexus.js'
+      - 'assets/css/nexus.css'
       - 'assets/js/12-nexus.js'
       - 'tools/quick-plan-browser-bundle.cjs'
       - 'tests/quick-plan-browser.cjs'
@@ -54,4 +55,5 @@ jobs:
             dist/Nexus_*_FULL_DEMO.html
             dist/Nexus_*_OFFLINE_FULL_DEMO_OPEN_ME.zip
             dist/Nexus_*_BUILD_MANIFEST.json
+            dist/quick-protocol-design-evidence/
           if-no-files-found: warn

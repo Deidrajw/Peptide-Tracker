@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.3",
+  "version": "v0.9.27-beta.8-dev.4",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -26,6 +26,13 @@
       "title": "Optional Quick Protocol shortcut",
       "detail": "Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.",
       "screen": "Today",
+      "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-ds2",
+      "title": "Quick Protocol design consistency",
+      "detail": "Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.",
+      "screen": "Protocol / Today",
       "kind": "ux"
     }
   ],

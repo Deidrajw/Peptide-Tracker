@@ -2,6 +2,8 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
+const fs=require('node:fs');
+const evidence=path.resolve('dist','quick-protocol-design-evidence');fs.mkdirSync(evidence,{recursive:true});
 const version=require('../release/release.json').version;
 const url=pathToFileURL(path.resolve('dist','Nexus_'+version+'_FULL_DEMO.html')).href;
 const today=page=>page.locator('nav[aria-label="Primary navigation"] button[data-tab="home"]').click();
@@ -55,6 +57,7 @@ async function removeShortcut(page){
     await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
     await configureShortcut(page);
     await protocols(page);
+    const capture=stage=>page.screenshot({path:path.join(evidence,name+"-"+width+"-"+theme+"-"+stage+".png")});
     const original=await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies]));
     assert.ok(await page.locator('#new-protocol').isVisible());
     assert.equal(await page.locator('#nx-quick-new').count(),0,'no hidden duplicate quick create button');
@@ -66,6 +69,8 @@ async function removeShortcut(page){
     assert.ok(await page.getByRole('button',{name:/Full Protocol/}).isVisible());
     assert.ok(await page.evaluate(()=>{const e=document.querySelector('#nx-protocol-create-menu');return e.scrollWidth<=e.clientWidth+1;}));
     for(const id of ['#nx-quick-new','#nx-full-protocol-new'])assert.ok((await page.locator(id).boundingBox()).height>=44);
+    assert.ok(await page.locator('.modal.nx-shared-form-sheet .nx-shared-sheet-header').isVisible());
+    await capture('choice');
     await page.locator('#nx-protocol-create-menu #x').click();
     assert.equal(await page.locator('#nx-protocol-create-menu').count(),0);
     assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
@@ -73,6 +78,7 @@ async function removeShortcut(page){
     await page.locator('#nx-full-protocol-new').click();
     assert.equal(await page.locator('#proto-builder-count').textContent(),'1/6');
     assert.equal(await page.locator('#nx-protocol-create-menu').count(),0);
+    await capture('reference-full-builder');
     await page.locator('#proto-builder-x').click();
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
     await today(page);
@@ -80,6 +86,12 @@ async function removeShortcut(page){
     assert.match(await page.locator('#nx-quick-wizard').textContent(),/New Quick Protocol/);
     assert.equal(await page.locator('#nx-protocol-create-menu').count(),0);
     assert.equal(await page.locator('#nx-quick-compound').inputValue(),'');
+    assert.ok(await page.getByRole('dialog',{name:'New Quick Protocol'}).isVisible());
+    assert.ok(await page.locator('#nx-quick-fields .field-label').first().isVisible());
+    assert.ok(await page.locator('.nx-unified-footer #nx-quick-next').isVisible());
+    assert.ok((await page.locator('#nx-quick-wizard #x').boundingBox()).height>=44);
+    assert.equal(await page.locator('#nx-quick-fields .inp').count(),1);
+    await capture('schedule');
     await page.locator('#nx-quick-next').click();
     assert.ok(await page.locator('#nx-quick-error').isVisible());
     const c=await page.evaluate(()=>nexusQuickPlanCatalogue()[0]);
@@ -91,7 +103,10 @@ async function removeShortcut(page){
     await page.locator('input[name="nx-quick-type"][value="flexible"]').check();
     assert.equal(await page.locator('#nx-quick-target').inputValue(),'');
     await page.locator('#nx-quick-target').fill('2');
+    await capture('schedule-flexible');
     await page.locator('#nx-quick-next').click();
+    assert.ok(await page.locator('#nx-quick-fields .nx-shared-review-grid').isVisible());
+    await capture('review');
     await page.locator('#nx-quick-name').fill('Fictional QA draft');
     await page.locator('#nx-quick-notes').fill('isolated test');
     await page.locator('#nx-quick-back').click();assert.equal(await page.locator('#nx-quick-target').inputValue(),'2');
@@ -102,6 +117,8 @@ async function removeShortcut(page){
     await page.locator('.nx-quick-edit').waitFor();
     assert.ok(await page.getByRole('heading',{name:'Quick Protocol drafts'}).isVisible());
     assert.ok(await page.evaluate(()=>document.querySelector('#new-protocol').nextElementSibling.classList.contains('nx-quick-plans')));
+    assert.ok(await page.locator('.nx-quick-plans .nexus-protocol-card .nx-card-status').isVisible());
+    await capture('draft-card');
     const record=await page.evaluate(()=>state.quickPlans[0]);
     assert.equal(record.status,'draft');assert.equal(record.weeklyTarget,2);assert.equal(record.revision,1);
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);

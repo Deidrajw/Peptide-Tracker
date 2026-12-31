@@ -15,6 +15,10 @@ try {
   const page=await ctx.newPage();const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(kind==='live'?'http://127.0.0.1:8777/':'file://'+demo,{waitUntil:'domcontentloaded'});
+  // DOMContentLoaded precedes the asynchronous startup writer/render. Seed only
+  // after the actual app has rendered and the writer is idle; otherwise startup
+  // can replace the fictional state or its newly opened modal.
+  await page.waitForFunction(()=>document.querySelector('nav[aria-label="Primary navigation"]')&&document.querySelector('#app')&&!document.querySelector('#app').textContent.includes('LOADING…')&&(_demoActive||(!nexusWriter().status().inFlight&&nexusWriter().expected()===localStorage.getItem(STORE_KEY))));
   await page.evaluate(theme=>{
     state=buildDemoState('weight_loss');
     state.profile.onboardingDone=true;

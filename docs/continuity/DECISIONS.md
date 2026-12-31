@@ -59,3 +59,6 @@ Explicit user approval: rename visible feature to Quick Protocols and use existi
 
 ## 2026-12-30 — Optional Quick Protocol shortcut (#179 / PR184)
 User approved optional Quick Protocol shortcut in the existing customizable Today Quick Access area. No forced addition, no fifth slot, no new navigation tab. Reuse identical draft wizard, existing preference persistence and local opt-in usage-count policy; cancel keeps Today, successful draft save surfaces Protocol draft list. Keep full builder and prior decisions unchanged. No activation or release approval.
+
+## 2026-12-30 — Owner requires DS2 reuse by default
+PR184 dev.3 accepted functionally on fictional iPhone 11/11 incl VoiceOver, but visual consistency rejected. Every feature uses approved DS2 patterns without repeated user correction; project-wide governance #193/PR194 pending explicit adoption. Align the existing Quick Protocol chooser, short wizard and draft cards; keep the accepted flow, Quick Access and native semantics. No new visual pattern or activation/merge/deployment approved.

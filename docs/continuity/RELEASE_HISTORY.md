@@ -57,3 +57,6 @@ User approved the Quick Protocols naming and single Create protocol chooser (Qui
 
 ## 2026-12-30 — PR184 candidate checkpoint only (not a publication)
 Prior dev.2 cdbfc751 10/10 exact-head workflow conclusions SUCCESS. Dev.3 adds optional Quick Protocol shortcut; publication remains pending with no date/commit. Main beta.7.3 unchanged, independent 28/28 both hosts 2026-12-31T00:38:33Z. No merge/deploy.
+
+## 2026-12-30 — PR184 dev.3 acceptance and dev.4 candidate (not publication)
+Dev.3 a12d2a37 user-reported fictional iPhone functional 11/11, visual consistency unresolved, CI 9/10 with Combo Dose timeout. Dev.4 DS2 reuse and fixture readiness only; pending exact CI and design acceptance. Main beta.7.3 unchanged; no merge/deploy. Governance PR194 7/7 qualified workflow conclusions; not adopted.
