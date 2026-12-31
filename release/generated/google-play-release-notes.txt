@@ -7,3 +7,4 @@ Quick Protocol draft setup candidate
 - Explicit Quick Protocol attribution transaction: Connect internal untracked and physical-vial commits to the existing exclusive writer. No user-facing activation or logging entry point.
 - Preserve exact Quick Protocol history and source on correction: Internal explicit edit and Undo for untracked and exact physical records; preserve attribution, verify original source checkpoint and use atomic persistence. No user-facing activation or logging entry point.
 - Prevent competing schedule ownership: Ordinary LIVE saves, scoped status changes and Full Protocol pause/resume check reserved Quick Protocol ownership under the existing exclusive writer. No activation or new UI route enabled.
+- Protect Quick Protocol drafts during backup restoration: Manual and onboarding restores share a locked validation and verified recovery copy; reject draft loss and unsupported lifecycle/attributed backups. DEMO restore is disabled.

@@ -114,6 +114,80 @@ function nexusPlanOrdinaryTransition(prior,next){
  return {next};
 }
 
+// Restore is a deliberately separate replacement operation, not ordinary
+// schedule ownership transfer. Until activation is enabled, accept only exact
+// draft records and never discard or revise an existing Quick record.
+function nexusRestoreQuickDrafts(snapshot){
+ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
+ if(!snapshot)return [];
+ const block=message=>{throw Error("Quick Protocol restore blocked: "+message);};
+ if(own(snapshot.plans,"quickPlans"))block("Unexpected nested Quick Protocol collection.");
+ const marked=Object.values(snapshot.peptides||{}).concat(Object.values(snapshot.customPeptides||{})).some(r=>
+   r?.status==="log_only"||own(r,"quickProtocolLogOnly")||
+   (Array.isArray(r?.doses)&&r.doses.some(d=>own(d,"quickPlanId")||own(d,"quickPlanLocalDate"))));
+ if(marked)block("Attributed or history-only records require a later compatible restore workflow.");
+ if(!own(snapshot,"quickPlans"))return [];
+ if(!Array.isArray(snapshot.quickPlans))block("Invalid Quick Protocol collection.");
+ const ids=new Set();
+ for(const p of snapshot.quickPlans){
+   if(!p||p.status!=="draft"||!/^qp-[A-Za-z0-9_-]{1,100}$/.test(p.id||"")||
+      !Number.isSafeInteger(p.revision)||p.revision<1||ids.has(p.id)||
+      typeof p.name!=="string"||p.name.length>160||typeof p.notes!=="string"||p.notes.length>2000||
+      Object.keys(p).some(k=>!["id","compoundKey","type","status","startDate","endDate","weekdays","weeklyTarget","name","notes","revision"].includes(k)))
+     block("Only valid, uniquely identified draft records can be restored in this version.");
+   NexusQuickPlans.model.validate(p);ids.add(p.id);
+ }
+ return snapshot.quickPlans;
+}
+function nexusPlanReviewedRestore(prior,next,mode){
+ const previous=nexusRestoreQuickDrafts(prior),incoming=nexusRestoreQuickDrafts(next);
+ if(mode==="onboarding"&&prior&&(
+   previous.length||Object.keys(prior.peptides||{}).length||Object.keys(prior.customPeptides||{}).length||
+   ["dailyLogs","weightLogs","measurementLogs","activityLogs","macroLogs","supplementLogs","protocols","supplies","formulationStocks","equipmentItems","comboPresets"].some(k=>Array.isArray(prior[k])&&prior[k].length)||
+   ["goals","research","shopping"].some(k=>Array.isArray(prior.plans?.[k])&&prior.plans[k].length)))
+   throw Error("Existing Nexus records were detected. Use Settings → Backup & Restore instead.");
+ if(previous.some(p=>!incoming.some(q=>q.id===p.id&&JSON.stringify(q)===JSON.stringify(p))))
+   throw Error("Quick Protocol restore blocked: the backup would remove or change an existing draft. Export your current records first.");
+ if(incoming.length){
+   const catalogue=[...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(next.peptides||{}),...Object.keys(next.customPeptides||{})])];
+   // Canonical projection checks exact compound identities and Full IDs,
+   // including collisions with empty Full drafts.
+   NexusQuickPlans.persistence.projectOwners(next,catalogue);
+   if(incoming.some(p=>next.protocols.some(q=>String(q.id)===p.id)))
+     throw Error("Quick Protocol restore blocked: a Full Protocol has the same identity.");
+ }
+ return {next};
+}
+async function nexusCommitReviewedRestore(incoming,mode){
+ if(_demoActive)throw Error("Backup restore is disabled in DEMO. No saved records were accessed.");
+ if(!["manual","onboarding"].includes(mode))throw Error("Explicit restore mode required");
+ if(!incoming||typeof incoming!=="object"||Array.isArray(incoming)||!incoming.peptides||typeof incoming.peptides!=="object"||Array.isArray(incoming.peptides))throw Error("Unsupported backup format");
+ // Validate raw metadata before migration can discard nested fields or heal
+ // duplicates; never mutate the caller's selected backup.
+ const originalDrafts=nexusRestoreQuickDrafts(incoming);
+ const next=migrate(JSON.parse(JSON.stringify(incoming)));
+ if(!next||!next.profile||!next.settings||!next.peptides)throw Error("Could not prepare backup");
+ if(JSON.stringify(nexusRestoreQuickDrafts(next))!==JSON.stringify(originalDrafts))
+   throw Error("Quick Protocol restore blocked: migration changed draft records.");
+ if(mode==="onboarding")next.profile.onboardingDone=true;
+ const writer=nexusWriter(),originalRaw=writer.expected();
+ const original=originalRaw===null?null:JSON.parse(originalRaw);
+ const recoveryKey=STORE_KEY+(mode==="manual"?"-before-manual-restore-":"-before-onboarding-import-")+new Date().toISOString().replace(/[:.]/g,"-");
+ const result=await writer.transaction(original,prior=>{
+   const planned=nexusPlanReviewedRestore(prior,next,mode);
+   // The coordinator compares durable bytes under the lock before this
+   // callback. Reject invalid restores before any recovery or primary write.
+   if(originalRaw!==null){
+     localStorage.setItem(recoveryKey,originalRaw);
+     if(localStorage.getItem(recoveryKey)!==originalRaw)throw Error("Storage readback mismatch: recovery copy could not be verified");
+   }
+   return planned;
+ });
+ state=result.next;_nexusLastSavedSnapshot=writer.expected();
+ clearSaveWarningAfterVerifiedWrite();
+ return {hadRecovery:originalRaw!==null};
+}
+
 /* Transitional exclusive CAS for reviewed legacy handlers whose validated
  * mutation is already applied to app state. Snapshot the proposed state before
  * awaiting the shared lock, never silently merge another tab's changes.

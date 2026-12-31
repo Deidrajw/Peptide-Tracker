@@ -1502,39 +1502,20 @@ function showOnboarding() {
   const GOALS=[{id:"weight_loss",l:"📉 Weight Loss"},{id:"recovery",l:"🦴 Recovery"},{id:"longevity",l:"🧬 Longevity"},{id:"performance",l:"⚡ Performance"},{id:"hormonal",l:"🌸 Hormonal"},{id:"cognitive",l:"🧠 Cognitive"},{id:"skin_hair",l:"✨ Skin & Hair"},{id:"custom",l:"🔬 Custom"}];
   const STEPS=["Welcome","Goal","Stats","Done"];
   let restoreCandidate=null;
-  function countsForBackup(v){return {compounds:Object.keys(v.peptides||{}).length,checkins:(v.dailyLogs||[]).length,protocols:(v.protocols||[]).length,kits:(v.supplies||[]).length};}
+  function countsForBackup(v){return {compounds:Object.keys(v.peptides||{}).length,checkins:(v.dailyLogs||[]).length,protocols:(v.protocols||[]).length,quickDrafts:Array.isArray(v.quickPlans)?v.quickPlans.length:0,kits:(v.supplies||[]).length};}
   async function safeRestore(){
-    if(!restoreCandidate) return;
-    const active=loadState();
-    const hasRecords=!!(active&&((active.dailyLogs||[]).length||(active.supplies||[]).length||(active.protocols||[]).length||Object.keys(active.peptides||{}).length));
-    if(hasRecords){alert("Existing Nexus records were detected. Restore is blocked during onboarding. Export your current data and use Settings → Backup & Restore to review your options.");return;}
+    if(!restoreCandidate)return;
+    if(_demoActive){alert("Backup restore is disabled in DEMO.");return;}
     if(!window.confirm("Restore this selected backup? This replaces the empty setup on this browser. Continue only if you recognize the file."))return;
+    const button=document.getElementById("ob-confirm-restore");if(button)button.disabled=true;
     try{
-      const currentRaw=localStorage.getItem(STORE_KEY);
-      const backupKey=STORE_KEY+"-before-onboarding-import";
-      if(currentRaw!==null){localStorage.setItem(backupKey,currentRaw);if(localStorage.getItem(backupKey)!==currentRaw)throw Error("Backup verification failed");}
-      const next=migrate(restoreCandidate);
-      if(!next||!next.profile||!next.settings||!next.peptides)throw Error("Could not prepare backup");
-      next.profile.onboardingDone=true;
-      const before=state;
-      try{
-        if(_demoActive){
-          state=next; // isolated fictional onboarding restore
-        }else{
-          const writer=nexusWriter();
-          const result=await writer.transaction(state,()=>({next}));
-          _nexusLastSavedSnapshot=writer.expected();
-          state=next;
-        }
-      }catch(e){
-        state=before;
-        // Never blindly overwrite storage with a recovery copy after failure.
-        // Another tab may have updated the saved data; keep backup for review.
-        showSaveWarning();
-        throw e;
-      }
+      await nexusCommitReviewedRestore(restoreCandidate,"onboarding");
       closeModal();render();
-    }catch(e){alert("Restore was not completed. Existing saved records have not been replaced. "+e.message);}
+    }catch(e){
+      if(button)button.disabled=false;
+      if(nexusBackedDoseStorageError(e))showSaveWarning();
+      alert("Restore could not be verified. Review your existing records before retrying. "+e.message);
+    }
   }
   function buildNav(){return `<div style="display:flex;gap:8px;margin-top:12px">${step>0?`<button id="ob-back" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">← Back</button>`:`<button id="ob-skip" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);color:var(--t4);background:transparent;font-size:12px">Skip</button>`}${step<STEPS.length-1?`<button id="ob-next" style="flex:2;padding:11px;border-radius:10px;background:#A78BFA;color:#fff;font-weight:700">Next →</button>`:`<button id="ob-done" style="flex:1;padding:11px;border-radius:10px;background:#7DF9C0;color:#000;font-weight:700">Let's go →</button>`}</div>`;}
   function rebuild(){const b=document.getElementById("ob-body");if(b){b.innerHTML=buildOb();}const n=document.getElementById("ob-nav");if(n){n.innerHTML=buildNav();}wireOb();}
@@ -1551,6 +1532,7 @@ function showOnboarding() {
     m.querySelector("#ob-fresh")?.addEventListener("click",()=>{step=1;rebuild();});
     m.querySelector("#ob-restore")?.addEventListener("click",()=>m.querySelector("#ob-restore-file")?.click());
     m.querySelector("#ob-restore-file")?.addEventListener("change",async e=>{
+      if(_demoActive){e.target.value="";alert("Backup restore is disabled in DEMO.");return;}
       const file=e.target.files&&e.target.files[0];if(!file)return;
       try{
         if(file.size>12*1024*1024)throw Error("File exceeds 12 MB. Use the full backup flow for larger exports.");
@@ -1559,7 +1541,7 @@ function showOnboarding() {
         restoreCandidate=raw;
         const c=countsForBackup(raw);
         const box=m.querySelector("#ob-restore-preview");
-        box.innerHTML='<div class="nx-ob-privacy"><strong>Backup preview</strong><p>'+c.compounds+' compounds · '+c.checkins+' Check-Ins · '+c.protocols+' protocols · '+c.kits+' kits</p><button id="ob-confirm-restore" type="button" class="btn-primary" style="min-height:44px">Review and confirm restore</button></div>';
+        box.innerHTML='<div class="nx-ob-privacy"><strong>Backup preview</strong><p>'+c.compounds+' compounds · '+c.checkins+' Check-Ins · '+c.protocols+' protocols · '+c.quickDrafts+' Quick Protocol drafts · '+c.kits+' kits</p><button id="ob-confirm-restore" type="button" class="btn-primary" style="min-height:44px">Review and confirm restore</button></div>';
         box.querySelector("#ob-confirm-restore").onclick=safeRestore;
       }catch(err){restoreCandidate=null;m.querySelector("#ob-restore-preview").textContent=err.message;}
     });

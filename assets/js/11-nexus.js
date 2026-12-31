@@ -529,6 +529,7 @@ function importAppleHealth(e) {
 
 
 function importData(e) {
+  if(_demoActive){e.target.value="";alert("Backup restore is disabled in DEMO.");return;}
   const file=e.target.files&&e.target.files[0];
   e.target.value="";
   if(!file)return;
@@ -550,7 +551,8 @@ function importData(e) {
       ["Check-ins",(incoming.dailyLogs||[]).length],
       ["Weight records",(incoming.weightLogs||[]).length],
       ["Supplement entries",(incoming.supplementLogs||[]).length],
-      ["Stash kits",Array.isArray(incoming.supplies)?incoming.supplies.length:0]
+      ["Stash kits",Array.isArray(incoming.supplies)?incoming.supplies.length:0],
+      ["Quick Protocol drafts",Array.isArray(incoming.quickPlans)?incoming.quickPlans.length:0]
     ];
     const summary=counts.map(([name,n])=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-sub)"><span>${esc(name)}</span><strong>${n}</strong></div>`).join("");
     openModal(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -571,39 +573,16 @@ function importData(e) {
     word.oninput=()=>{go.disabled=word.value.trim()!=="RESTORE";go.style.opacity=go.disabled?".5":"1";};
     go.onclick=async()=>{
       if(word.value.trim()!=="RESTORE")return;
-      const oldState=state,oldRaw=localStorage.getItem(STORE_KEY);
-      const recoveryKey=STORE_KEY+"-before-manual-restore-"+new Date().toISOString().replace(/[:.]/g,"-");
+      go.disabled=true;
       try{
-        if(oldRaw!==null)localStorage.setItem(recoveryKey,oldRaw);
-        const next=migrate(incoming),serialized=JSON.stringify(next);
-        if(!next||!serialized)throw Error("Invalid restored state");
-        // A restore is an explicit replacement but must still reject stale
-        // storage and share the guarded writer. Never overwrite another tab.
-        if(_demoActive){
-          // Fictional demo restores are in-memory only; never invoke the
-          // production storage coordinator against isolated demo fixtures.
-          state=next;
-        }else{
-          const writer=nexusWriter();
-          // The in-memory app state has been migrated/normalised and may
-          // serialize differently from the durable JSON. Compare against the
-          // exact writer-owned original snapshot, not migrated UI state.
-          // A concurrent tab change still rejects inside the exclusive lock.
-          const originalRaw=writer.expected();
-          const original=originalRaw===null?null:JSON.parse(originalRaw);
-          const result=await writer.transaction(original,()=>({next}));
-          _nexusLastSavedSnapshot=writer.expected();
-          state=result.next;
-          // A verified restore is also a verified durable write.
-          clearSaveWarningAfterVerifiedWrite();
-        }
+        const result=await nexusCommitReviewedRestore(incoming,"manual");
         closeModal();render();
-        alert(oldRaw!==null?"Backup restored. A local recovery copy of the previous records was saved.":"Backup restored. No previous saved browser records were available for a recovery copy.");
+        alert(result.hadRecovery?"Backup restored. A local recovery copy of the previous records was saved.":"Backup restored. No previous saved browser records were available for a recovery copy.");
       }catch(err){
-        state=oldState;
+        go.disabled=word.value.trim()!=="RESTORE";
         // Do not attempt a second blind write on failure: storage may have
         // advanced concurrently, or the previous write outcome may be unknown.
-        // The independent recovery backup above remains available to the user.
+        // A recovery copy, if created, remains available to the user.
         // A stale compare-and-swap or uncertain prior transaction is not proof
         // that this device cannot save. Preserve the real storage alert for
         // quota, access and readback failures only.
@@ -615,7 +594,7 @@ function importData(e) {
         // storage outcome succeeded or failed.
         const stale=/Saved data changed|prior write was uncertain|Writes blocked until reloaded/i.test(reason);
         const recoveryFailed=/QuotaExceeded|quota|storage is full/i.test(reason);
-        alert(stale?
+        alert(reason.startsWith("Quick Protocol restore blocked:")?reason:stale?
           "Restore blocked: saved browser data changed since this screen loaded, or a previous write is uncertain. Reload, inspect your existing records and backup before another attempt.":
           recoveryFailed?
           "Restore could not be verified because browser storage is full or unavailable. Preserve your JSON backup and check existing records before retrying.":

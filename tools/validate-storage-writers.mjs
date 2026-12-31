@@ -20,18 +20,21 @@ for(const file of ['assets/js/04-nexus.js','assets/js/10-nexus.js','assets/js/11
    throw Error('Prepared/source transactions bypass shared writer');
  if(file.includes('10-')&&(!text.includes('await writer.transaction(saved,')||!text.includes('saveButton.disabled=true')))
    throw Error('Formulation stock bypasses exclusive shared writer');
- if(file.includes('11-')&&(!text.includes('const originalRaw=writer.expected()')||
-      !text.includes('await writer.transaction(original,()=>({next}))')||
-      !text.includes('localStorage.setItem(recoveryKey,oldRaw)')||
-      text.includes('writer.saveLegacy(next)')))
-   throw Error('Manual restore must compare the exact durable snapshot under exclusive writer and preserve recovery copy');
- if(file.includes('12-')&&(!text.includes('await writer.transaction(state,()=>({next}))')||text.includes('writer.saveLegacy(next)')))
-   throw Error('Onboarding restoration must use exclusive validated writer');
+ if(file.includes('11-')&&(!text.includes('await nexusCommitReviewedRestore(incoming,"manual")')||text.includes('writer.saveLegacy(next)')))
+   throw Error('Manual restore must use the exclusive reviewed restoration gateway');
+ if(file.includes('12-')&&(!text.includes('await nexusCommitReviewedRestore(restoreCandidate,"onboarding")')||text.includes('writer.saveLegacy(next)')))
+   throw Error('Onboarding restoration must use exclusive reviewed restoration gateway');
 }
 // Fresh inventory-backed dose corrections and Undo must never fall back to a
 // direct synchronous stock refund or history-only edit.
 const doseRuntime=fs.readFileSync('assets/js/05-nexus.js','utf8');
 const doseCore=fs.readFileSync('assets/js/01-nexus.js','utf8');
+const restoreWriter=doseCore.slice(doseCore.indexOf('async function nexusCommitReviewedRestore('),doseCore.indexOf('/* Transitional exclusive CAS'));
+let restorePosition=-1;
+for(const expression of ['if(_demoActive)throw Error','const writer=nexusWriter(),originalRaw=writer.expected()','await writer.transaction(original,prior=>','nexusPlanReviewedRestore(prior,next,mode)','localStorage.setItem(recoveryKey,originalRaw)','localStorage.getItem(recoveryKey)!==originalRaw','state=result.next;_nexusLastSavedSnapshot=writer.expected()']){
+ restorePosition=restoreWriter.indexOf(expression,restorePosition+1);
+ if(restorePosition<0)throw Error('Restore must guard isolation, exact durable snapshot, recovery readback and commit acknowledgement: '+expression);
+}
 const correctionWriter=doseCore.slice(doseCore.indexOf('async function nexusCommitBackedDoseChange('),doseCore.indexOf('function enterDemoMode('));
 const orderedCorrection=[
  'const plan=prior=>intent!==null?nexusPlanQuickDoseCorrection(prior,entry,intent,true):nexusPlanBackedDoseChange(prior,entry)',

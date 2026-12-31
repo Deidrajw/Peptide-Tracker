@@ -10,9 +10,9 @@ const slice=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>
 const seed=()=>({peptides:{},customPeptides:{},protocols:[],plans:{},settings:{dayRolloverHour:4},quickPlans:[{id:'qp-a',revision:2,status:'active',type:'flexible',weeklyTarget:2,compoundKey:A,startDate:today,endDate:null}],supplies:[{id:1,name:A,activeKit:true,preparationMethod:'Injectable',vials:[{id:2,status:'open',remainingMg:4,vialMg:4}]}],dailyLogs:[{id:100}]});
 const intent={planId:'qp-a',expectedRevision:2},dose={id:9,date:today+'T12:00',dose:'1',trackingMode:'untracked'};
 const entry={name:A,builtin:true,dose:{...dose,trackingMode:'backed',method:'SubQ'},method:'SubQ',steps:[{kitId:1,vialId:2,mg:1}],nativeUnit:'mg',expectedMassMg:1};
-function harness(s,{demo=false,quota=false,lock=null}={}){
- let raw=JSON.stringify(s),writes=0;
- const c=vm.createContext({raw,stateJSON:raw,_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},clearSaveWarningAfterVerifiedWrite:()=>{},renderBody:()=>{},localDatetime:()=>today+"T12:00:00.000Z",read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
+function harness(s,{demo=false,quota=false,lock=null,recoveryFail=false}={}){
+ let raw=JSON.stringify(s),writes=0,recoveryWrites=0,recoveryReads=0;const recovery=new Map();
+ const c=vm.createContext({raw,stateJSON:raw,STORE_KEY:"fictional-store",localStorage:{setItem:(k,v)=>{recoveryWrites++;if(recoveryFail)throw Error("quota");recovery.set(k,v)},getItem:k=>{recoveryReads++;return recovery.get(k)??null}},_demoActive:demo,_nexusLastSavedSnapshot:null,PEPTIDES:{[A]:{},[B]:{}},LIBRARY:[],cfg:()=>({defaultSchedule:7}),console:{error:()=>{}},showSaveWarning:()=>{},showErrorBanner:()=>{},clearSaveWarningAfterVerifiedWrite:()=>{},renderBody:()=>{},localDatetime:()=>today+"T12:00:00.000Z",read:()=>raw,write:v=>{if(quota)throw Error('quota');raw=v;writes++;},lock:lock||((_,f)=>f())});
  vm.runInContext(`const OriginalDate=Date; Date=class extends OriginalDate {constructor(...a){super(...(a.length?a:['2026-12-30T19:00:00Z']))}static now(){return new OriginalDate('2026-12-30T19:00:00Z').getTime();}};let state=JSON.parse(stateJSON); _nexusLastSavedSnapshot=stateJSON;`,c);
  vm.runInContext(fs.readFileSync('assets/js/nexus-write-coordinator.js','utf8'),c);
  vm.runInContext('const writer=NexusWriteCoordinator.create({read,write,lock,initialSnapshot:raw});function nexusWriter(){return writer;}',c);
@@ -20,6 +20,7 @@ function harness(s,{demo=false,quota=false,lock=null}={}){
  vm.runInContext(slice(bundle,'// BEGIN GENERATED QUICK PLANS DOMAIN','// END GENERATED QUICK PLANS DOMAIN'),c);
  vm.runInContext(slice(src,'function nexusPlanOrdinaryTransition(','// Explicit Quick Protocol attribution'),c);
  vm.runInContext(slice(src,'function nexusPlanQuickAwareDose(','function enterDemoMode('),c);
+ vm.runInContext(slice(schedule,'function defaultState(','// "Since your last visit"'),c);
  vm.runInContext(slice(schedule,'function isInStack(','// Full-library compound browser:')+slice(schedule,'function convertBuilderSchedule(','// Read-only protocol association:'),c);
  vm.runInContext(slice(bundle,'async function nexusBulkProtocolAction(','\nfunction protocolsView()'),c);
  function call(kind,d=dose,i=intent,editing=false){
@@ -28,7 +29,8 @@ function harness(s,{demo=false,quota=false,lock=null}={}){
  }
  function correct(kind,patch={},operation='edit',expected=null){const current=JSON.parse(raw);const old=(demo?clone(vm.runInContext('state',c)):current).peptides[A]?.doses?.find(d=>d.id===9);c.correction=JSON.stringify({name:A,builtin:true,doseId:9,operation,nativeUnit:'mg',patch});c.correctionIntent=JSON.stringify(expected??{...intent,expectedDose:old});return vm.runInContext(kind==='backed'?'nexusCommitBackedDoseChange(JSON.parse(correction),JSON.parse(correctionIntent))':'nexusCommitQuickUntrackedDoseChange(JSON.parse(correction),JSON.parse(correctionIntent))',c);}
  function progress(){return vm.runInContext(`NexusQuickPlans.tracking.projectDay(state,{day:'2026-12-30',asOf:'2026-12-30'},['Fictional A','Fictional B']).tracking[0].progress.count`,c);}
- return {call,correct,progress,raw:()=>JSON.parse(raw),state:()=>clone(vm.runInContext('state',c)),writes:()=>writes,external:v=>{raw=JSON.stringify(v)},c};
+ function restore(next,mode="manual"){c.restoreJSON=JSON.stringify(next);c.restoreMode=mode;return vm.runInContext('nexusCommitReviewedRestore(JSON.parse(restoreJSON),restoreMode)',c);}
+ return {call,correct,progress,restore,recovery:()=>[...recovery.values()],recoveryWrites:()=>recoveryWrites,recoveryReads:()=>recoveryReads,raw:()=>JSON.parse(raw),state:()=>clone(vm.runInContext('state',c)),writes:()=>writes,external:v=>{raw=JSON.stringify(v)},c};
 }
 let count=0;
 async function test(n,f){await f();count++;console.log('PASS '+n);}
@@ -142,6 +144,42 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
    const h=harness(seed(),{quota});const other=seed();other.dailyLogs.push({id:202});if(!quota)h.external(other);
    vm.runInContext('state.dailyLogs.push({id:201})',h.c);
    assert.equal(await vm.runInContext('nexusCommitCurrentState()',h.c),false);assert.equal(h.writes(),0);assert.deepEqual(h.raw(),quota?seed():other);assert.deepEqual(h.state(),seed());
+  }
+ });
+ await test('actual reviewed manual restore preserves legacy records and exact recovery bytes; source backup unchanged',async()=>{
+  const legacy=seed();delete legacy.quickPlans;const incoming=clone(legacy);incoming.dailyLogs.push({id:999});const original=clone(incoming);
+  const h=harness(legacy);const result=await h.restore(incoming);assert.equal(result.hadRecovery,true);assert.equal(h.writes(),1);assert.equal(h.recoveryWrites(),1);assert.deepEqual(h.recovery(),[JSON.stringify(legacy)]);assert.deepEqual(h.raw().dailyLogs,incoming.dailyLogs);assert.deepEqual(incoming,original);
+ });
+ await test('reviewed draft restore accepts valid draft and preserves exact current drafts',async()=>{
+  const legacy=seed();delete legacy.quickPlans;const draft={...seed().quickPlans[0],status:'draft',name:'Fictional plan',notes:''};
+  const incoming={...clone(legacy),quickPlans:[draft]};const h=harness(legacy);await h.restore(incoming);assert.deepEqual(h.raw().quickPlans,[draft]);
+  const saved=h.raw(),again=clone(saved);again.dailyLogs.push({id:999});
+  const q=harness(saved);await q.restore(again);assert.deepEqual(q.raw().quickPlans,[draft]);assert.equal(q.writes(),1);
+  for(const bad of [legacy,{...again,quickPlans:[{...draft,revision:3}]},{...again,quickPlans:[]}]){
+   const r=harness(saved);await assert.rejects(r.restore(bad),/remove or change/);assert.equal(r.writes(),0);assert.equal(r.recoveryWrites(),0);assert.deepEqual(r.raw(),saved);
+  }
+ });
+ await test('restore blocks lifecycle bypass, orphan tags and malformed raw drafts before any storage write',async()=>{
+  const legacy=seed();delete legacy.quickPlans;const draft={...seed().quickPlans[0],status:'draft',name:'Fictional plan',notes:''};
+  for(const incoming of [seed(),{...legacy,quickPlans:[draft,draft]},{...legacy,plans:{quickPlans:[draft]}},{...legacy,quickPlans:[{...draft,status:'draft',compoundKey:'unknown'}]},{...legacy,peptides:{[A]:{status:'log_only',quickProtocolLogOnly:true,doses:[]}}},{...legacy,peptides:{[A]:{status:'active',doses:[{id:9,quickPlanLocalDate:today}]}}},{...legacy,quickPlans:[draft],protocols:[{id:draft.id,status:'draft',compounds:[]}]}]){
+   const h=harness(legacy);await assert.rejects(h.restore(incoming));assert.equal(h.writes(),0);assert.equal(h.recoveryWrites(),0);assert.deepEqual(h.raw(),legacy);
+  }
+  const active=harness(seed());await assert.rejects(active.restore(legacy));assert.equal(active.writes(),0);assert.equal(active.recoveryWrites(),0);
+ });
+ await test('onboarding restore only replaces empty setup; custom, history and Quick drafts block it under lock',async()=>{
+  const blank={peptides:{},customPeptides:{},plans:{},protocols:[],supplies:[],dailyLogs:[]};const legacy=seed();delete legacy.quickPlans;
+  const h=harness(blank);await h.restore(legacy,'onboarding');assert.equal(h.raw().profile.onboardingDone,true);assert.equal(h.writes(),1);
+  for(const s of [{...blank,customPeptides:{[A]:{doses:[]}}},{...blank,weightLogs:[{id:1}]},{...blank,quickPlans:[{...seed().quickPlans[0],status:'draft',name:'Fictional plan',notes:''}]}]){
+   const q=harness(s);await assert.rejects(q.restore(legacy,'onboarding'),/Existing Nexus records/);assert.equal(q.writes(),0);assert.equal(q.recoveryWrites(),0);
+  }
+ });
+ await test('restore stale tab, recovery quota, main quota and DEMO cannot silently replace real data',async()=>{
+  const legacy=seed();delete legacy.quickPlans;const next=clone(legacy);next.dailyLogs.push({id:123});
+  const h=harness(legacy);h.external(next);await assert.rejects(h.restore(legacy));assert.equal(h.recoveryWrites(),0);assert.equal(h.writes(),0);assert.deepEqual(h.raw(),next);
+  for(const opts of [{recoveryFail:true},{quota:true},{demo:true}]){
+   const q=harness(legacy,opts);await assert.rejects(q.restore(next));assert.equal(q.writes(),0);assert.deepEqual(q.raw(),legacy);assert.deepEqual(q.state(),legacy);
+   if(opts.demo){assert.equal(q.recoveryWrites(),0);assert.equal(q.recoveryReads(),0);}
+   if(opts.quota)assert.deepEqual(q.recovery(),[JSON.stringify(legacy)]);
   }
  });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');

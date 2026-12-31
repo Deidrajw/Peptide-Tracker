@@ -269,6 +269,33 @@ async function runLive(engine,name){
    await removeShortcut(page);
    await page.reload();await ready();
    assert.deepEqual((await durable()).settings.nxQuickAccess,["calc","changes","stash","history"]);
+   // Actual manual restore review UI, only fictional loopback state. Reject
+   // old backups that would remove verified drafts; then restore exact drafts.
+   const restoreBefore=await page.evaluate(()=>localStorage.getItem(STORE_KEY));
+   const recoveryCount=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith(STORE_KEY+"-before-manual-restore-")).length);
+   const recoveryBefore=await recoveryCount();
+   const selectBackup=async removeDrafts=>{
+     await page.evaluate(remove=>{
+       const incoming=JSON.parse(localStorage.getItem(STORE_KEY));
+       if(remove)delete incoming.quickPlans;else incoming.profile.protocolNotes="Fictional restored note";
+       importData({target:{files:[new File([JSON.stringify(incoming)],"fictional-backup.json",{type:"application/json"})],value:""}});
+     },removeDrafts);
+     await page.locator("#nx-restore-word").waitFor();
+     await page.locator("#nx-restore-word").fill("RESTORE");
+   };
+   await selectBackup(true);
+   let dialog=page.waitForEvent("dialog");const blocked=page.locator("#nx-import-confirm").click();
+   let notice=await dialog;assert.match(notice.message(),/remove or change/);await notice.accept();await blocked;
+   assert.equal(await page.evaluate(()=>localStorage.getItem(STORE_KEY)),restoreBefore);
+   assert.equal(await recoveryCount(),recoveryBefore);
+   await page.locator("#nx-import-cancel").click();
+   await selectBackup(false);
+   dialog=page.waitForEvent("dialog");const accepted=page.locator("#nx-import-confirm").click();
+   notice=await dialog;assert.match(notice.message(),/Backup restored/);await notice.accept();await accepted;
+   assert.equal(await recoveryCount(),recoveryBefore+1);
+   const restored=await durable();assert.deepEqual(restored.quickPlans,JSON.parse(restoreBefore).quickPlans);
+   assert.equal(restored.profile.protocolNotes,"Fictional restored note");
+   await ready();
    // Simulate another same-origin tab updating a shared key while the draft form is open.
    await page.locator('.nx-quick-edit').first().click();await page.locator('#nx-quick-next').click();
    await page.locator('#nx-quick-name').fill('Stale form must not overwrite');

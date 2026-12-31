@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.9",
+  "version": "v0.9.27-beta.8-dev.10",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
@@ -60,11 +60,18 @@
       "detail": "Ordinary LIVE saves, scoped status changes and Full Protocol pause/resume check reserved Quick Protocol ownership under the existing exclusive writer. No activation or new UI route enabled.",
       "screen": "Protocol / Discover / Today",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-reviewed-restore",
+      "title": "Protect Quick Protocol drafts during backup restoration",
+      "detail": "Manual and onboarding restores share a locked validation and verified recovery copy; reject draft loss and unsupported lifecycle/attributed backups. DEMO restore is disabled.",
+      "screen": "Settings / Onboarding",
+      "kind": "foundation"
     }
   ],
   "dataImpact": "Candidate only. Explicit draft saving uses the existing shared snapshot and verified writer; no activation, dose or inventory changes. No new storage key.",
   "limitations": [
-    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves and explicit restore paths are not yet gated; complete all specialized writers and cadence readers before activation.",
+    "Draft setup only; explicit Quick Protocol logging and scoped corrections are internal contracts, not user-facing. Current logical day, active plan and original exact record required; no date/compound/reassignment, split edit or other source corrections yet. Ordinary generic DEMO saves remain ungated; active, historical and attributed Quick Protocol backup restoration is intentionally blocked pending lifecycle qualification; complete all specialized writers and cadence readers before activation.",
     "Never deploy this development checkpoint. Exact CI and physical iPhone acceptance pending."
   ],
   "history": [
