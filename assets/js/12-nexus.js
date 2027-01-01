@@ -353,6 +353,9 @@ function wireBody() {
   };
   const np=$("#new-protocol"); if(np) np.onclick=()=>nexusProtocolCreationChooser();
   document.querySelectorAll(".nx-quick-prepared-undo").forEach(btn=>btn.onclick=()=>nexusQuickPreparedUndoReview(btn.dataset.session));
+  document.querySelectorAll(".nx-quick-correction").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.plan);if(p){const d=(state[PEPTIDES[p.compoundKey]?"peptides":"customPeptides"]?.[p.compoundKey]?.doses||[]).find(x=>String(x.id)===btn.dataset.dose);if(d)nexusQuickCorrectionModal(p,d,btn.dataset.mode);}});
+  document.querySelectorAll(".nx-quick-life-action").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickActionModal(p,btn.dataset.kind);});
+  document.querySelectorAll(".nx-quick-log").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickLogChooser(p);});
   document.querySelectorAll(".nx-quick-edit").forEach(btn=>btn.onclick=()=>{const p=(state.quickPlans||[]).find(x=>x.id===btn.dataset.id);if(p)nexusQuickPlanWizard(p);});
   const esp=$("#empty-setup-protocol"); if(esp) esp.onclick=()=>{tab="protocols";render();window.scrollTo(0,0);};
   document.querySelectorAll(".proto-finish-setup").forEach(b=>b.onclick=()=>{const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));if(p)protocolBuilderModal(p);});

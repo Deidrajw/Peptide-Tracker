@@ -1097,7 +1097,7 @@ function nexusPlanOrdinaryCapsuleOperation(snapshot,tx,reversal=false){
  const planner=reversal?globalThis.NexusFormulationStock.reverseCapsuleDose:globalThis.NexusFormulationStock.planCapsuleDose;
  return nexusGuardOrdinaryResult(snapshot,planner(snapshot,tx));
 }
-function nexusCapsuleDoseModal(name,occTime){
+function nexusCapsuleDoseModal(name,occTime,quickIntent){
  const sources=(state.formulationStocks||[]).filter(x=>x.compound===name&&x.containerType==="capsule-bottle"&&
    x.method==="Oral"&&Number.isSafeInteger(x.remainingCount)&&x.remainingCount>0&&Number.isFinite(x.mgPerCapsule)&&x.mgPerCapsule>0);
  if(!sources.length){showErrorBanner("No verified capsule container with stock. Nothing saved.");return;}
@@ -1156,7 +1156,8 @@ function nexusCapsuleDoseModal(name,occTime){
   let result;
   try{
    if(!globalThis.NexusFormulationStock?.planCapsuleDose)throw Error("Capsule dose engine unavailable");
-   if(_demoActive){result=nexusPlanOrdinaryCapsuleOperation(state,tx);state=result.next;}
+   if(quickIntent)result=await nexusCommitQuickFormulationOperation("capsule",{type:"dose",tx},quickIntent);
+   else if(_demoActive){result=nexusPlanOrdinaryCapsuleOperation(state,tx);state=result.next;}
    else{
     const writer=nexusWriter();
     result=await writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,tx));
@@ -1168,6 +1169,7 @@ function nexusCapsuleDoseModal(name,occTime){
    save.disabled=false;return;
   }
   closeModal();render();
+  if(quickIntent){showUndoToast(name+" recorded · Undo",()=>{const p=state.quickPlans?.find(x=>x.id===quickIntent.planId);if(p)nexusQuickCorrectionModal(p,result.dose,"undo");});return;}
   showUndoToast(name+" capsules logged · Undo",async()=>{
    try{
     const reversal={sourceId:c.id,transactionId:tx.id,reversalId:"capsule-undo-"+uid(),doseId:tx.doseId,compound:name};
@@ -1186,7 +1188,7 @@ function nexusCapsuleDoseModal(name,occTime){
 
 /* Form-aware prepared spray entry. Real prepared stock use remains gated;
    DEMO invokes the already audited pure planner on fictional state only. */
-function nexusNasalDoseModal(name,occTime){
+function nexusNasalDoseModal(name,occTime,quickIntent){
  // Do not invite a LIVE save when the protected prepared-dose writer is gated.
  // This check occurs before a modal is opened or any draft/stock can be modified.
  if(!_demoActive&&!NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED){
@@ -1253,7 +1255,8 @@ function nexusNasalDoseModal(name,occTime){
    nativeUnit:unit,date:date.value,notes:m.querySelector("#nx-spray-notes").value};
   let result;
   try{
-   if(_demoActive){result=nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.planDose(state,tx));state=result.next;}
+   if(quickIntent)result=await nexusCommitQuickFormulationOperation("nasal",{type:"dose",tx},quickIntent);
+   else if(_demoActive){result=nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.planDose(state,tx));state=result.next;}
    else result=await nexusCommitPreparedNasalOperation({type:"dose",tx});
   }catch(error){console.error("Prepared nasal dose blocked",error);
    showErrorBanner(_demoActive?
@@ -1268,6 +1271,7 @@ function nexusNasalDoseModal(name,occTime){
    btn.disabled=false;return;
   }
   closeModal();render();
+  if(quickIntent){showUndoToast(name+" recorded · Undo",()=>{const p=state.quickPlans?.find(x=>x.id===quickIntent.planId);if(p)nexusQuickCorrectionModal(p,result.dose,"undo");});return;}
   showUndoToast(name+" sprays logged · Undo",async()=>{
    try{
     const undo={transactionId:tx.id,reversalId:"spray-undo-"+uid(),compound:name,doseId:tx.doseId,sourceId:b.id};

@@ -155,11 +155,50 @@ async function removeShortcut(page){
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
     await removeShortcut(page);
     await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
-    // Full-app fictional fixture; no activation UI or live user data. Exercise
+    // Real user-facing reviewed lifecycle and record/correction controls.
+    const lifecycle=await page.evaluate(()=>{
+      const compound=nexusQuickPlanCatalogue().find(n=>["mg","mcg"].includes(cfg(n).unit)&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
+      const draft={id:"qp-ui-review",compoundKey:compound,type:"as_needed",status:"draft",startDate:nexusQuickLogicalDay(),endDate:null,name:"Fictional lifecycle",notes:""};
+      nexusDemoQuickRemember(NexusQuickPlans.persistence.planDraftChange(state,{kind:"create-draft",draft},nexusQuickPlanCatalogue()).next);
+      return {compound,stock:JSON.stringify(state.supplies)};
+    });
+    await protocols(page);
+    const life=kind=>page.locator('.nx-quick-life-action[data-id="qp-ui-review"][data-kind="'+kind+'"]');
+    const act=async(kind,status)=>{await life(kind).click();await page.locator("#nx-quick-life-confirm").click();await page.waitForFunction(status=>state.quickPlans.find(p=>p.id==="qp-ui-review").status===status,status);};
+    await life("activate-draft").click();await page.locator("#nx-quick-life-review #x").click();
+    assert.equal(await page.evaluate(()=>state.quickPlans[0].status),"draft");
+    await act("activate-draft","active");
+    await today(page);await page.locator('.nx-quick-today .nx-quick-log[data-id="qp-ui-review"]').click();
+    await page.locator('[data-quick-choice="untracked"]').click();
+    await page.locator("#nx-quick-record-method").selectOption("Oral");
+    await page.locator("#nx-quick-record-amount").fill("1");
+    await page.locator("#nx-quick-record-review").click();
+    assert.ok(await page.locator("#nx-quick-record-summary").isVisible());
+    await page.locator("#nx-quick-record-confirm").click();
+    await page.waitForFunction(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===1,lifecycle.compound);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),lifecycle.stock);
+    await protocols(page);
+    const lifecycleCard=page.locator(".nx-quick-lifecycle").filter({hasText:"Fictional lifecycle"});
+    await lifecycleCard.locator("summary").click();
+    await lifecycleCard.locator('.nx-quick-correction[data-mode="edit"]').click();
+    await page.locator("#nx-qedit-amount").fill("2");await page.locator("#nx-qedit-confirm").click();
+    await page.waitForFunction(n=>state[PEPTIDES[n]?"peptides":"customPeptides"][n].doses[0].dose==="2",lifecycle.compound);
+    await lifecycleCard.locator("summary").click();
+    await lifecycleCard.locator('.nx-quick-correction[data-mode="undo"]').click();
+    await page.locator("#nx-qedit-confirm").click();
+    await page.waitForFunction(n=>state[PEPTIDES[n]?"peptides":"customPeptides"][n].doses.length===0,lifecycle.compound);
+    await act("pause","paused");assert.equal(await lifecycleCard.locator(".nx-quick-log").count(),0);
+    await act("resume","active");await act("end","ended");
+    await page.locator(".nx-quick-plans .nexus-protocol-archive summary").click();
+    await act("archive","archived");
+    assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),lifecycle.stock);
+    console.log("PASS actual lifecycle, untracked record, edit and Undo",name,width,theme);
+    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+    // Full-app fictional fixture; no live user data. Exercise
     // the actual bundled intent contract and actual writer functions.
     if(width===390&&theme==='light'){
       const result=await page.evaluate(async()=>{
-        const name=Object.keys(PEPTIDES)[0],day=localDate();
+        const name=Object.keys(PEPTIDES).find(n=>cfg(n).unit==="mg"),day=nexusQuickLogicalDay();
         state.peptides={};state.customPeptides={};state.protocols=[];
         state.quickPlans=[{id:'qp-browser-fictional',revision:1,status:'active',compoundKey:name,type:'flexible',weeklyTarget:2,startDate:day,endDate:null}];
         state.supplies=[{id:101,name,activeKit:true,preparationMethod:'Injectable',vials:[{id:102,status:'open',remainingMg:4,vialMg:4}]}];

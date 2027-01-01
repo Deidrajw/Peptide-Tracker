@@ -1,9 +1,9 @@
 {
-  "version": "v0.9.27-beta.8-dev.17",
+  "version": "v0.9.27-beta.8-dev.18",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
-  "title": "Quick Protocol draft setup candidate",
+  "title": "Quick Protocol lifecycle and reviewed logging candidate",
   "changes": [
     {
       "key": "quick-plan-drafts",
@@ -137,11 +137,18 @@
       "detail": "Explicitly review each active Quick Protocol component of one identified syringe. Preserve original source allocation, no duplicate physical debit, and restore ready count only on validated grouped Undo. Ambiguous multi-syringe batches remain blocked.",
       "screen": "Log Dose / Prepared Inventory / Protocol History",
       "kind": "foundation"
+    },
+    {
+      "key": "quick-protocol-lifecycle-interface",
+      "title": "Activate, pause, resume, end and archive Quick Protocols",
+      "detail": "Connect reviewed lifecycle actions and explicit current-day record, exact vial, whole blend, combination, formulation and prepared source selections. History corrections preserve original sources and attribution.",
+      "screen": "Protocol / Today / Calendar / History",
+      "kind": "ux"
     }
   ],
-  "dataImpact": "Candidate only. Validated source history copied without reconciliation or deductions; unchanged existing storage key. No real records or production stock changes. Read-only lifecycle projection does not affect legacy adherence.",
+  "dataImpact": "Development candidate only; explicit reviewed writes using existing storage and exact source checkpoints. No production migration or real data changes.",
   "limitations": [
-    "Draft setup with read-only lifecycle/history plus reviewed exact prepared session controls for existing active fictional/test plans. Activation and remaining source-aware logging/correction interface are not yet enabled.",
+    "Current logical day only; corrections require active original ownership and exact source checkpoints. Multi-vial and prepared syringe support grouped Undo only, not amount editing. Physical iPhone acceptance and exact-head CI pending.",
     "Prepared support only for one exact recorded syringe, every component explicitly attributed to one active plan. No inferred batch allocation, missing vial, partial member, or amount edit. Undo and re-log only after verified exact review.",
     "Fresh exact-source restore accepts internally consistent closed source chains only. Later unrelated source edits, ambiguous sequences or unverifiable provenance still require review.",
     "Never deploy this development checkpoint. Exact-head CI and final physical acceptance pending."

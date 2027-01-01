@@ -54,6 +54,14 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
  await test('real backed commit returns annotated exact original and atomically debits original vial',async()=>{
   const h=harness(seed());const r=await h.call('backed',entry);assert.equal(r.dose.quickPlanId,'qp-a');assert.equal(h.writes(),1);assert.equal(h.raw().supplies[0].vials[0].remainingMg,3);assert.equal(h.raw().peptides[A].doses[0].allocations[0].vialId,2);
  });
+ await test("Quick exact physical debit refuses legacy near-empty rounding without a write",async()=>{
+  const h=harness(seed());const e={...entry,dose:{...entry.dose,dose:"3.99"},steps:[{kitId:1,vialId:2,mg:3.99}],expectedMassMg:3.99};
+  assert.equal(await h.call("backed",e),null);assert.deepEqual(h.raw(),seed());assert.equal(h.writes(),0);
+ });
+ await test("Quick physical correction refuses near-empty rounding and preserves original record",async()=>{
+  const h=harness(seed());await h.call("backed",entry);const saved=h.raw();
+  assert.equal(await h.correct("backed",{dose:"3.99"}),null);assert.deepEqual(h.raw(),saved);assert.equal(h.writes(),1);
+ });
  await test('ordinary untracked/backed calls on reserved compound stop before a write',async()=>{
   for(const [kind,d] of [['untracked',dose],['backed',entry]]){const h=harness(seed());assert.equal(await h.call(kind,d,null),kind==='untracked'?false:null);assert.equal(h.writes(),0);assert.deepEqual(h.raw(),seed());}
  });
@@ -661,5 +669,5 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   const s=preparedFixture(),h=harness(s,{demo:true});await preparedCall(h,preparedCommand(s));assert.equal(h.state().preparedDoses[0].remainingCount,0);assert.deepEqual(h.raw(),s);assert.equal(h.writes(),0);
   await preparedCall(h,preparedUndo(h.state()));assert.deepEqual(h.state().preparedDoses,s.preparedDoses);assert.equal(h.writes(),0);
  });
- console.log(count+'/'+count+' real runtime writer contract checks PASS; no UI activation');
+ console.log(count+'/'+count+' real runtime writer contract checks PASS; runtime contract only');
 })().catch(e=>{console.error(e);process.exitCode=1;});

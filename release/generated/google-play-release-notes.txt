@@ -1,4 +1,4 @@
-Quick Protocol draft setup candidate
+Quick Protocol lifecycle and reviewed logging candidate
 - Create a lightweight Quick Protocol draft: Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.
 - Optional Quick Protocol shortcut: Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.
 - Quick Protocol design consistency: Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.
@@ -18,3 +18,4 @@ Quick Protocol draft setup candidate
 - Protect Quick Protocol backup and restore: Review and preserve exact existing lifecycle, history and source evidence; allow source-free Quick history on empty setup. Block unverifiable fresh source imports and automatic source inference. No enabled lifecycle UI.
 - Qualify reviewed exact-source restore and read-only lifecycle integration: Validate original physical, grouped blend and formulation source checkpoints, correction history and terminal balances during fresh restore. Read explicit Quick history and prospective fixed days in existing Protocol, Today and Calendar; no automatic activation or dosing instructions.
 - Review exact prepared syringe attribution and whole-session Undo: Explicitly review each active Quick Protocol component of one identified syringe. Preserve original source allocation, no duplicate physical debit, and restore ready count only on validated grouped Undo. Ambiguous multi-syringe batches remain blocked.
+- Activate, pause, resume, end and archive Quick Protocols: Connect reviewed lifecycle actions and explicit current-day record, exact vial, whole blend, combination, formulation and prepared source selections. History corrections preserve original sources and attribution.

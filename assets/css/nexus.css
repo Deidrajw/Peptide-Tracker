@@ -3125,3 +3125,15 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 .nx-quick-protocol-sheet #nx-quick-prepared-review .nx-quick-radio{margin-bottom:8px}
 .nx-quick-protocol-sheet #nx-quick-prepared-review .field-label{margin-top:14px}
 .nx-quick-plans .nx-quick-prepared-undo{min-height:44px;flex:none}
+
+.nx-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.nx-quick-actions>button,.nx-quick-log{min-height:44px}
+.nx-quick-protocol-sheet :is(#nx-quick-record,#nx-quick-life-review,#nx-quick-combo-select) .field-label{margin-top:14px}
+.nx-quick-protocol-sheet #nx-quick-record-review{width:100%;min-height:48px}
+.nx-quick-protocol-sheet :is(#nx-quick-record-error,#nx-quick-life-error){color:var(--t1);overflow-wrap:anywhere}
+.nx-quick-protocol-sheet #nx-quick-combo-select .nx-quick-radio{margin:8px 0}
+.nx-quick-protocol-sheet #nx-quick-correction .field-label{margin-top:14px}
+.nx-quick-protocol-sheet #nx-quick-correction .nx-quick-fieldset{min-width:0}
+.nx-quick-protocol-sheet #nx-qedit-error{color:var(--t1);overflow-wrap:anywhere}
+.nx-quick-lifecycle .nx-cal-history-row{flex-wrap:wrap}
+.nx-quick-lifecycle .nx-cal-history-row .nx-quick-actions{margin:4px 0}

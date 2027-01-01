@@ -841,7 +841,7 @@ async function nexusCommitScopedStateChange(operation){
 }
 
 // Explicit Quick Protocol attribution is an internal writer contract, not an
-// automatic compound match. No UI supplies this intent yet; activation is disabled.
+// automatic compound match. Reviewed UI supplies this intent explicitly.
 // It derives the logical day from the locked snapshot, never from a stale UI setting.
 function nexusPlanQuickAwareDose(prior,name,builtin,dose,editing,intent,planner){
   if(!intent||typeof intent!=="object"||Array.isArray(intent))throw Error("Quick Protocol dose requires explicit attribution or history review");
@@ -864,9 +864,25 @@ function nexusPlanQuickAwareDose(prior,name,builtin,dose,editing,intent,planner)
   return {...result,next,dose:next[bucket][name].doses.find(d=>String(d.id)===String(dose.id))};
 }
 
+// Quick capture cannot inherit the legacy near-empty rounding rule.
+function nexusPlanQuickPhysicalDose(prior,entry){
+ const result=nexusPlanBackedPhysicalDose(prior,entry),divisor=entry.nativeUnit==="mcg"?1000:1;
+ if(entry.nativeUnit!==cfg(entry.name).unit||Math.abs(Number(entry.dose.dose)/divisor-entry.expectedMassMg)>0.000001)throw Error("Recorded amount and native unit differ");
+ for(const a of result.dose.allocations){
+   const k=nexusQuickComboExactKit(prior,a.kitId),n=nexusQuickComboExactKit(result.next,a.kitId);
+   const old=k.vials.filter(v=>String(v.id)===String(a.vialId)),next=n.vials.filter(v=>String(v.id)===String(a.vialId));
+   if(old.length!==1||next.length!==1||!Number.isFinite(old[0].remainingMg)||!Number.isFinite(next[0].remainingMg)||
+     !Number.isFinite(Number(old[0].vialMg||k.vialMg))||old[0].remainingMg>Number(old[0].vialMg||k.vialMg)||
+     Math.abs(old[0].remainingMg-next[0].remainingMg-Number(a.amount)/divisor)>0.000001||
+     old[0].remainingMg!==a.beforeRemainingMg||next[0].remainingMg!==a.afterRemainingMg)
+     throw Error("Exact physical debit cannot be reconciled; review the vial.");
+ }
+ return result;
+}
+
 // Internal runtime lifecycle writer. The current logical day is determined
 // from the exclusively locked snapshot; the caller cannot backdate a transition.
-// Not connected to user-facing activation controls until all reader/writer gates pass.
+// Reviewed lifecycle controls use this same transaction boundary.
 function nexusPlanQuickLifecycleChange(prior,command){
  if(!command||Object.keys(command).some(k=>!["kind","planId","expectedRevision"].includes(k)))
    throw Error("Explicit lifecycle action and revision required");
@@ -1542,7 +1558,7 @@ async function nexusCommitBackedPhysicalDose(entry,quickIntent){
       const guarded=intent!==null||prior.quickPlans?.some(p=>p.compoundKey===name&&["planned","active","paused"].includes(p.status))||
         [record,other].some(r=>r?.status==="log_only"||r?.quickProtocolLogOnly===true||r?.doses?.some(d=>String(d.id)===String(dose.id)&&(d.quickPlanId!==undefined||d.quickPlanLocalDate!==undefined)))||
         dose.quickPlanId!==undefined||dose.quickPlanLocalDate!==undefined;
-      return guarded?nexusPlanQuickAwareDose(prior,name,builtin,dose,false,intent,p=>nexusPlanBackedPhysicalDose(p,entry)):nexusPlanBackedPhysicalDose(prior,entry);
+      return guarded?nexusPlanQuickAwareDose(prior,name,builtin,dose,false,intent,p=>intent?nexusPlanQuickPhysicalDose(p,entry):nexusPlanBackedPhysicalDose(p,entry)):nexusPlanBackedPhysicalDose(prior,entry);
     };
     if(_demoActive){
       nexusDemoQuickVerifyCurrent();const result=plan(state);
@@ -1739,7 +1755,7 @@ function nexusPlanQuickDoseCorrection(prior,entry,intent,backed){
     // Existing ordinary historical correction rules remain unchanged.
     if(old.trackingMode!=="backed"||!Array.isArray(old.allocations)||!old.allocations.length)fail("Exact original physical source required");
     const divisor=entry.nativeUnit==="mcg"?1000:entry.nativeUnit==="mg"?1:0;
-    if(!divisor)fail("Verified original mass unit required");
+    if(!divisor||entry.nativeUnit!==cfg(name).unit)fail("Verified original mass unit required");
     let total=0;const seen=new Set();
     for(const a of old.allocations){
       const key=String(a.kitId)+":"+String(a.vialId);
@@ -1760,6 +1776,12 @@ function nexusPlanQuickDoseCorrection(prior,entry,intent,backed){
     }
     if(Math.abs(total-Number(old.dose)/divisor)>0.000001||!Number.isFinite(Number(old.dose)))fail("Original dose allocation mismatch");
     result=nexusPlanBackedDoseChange(prior,entry,true);
+    for(const a of old.allocations){
+      const k=nexusQuickComboExactKit(result.next,a.kitId),v=k.vials.find(x=>String(x.id)===String(a.vialId));
+      const expected=a.beforeRemainingMg-(operation==="edit"?Number(result.dose.dose)/divisor:0);
+      if(!Number.isFinite(v?.remainingMg)||Math.abs(v.remainingMg-expected)>0.000001)
+        fail("Corrected exact physical balance cannot be reconciled");
+    }
     // For a supported single-source edit, advance its checkpoint so subsequent
     // Undo verifies the edited debit against the same original vial.
     if(operation==="edit"){
