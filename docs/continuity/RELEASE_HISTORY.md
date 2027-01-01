@@ -151,3 +151,6 @@ Parent cbdd39d550df0e715eba7eb3078d2e60db161f87; verified 12/12 prior CI. Review
 
 ### v0.9.27-beta.8-dev.19 (draft)
 dev.18 source and wizard CI failures investigated; restore public handler signature used by protected preflight, narrow archive test selector. No feature scope changes. Local runtime and unchanged nasal gate preflight PASS; fresh CI and physical acceptance pending.
+
+### v0.9.27-beta.8-dev.20 (draft)
+Qualification-only expansion of dedicated actual source selection/correction UI and loopback persistence regression. Application logic unchanged from dev.19 besides generated version metadata. Exact new CI pending. No production changes.

@@ -194,6 +194,58 @@ async function removeShortcut(page){
     assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),lifecycle.stock);
     console.log("PASS actual lifecycle, untracked record, edit and Undo",name,width,theme);
     await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+    // Dedicated exact-source UI acceptance fixture: no production data.
+    if(width===390&&theme==="light"){
+      const source=await page.evaluate(async()=>{
+        const names=nexusQuickPlanCatalogue().filter(n=>cfg(n).unit==="mg"&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
+        const [a,b]=names,day=nexusQuickLogicalDay();
+        if(!a||!b)throw Error("Two independent fictional mass-unit compounds required");
+        for(const [id,name] of [["qp-src-a",a],["qp-src-b",b]]){
+          const draft={id,compoundKey:name,type:"as_needed",status:"draft",startDate:day,endDate:null,name:id,notes:""};
+          nexusDemoQuickRemember(NexusQuickPlans.persistence.planDraftChange(state,{kind:"create-draft",draft},nexusQuickPlanCatalogue()).next);
+          await nexusCommitQuickLifecycleChange({kind:"activate-draft",planId:id,expectedRevision:1});
+        }
+        const physical={id:61001,name:a,activeKit:true,preparationMethod:"Injectable",vials:[{id:61002,status:"open",remainingMg:4,vialMg:4},{id:61003,status:"open",remainingMg:4,vialMg:4}]};
+        const blend={id:61004,name:b,activeKit:true,preparationMethod:"Injectable",vials:[{id:61005,status:"open",remainingMg:4,vialMg:4,reconDate:day,sequenceNumber:1,legacyUsedMg:0}],isBlend:true,composition:[{compound:"Fictional ingredient 1",mg:2},{compound:"Fictional ingredient 2",mg:2}],vialMg:4,totalVials:1,emptyVials:0,reconDate:day,doseLog:[],_vialsBackfilled:true,_vialsSeqOrderRepaired:true,_vialsRepaired:true};
+        const capsule={id:"qa-capsule",compound:a,containerType:"capsule-bottle",method:"Oral",remainingCount:5,mgPerCapsule:1,transactions:[]};
+        const nasal={id:"qa-nasal",compound:a,containerType:"nasal-bottle",method:"Nasal",remainingMg:4,remainingMl:2,mgPerSpray:.1,mlPerSpray:.05,transactions:[]};
+        nexusDemoQuickRemember({...state,supplies:[...state.supplies,physical,blend],formulationStocks:[...(state.formulationStocks||[]),capsule,nasal]});renderBody();
+        return {a,b};
+      });
+      await protocols(page);
+      const card=id=>page.locator(".nx-quick-lifecycle").filter({hasText:id});
+      const choose=async(id,choice)=>{await card(id).locator(".nx-quick-log").click();await page.locator('[data-quick-choice="'+choice+'"]').click();};
+      const route=async()=>{await page.locator("#nx-quick-record-method").selectOption("SubQ");await page.locator("#nx-quick-record-site").selectOption("Abdomen — mid-left");};
+      const save=async()=>{await page.locator("#nx-quick-record-review").click();await page.locator("#nx-quick-record-summary").waitFor();await page.locator("#nx-quick-record-confirm").click();await page.locator("#nx-quick-record").waitFor({state:"detached"});};
+      const correct=async(id,mode,change)=>{await card(id).locator("summary").click();await card(id).locator('.nx-quick-correction[data-mode="'+mode+'"]').click();if(change)await change();await page.locator("#nx-qedit-confirm").click();await page.locator("#nx-quick-correction").waitFor({state:"detached"});};
+      const physical=()=>page.evaluate(()=>state.supplies.find(k=>k.id===61001).vials.map(v=>v.remainingMg));
+      const blendLog=()=>page.evaluate(()=>state.supplies.find(k=>k.id===61004).doseLog.length);
+      await choose("qp-src-a","physical");await route();
+      await page.locator("#nx-qsrc-0-0").fill("1");await page.locator("#nx-qsrc-0-1").fill("1");await save();assert.deepEqual(await physical(),[3,3]);
+      await correct("qp-src-a","undo");assert.deepEqual(await physical(),[4,4]);
+      await choose("qp-src-a","combo");await page.locator("#nx-quick-combo-select input").check();await page.locator("#nx-quick-combo-next").click();await route();await page.locator("#nx-quick-group").selectOption("separate_injection");
+      await page.locator("#nx-qsrc-0-0").fill("1");await page.locator("#nx-qsrc-1-0").fill("1");await save();assert.deepEqual(await physical(),[3,4]);assert.equal(await blendLog(),1);
+      await correct("qp-src-a","edit",async()=>{await page.locator("#nx-qedit-0-0").fill("2");await page.locator("#nx-qedit-1-0").fill("2");});
+      assert.deepEqual(await physical(),[2,4]);assert.equal(await blendLog(),1);
+      await correct("qp-src-b","undo");assert.deepEqual(await physical(),[4,4]);assert.equal(await blendLog(),0);
+      await choose("qp-src-b","physical");await route();await page.locator("#nx-qsrc-0-0").fill("1");await save();assert.equal(await blendLog(),1);
+      await correct("qp-src-b","edit",async()=>{await page.locator("#nx-qedit-0-0").fill("2");});
+      assert.equal(await blendLog(),1);await correct("qp-src-b","undo");assert.equal(await blendLog(),0);
+      for(const form of ["capsule","nasal"]){
+        const prefix=form==="capsule"?"capsule":"spray";
+        await choose("qp-src-a",form);
+        await page.locator("#nx-"+prefix+"-count").fill("1");await page.locator("#nx-"+prefix+"-review").click();await page.locator("#nx-"+prefix+"-save").click();await page.locator("#nx-"+prefix+"-save").waitFor({state:"detached"});
+        const stock=()=>page.evaluate(form=>{const x=state.formulationStocks.find(c=>c.id==="qa-"+form);return form==="capsule"?x.remainingCount:x.remainingMg;},form);
+        assert.equal(await stock(),form==="capsule"?4:3.9);
+        await correct("qp-src-a","edit",async()=>{await page.locator("#nx-qedit-amount").fill("2");});
+        assert.equal(await stock(),form==="capsule"?3:3.8);
+        await correct("qp-src-a","undo");assert.equal(await stock(),form==="capsule"?5:4);
+        assert.deepEqual(await physical(),[4,4]);
+      }
+      assert.equal(await page.evaluate(({a,b})=>[a,b].every(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===0),source),true);
+      console.log("PASS actual split vial, mixed source combination, whole blend and formulation capture/correction UI",name,width,theme);
+      await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+    }
     // Full-app fictional fixture; no live user data. Exercise
     // the actual bundled intent contract and actual writer functions.
     if(width===390&&theme==='light'){
@@ -422,6 +474,26 @@ async function runLive(engine,name){
    assert.match(await page.locator('#nx-quick-error').textContent(),/changed|reload|blocked/i);
    assert.equal(await page.evaluate(()=>localStorage.getItem(STORE_KEY)),external);
    assert.equal(await page.evaluate(()=>state.quickPlans[0].revision),2);
+   await page.reload();await ready();
+   const first=(await durable()).quickPlans[0],inventory=JSON.stringify((await durable()).supplies);
+   await page.locator('.nx-quick-life-action[data-kind="activate-draft"][data-id="'+first.id+'"]').click();
+   await page.locator("#nx-quick-life-confirm").click();
+   await page.waitForFunction(id=>state.quickPlans.find(p=>p.id===id).status==="active",first.id);
+   await page.reload();await ready();
+   assert.equal((await durable()).quickPlans.find(p=>p.id===first.id).status,"active");
+   await page.locator('.nx-quick-log[data-id="'+first.id+'"]').click();await page.locator('[data-quick-choice="untracked"]').click();
+   await page.locator("#nx-quick-record-method").selectOption("Oral");
+   await page.locator("#nx-quick-record-amount").fill("1");await page.locator("#nx-quick-record-review").click();await page.locator("#nx-quick-record-confirm").click();
+   await page.locator("#nx-quick-record").waitFor({state:"detached"});
+   await page.reload();await ready();
+   const actual=(await durable()),history=(actual.peptides[first.compoundKey]||actual.customPeptides[first.compoundKey]).doses;
+   assert.equal(history.length,1);assert.equal(history[0].quickPlanId,first.id);
+   assert.equal(JSON.stringify(actual.supplies),inventory);
+   const card=page.locator(".nx-quick-lifecycle").filter({hasText:first.name});await card.locator("summary").click();await card.locator('.nx-quick-correction[data-mode="undo"]').click();
+   await page.locator("#nx-qedit-confirm").click();await page.locator("#nx-quick-correction").waitFor({state:"detached"});await page.reload();await ready();
+   const afterUndo=await durable();assert.equal((afterUndo.peptides[first.compoundKey]||afterUndo.customPeptides[first.compoundKey]).doses.length,0);
+   assert.equal(JSON.stringify(afterUndo.supplies),inventory);
+   console.log("PASS LIVE actual lifecycle and history reload/Undo",name,width,theme);
    assert.deepEqual(errors,[]);
    console.log('PASS LIVE',name,width,theme,'all three draft types, durable reload/edit, stale rejection, all other state unchanged');
   }finally{await page.close();}
