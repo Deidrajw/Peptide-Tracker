@@ -148,3 +148,6 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 
 ### v0.9.27-beta.8-dev.18 (draft, PR184; not published)
 Parent cbdd39d550df0e715eba7eb3078d2e60db161f87; verified 12/12 prior CI. Reviewed lifecycle and source-aware log/correction interface connected; exact debit protection added. Runtime 66/66 + canonical restore local PASS. Full browser qualification, official artifact parity and physical iPhone acceptance pending; no production or data changes.
+
+### v0.9.27-beta.8-dev.19 (draft)
+dev.18 source and wizard CI failures investigated; restore public handler signature used by protected preflight, narrow archive test selector. No feature scope changes. Local runtime and unchanged nasal gate preflight PASS; fresh CI and physical acceptance pending.

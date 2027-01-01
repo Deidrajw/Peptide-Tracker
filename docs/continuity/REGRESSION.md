@@ -188,3 +188,5 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 ### PR184 dev.18 lifecycle integration qualification
 - Runtime 66/66 PASS; canonical restore test PASS. New no-write tests for near-empty rounding during new exact physical debit and edit. Existing grouped blend, prepared, formulation, restore and unrelated history contracts retained.
 - Actual browser route coverage added: activation cancellation and confirm; Today Log dose → record-only review/confirm; history amount edit and Undo; pause/resume/end/archive. Existing 320/390 light/dark Chromium/WebKit and loopback regressions preserved. Local browser BLOCKED: executable absent. CI not yet concluded. Specialized source chooser, group correction and formulation edit/Undo actual UI additional qualification pending. Physical iPhone not tested.
+
+- dev.18 CI blockers: comprehensive #53078525000 nasal harness signature mismatch, local unchanged nasal gate preflight PASS after dev.19 compatibility fix; Quick wizard #53078524968 reached End then failed on ambiguous archive summary locator, narrowed to direct child. New exact-head CI pending.

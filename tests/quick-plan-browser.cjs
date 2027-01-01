@@ -189,7 +189,7 @@ async function removeShortcut(page){
     await page.waitForFunction(n=>state[PEPTIDES[n]?"peptides":"customPeptides"][n].doses.length===0,lifecycle.compound);
     await act("pause","paused");assert.equal(await lifecycleCard.locator(".nx-quick-log").count(),0);
     await act("resume","active");await act("end","ended");
-    await page.locator(".nx-quick-plans .nexus-protocol-archive summary").click();
+    await page.locator(".nx-quick-plans .nexus-protocol-archive > summary").click();
     await act("archive","archived");
     assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),lifecycle.stock);
     console.log("PASS actual lifecycle, untracked record, edit and Undo",name,width,theme);

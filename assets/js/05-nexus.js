@@ -1097,7 +1097,8 @@ function nexusPlanOrdinaryCapsuleOperation(snapshot,tx,reversal=false){
  const planner=reversal?globalThis.NexusFormulationStock.reverseCapsuleDose:globalThis.NexusFormulationStock.planCapsuleDose;
  return nexusGuardOrdinaryResult(snapshot,planner(snapshot,tx));
 }
-function nexusCapsuleDoseModal(name,occTime,quickIntent){
+function nexusCapsuleDoseModal(name,occTime){
+ const quickIntent=arguments[2]??null;
  const sources=(state.formulationStocks||[]).filter(x=>x.compound===name&&x.containerType==="capsule-bottle"&&
    x.method==="Oral"&&Number.isSafeInteger(x.remainingCount)&&x.remainingCount>0&&Number.isFinite(x.mgPerCapsule)&&x.mgPerCapsule>0);
  if(!sources.length){showErrorBanner("No verified capsule container with stock. Nothing saved.");return;}
@@ -1188,7 +1189,8 @@ function nexusCapsuleDoseModal(name,occTime,quickIntent){
 
 /* Form-aware prepared spray entry. Real prepared stock use remains gated;
    DEMO invokes the already audited pure planner on fictional state only. */
-function nexusNasalDoseModal(name,occTime,quickIntent){
+function nexusNasalDoseModal(name,occTime){
+ const quickIntent=arguments[2]??null;
  // Do not invite a LIVE save when the protected prepared-dose writer is gated.
  // This check occurs before a modal is opened or any draft/stock can be modified.
  if(!_demoActive&&!NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED){
