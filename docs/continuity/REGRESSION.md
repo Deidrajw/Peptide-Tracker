@@ -192,3 +192,8 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 - dev.18 CI blockers: comprehensive #53078525000 nasal harness signature mismatch, local unchanged nasal gate preflight PASS after dev.19 compatibility fix; Quick wizard #53078524968 reached End then failed on ambiguous archive summary locator, narrowed to direct child. New exact-head CI pending.
 
 - dev.20 coverage expansion: actual source UI workflows in full app (split-vial capture/Undo, mixed physical/whole blend session capture/edit/Undo, standalone blend capture/edit/Undo, capsule/nasal capture/edit/Undo), and actual loopback LIVE activation, history persistence and Undo with reload. Local browser unavailable; fresh exact-head CI required.
+
+### 2027-01-01 dev.20 final evidence
+- [Quick #53078957224](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/53078957224) model/wizard PASS; 66/66 runtime; 8/8 full-app DEMO and 8/8 loopback LIVE, both widths/themes and Chromium/WebKit. Actual specialized UI at 390/light both engines: split physical, exact physical/whole-blend group, whole-blend, capsule/nasal capture/correction, prepared review and grouped Undo; lifecycle and reader projection passed. Loopback durable reload/Undo, stale rejection, protected state passed.
+- [Comprehensive #53078957303](https://github.com/Deidrajw/Peptide-Tracker/actions/runs/53078957303) strict 24/24, source and release artifact jobs pass. Official artifact 18377276305: outer SHA matches GitHub, CRC 593 entries, canonical hashes/bytes match, 28/28 LIVE exact Git blobs, offline and review index equal standalone.
+- Physical iPhone not tested; default DEMO may not expose specialized seeded fixtures. Mark unavailable cases Not Tested, never fabricate device passes. No deployment.

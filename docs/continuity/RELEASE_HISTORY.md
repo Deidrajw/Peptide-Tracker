@@ -154,3 +154,6 @@ dev.18 source and wizard CI failures investigated; restore public handler signat
 
 ### v0.9.27-beta.8-dev.20 (draft)
 Qualification-only expansion of dedicated actual source selection/correction UI and loopback persistence regression. Application logic unchanged from dev.19 besides generated version metadata. Exact new CI pending. No production changes.
+
+### 2027-01-01 — dev.20 final automated qualification (not released)
+Application f9b0304c93c5349ced8bd7319aea38c88d62194b, PR184 draft; 12/12 exact-head CI, strict comprehensive 24/24, dedicated 8 DEMO + 8 LIVE browser combinations, 66/66 runtime. Official artifact 18377276305 SHA256/CRC and all 28 LIVE source blobs independently verified, canonical package checks and offline/standalone equality PASS. Physical acceptance and explicit release approval pending. No publication or data change.

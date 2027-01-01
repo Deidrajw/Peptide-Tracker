@@ -164,3 +164,6 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 
 ### PR184 dev.18 reviewed lifecycle controls
 Use explicit per-plan revision intent for activation, start, pause/resume, end/archive and recording; never infer attribution from compound name. Reuse Nexus shared form and review sheet patterns. Show user-entered recorded amounts only, not dosing recommendations. Maintain current logical-day correction, exact source and whole-session review; never guess splits or correct legacy records automatically. Refuse physical rounding discrepancy rather than silently debiting inventory. Final UI acceptance pending; no merge/deploy authorization.
+
+### PR184 dev.20 automated gate concluded
+All 12 exact application-head workflows and independent official artifact parity passed; preserve qualified application source. No new features or version increment for recording evidence. Device acceptance is distinct from automated WebKit and remains required. Do not merge/deploy without separate explicit scoped approval; multi-vial and prepared-syringe amount edit remain intentionally unavailable.
