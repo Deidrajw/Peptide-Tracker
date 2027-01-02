@@ -179,3 +179,6 @@ User specifies direct Start now, same Protocol card lifecycle/action hierarchy, 
 
 ### 2027-01-02 — Shared source picker wording
 A single available source needs compact confirmation; multiple eligible or explicitly confirmable open sources retain the existing direct question 'Which vial did you use?'. Do not hide the meaningful choice or weaken stock/attribution guards. No new product-design exception or deployment approval.
+
+### 2027-01-02 — Visual acceptance is a separate gate
+Dev.24 green CI did not qualify a visibly unstyled Quick Start now. Apply the existing Full Protocol lavender primary CTA style and focus treatment to the existing Quick handler (avoid duplicate handler class). Assert computed visual styling, not just button existence. Test evidence must assert actual theme matches declared theme after page reload.

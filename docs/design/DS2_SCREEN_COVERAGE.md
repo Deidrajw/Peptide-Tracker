@@ -532,3 +532,6 @@ Device feedback requires direct standard Start now, only one overview chevron an
 
 ### 2027-01-02 — dev.24 shared source choice
 Keep direct question for actual multiple-vial choice, simpler confirmation for a single eligible source; do not introduce a separate Quick Protocol visual system. Dev.23 browser suite passed but inherited multiple-source question test failed in three workflows. Dev.24 adds targeted assertions and settled linked draw/reconstitution/review, active card and Today screenshots; fresh visual/device review pending.
+
+### 2027-01-02 — dev.25 Start now parity
+Actual dev.24 card screenshot showed plain-text Start now despite successful functional QA. Add Quick selector to current Full Protocol lavender CTA and focus rules; no new design tokens or lifecycle behaviour. Require computed color/weight/radius and height, actual theme matching screenshot filename. Fresh screenshot review pending.

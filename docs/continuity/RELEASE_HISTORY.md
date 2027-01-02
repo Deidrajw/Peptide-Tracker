@@ -172,3 +172,6 @@ Supersedes dev.22 failed physical retest; explicit Start now, compound Today tit
 
 #### v0.9.27-beta.8-dev.24 — draft (2027-01-02)
 Dev.23 exact `33de0131` 9/12 CI; same missing direct multiple-vial question across three workflows, no official comprehensive release artifact. Dev.24 corrects only conditional source heading, expands screenshot/test evidence, regenerates release metadata. Local build and runtime 67/67, restore/nasal checks pass. Fresh CI and physical acceptance pending; no production writes, migration, merge or deploy.
+
+#### v0.9.27-beta.8-dev.25 — draft
+Dev.24 `086f914f` 12/12 workflows, comprehensive 24/24, artifact integrity PASS; visual review found Quick Start now missed approved shared lavender selector. Dev.25 reuses CSS selector and focus treatment only, corrects theme evidence and adds computed style regression. No data model/writer/lifecycle change, no production change. Fresh CI and device acceptance pending.

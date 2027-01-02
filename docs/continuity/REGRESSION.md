@@ -215,3 +215,6 @@ Physical 6/8: Protocol/status filters, pause/resume/end, Today non-floating, can
 
 ### 2027-01-02 — dev.23 CI failed; dev.24 narrow correction
 9/12 success. Quick #53268709919 passed 16/16 DEMO/loopback combinations (linked split and exact Undo included); three workflows failed the same direct question assertion (`tools/validate-formulation-stock.mjs:1022`). Comprehensive source/writer/experience/visual passed, inventory failed, artifacts blocked. Dev.24 preserves inherited assertion and adds explicit single/multiple heading tests and screenshot captures in real UI paths. Local 67/67 writer, restore and nasal gate PASS; browser and physical retest pending, not qualified.
+
+### 2027-01-02 — dev.24 CI pass, screenshot design failure
+Dev.24 12/12, #53272575818 24/24, #53272575805 passes; inherited multiple-vial question test passing. WebKit 390 draft card shows Start now unstyled, and linked screenshots labeled light actually dark after reload. Dev.25 requires canonical computed background/text/font/radius/minimum height plus theme assertion on every capture; linked source continuation tested both 390 themes. No physical pass claimed.

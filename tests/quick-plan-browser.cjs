@@ -56,7 +56,8 @@ async function removeShortcut(page){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);
     await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true&&typeof nexusQuickPlanWizard==='function');
-    await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
+    const applyTheme=()=>page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
+    await applyTheme();
     await configureShortcut(page);
     await protocols(page);
     // Capture the settled product state, never an intermediate entrance frame.
@@ -71,6 +72,7 @@ async function removeShortcut(page){
        return Number(style.opacity) >= .999 && !e.getAnimations().some(a=>a.pending || a.playState==='running');
       });
      },!['draft-card','active-card','today-compound'].includes(stage));
+     assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),theme,"Screenshot theme must match filename");
      await page.screenshot({animations:'disabled',path:path.join(evidence,name+"-"+width+"-"+theme+"-"+stage+".png")});
     };
     const original=await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies]));
@@ -147,6 +149,9 @@ async function removeShortcut(page){
     assert.equal(await page.locator('.nx-quick-lifecycle').count(),1);
     await page.locator('.nx-protocol-filter[data-status="all"]').click();
     await page.locator('.nx-quick-start-now').scrollIntoViewIfNeeded();
+    const startStyle=await page.locator(".nx-quick-start-now").evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.color,s.fontWeight,s.borderRadius,e.getBoundingClientRect().height];});
+    assert.deepEqual(startStyle.slice(0,4),["rgb(198, 166, 242)","rgb(33, 23, 46)","700","12px"],"Quick Start now must use the established Full Protocol CTA styling");
+    assert.ok(startStyle[4]>=48);
     await capture('draft-card');
     const record=await page.evaluate(()=>state.quickPlans[0]);
     assert.equal(record.status,'draft');assert.equal(record.weeklyTarget,2);assert.equal(record.revision,1);
@@ -160,7 +165,7 @@ async function removeShortcut(page){
     assert.equal(await page.evaluate(()=>state.quickPlans[0].name),'Edited draft');
     assert.equal(await page.evaluate(()=>JSON.stringify([state.protocols,state.peptides,state.customPeptides,state.supplies])),original);
     await removeShortcut(page);
-    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
+    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);await applyTheme();assert.equal(await page.evaluate(()=>state.quickPlans?.length||0),0);
     // Real user-facing reviewed lifecycle and record/correction controls.
     const lifecycle=await page.evaluate(()=>{
       const compound=nexusQuickPlanCatalogue().find(n=>["mg","mcg"].includes(cfg(n).unit)&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
@@ -210,10 +215,10 @@ async function removeShortcut(page){
     await act("archive","archived");
     assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),lifecycle.stock);
     console.log("PASS actual lifecycle, untracked record, edit and Undo",name,width,theme);
-    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);await applyTheme();
     // Ordinary guided Log Dose: a sealed same-kit backup must resume the same
     // source step on both cancellation and confirmation, with no early debit.
-    if(width===390&&theme==="light"){
+    if(width===390){
       const name=await page.evaluate(async()=>{
         const n=nexusQuickPlanCatalogue().find(n=>cfg(n).unit==="mg"&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n))&&!state.supplies.some(k=>k.name===n));
         const day=localDate();
@@ -273,7 +278,7 @@ async function removeShortcut(page){
       await page.locator("#undo-btn").click();
       await page.waitForFunction(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===0,name);
       assert.deepEqual(await stock(),[["open",1],["open",5]]);
-      await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+      await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);await applyTheme();
     }
     // Dedicated exact-source UI acceptance fixture: no production data.
     if(width===390&&theme==="light"){
@@ -330,7 +335,7 @@ async function removeShortcut(page){
       }
       assert.equal(await page.evaluate(({a,b})=>[a,b].every(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===0),source),true);
       console.log("PASS actual split vial, mixed source combination, whole blend and formulation capture/correction UI",name,width,theme);
-      await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+      await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);await applyTheme();
     }
     // Full-app fictional fixture; no live user data. Exercise
     // the actual bundled intent contract and actual writer functions.
@@ -364,7 +369,7 @@ async function removeShortcut(page){
       assert.deepEqual(result,{rejected:false,unchanged:true,untracked:true,backed:'qp-browser-fictional',remaining:3,status:'log_only',progress:2,nextDue:null,demo:true,edited:'qp-browser-fictional',editedStock:2,backedUndo:true,untrackedEdit:true,untrackedUndo:true,finalStock:4,finalProgress:0});
       console.log('PASS full-app DEMO explicit Quick Protocol writer fixture',name);
     }
-    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);
+    await page.reload();await page.waitForFunction(()=>window.__NEXUS_FULL_APP_DEMO__===true);await applyTheme();
     const sample=await page.evaluate(async()=>{
       const names=nexusQuickPlanCatalogue().filter(n=>["mg","mcg"].includes(cfg(n).unit)&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n)));
       const day=localDate(),compound=names[0],fixed=names[1],prn=names[2];
