@@ -163,3 +163,6 @@ Correction after dev.20 physical iPhone 11/13; DS2 and multi-vial continuation f
 
 ### v0.9.27-beta.8-dev.22 (draft, not released)
 Corrected confirmed generic Injectable kit form eligibility in guided ordinary Log Dose picker to agree with existing exact-source validation. Retains incompatible/unlabelled, nasal and IV restrictions. Versioned candidate fresh CI and physical acceptance pending; no migration or deployment.
+
+#### dev.22 qualification (2027-01-02; draft, not released)
+Exact source `8bc5e5540f015a60539fbae03bf6a345a4516e45`: final CI 12/12 success; comprehensive 24/24, official artifact 18451142705, CRC 593, LIVE 28/28 exact local source matches; retest artifacts delivered. No merge/deploy, physical acceptance pending. Documentation-only checkpoint separate from tested application source.

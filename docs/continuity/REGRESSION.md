@@ -206,3 +206,6 @@ Dev.20 real iPhone: 11/13 pass; FAILED single/multiple vial logging, FAILED desi
 
 ### dev.22 — physical form picker vs route normalization
 The new real browser source fixture (canonical kit form Injectable, exact open and sealed same-kit vials) failed at missing Open another sealed vial. Picker formerly used a route-only parser while review/writer used physical-form compatibility. Align raw explicit form at source selection and legacy guard, keep unknown and incompatible sources blocked. Exact-head browser tests must prove same source eligibility, continuation, no premature debit, final split and exact Undo before physical retest.
+
+### 2027-01-02 — dev.22 exact-source evidence
+12/12 workflows success; comprehensive #53262755911 24/24 browser, Quick Protocol #53262755985 16/16 DEMO/loopback cases; real ordinary split-vial source flow includes sealed reserve open, reconstitution, cancel, draw return, save and exact Undo. Naming #53262755889 retry 164950443554 success. Physical device retest remains Not Tested for dev.22, following dev.20 two failures. No production parity change claimed.
