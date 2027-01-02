@@ -1537,7 +1537,8 @@ function confirmAction(msg, cb, opts={}) {
       <button id="ca-ok" style="flex:1;padding:10px;border-radius:10px;background:${toneColor};color:${confirmText};font-weight:700">${esc(confirmLabel)}</button>
     </div>
   </div>`,toneColor);
-  m.querySelector("#ca-cancel").onclick=closeModal;
+  if(typeof opts.onCancel==="function"&&modalEl)modalEl._nexusOnUserDismiss=opts.onCancel;
+  m.querySelector("#ca-cancel").onclick=()=>{closeModal();if(typeof opts.onCancel==="function")opts.onCancel();};
   m.querySelector("#ca-ok").onclick=()=>{closeModal();cb();};
 }
 

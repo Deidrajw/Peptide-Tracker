@@ -760,7 +760,7 @@ function finishVial(kit, vial, reason) {
 // points (the Stash button, and the mid-dose "vial's empty, open a new one" flow) call
 // this before activateVial; it's a no-op straight through to proceed() in the ordinary
 // case where nothing else is open.
-function confirmOpenIfOtherKitOpen(kit, proceed) {
+function confirmOpenIfOtherKitOpen(kit, proceed, onCancel) {
   const others = getEligibleSourceKits(kit.name).filter(x => x.kit.id !== kit.id);
   if (!others.length) { proceed(); return; }
   const otherLabel = `${others[0].kit.vialMg||"?"}mg`;
@@ -768,7 +768,7 @@ function confirmOpenIfOtherKitOpen(kit, proceed) {
   confirmAction(
     `You already have a ${esc(otherLabel)} vial open for ${esc(kit.name)} — open the ${esc(thisLabel)} one too?`,
     proceed,
-    { confirmLabel: "Open both", cancelLabel: "Cancel" }
+    { confirmLabel: "Open both", cancelLabel: "Cancel", onCancel }
   );
 }
 

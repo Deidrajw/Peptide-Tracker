@@ -157,3 +157,6 @@ Qualification-only expansion of dedicated actual source selection/correction UI 
 
 ### 2027-01-01 — dev.20 final automated qualification (not released)
 Application f9b0304c93c5349ced8bd7319aea38c88d62194b, PR184 draft; 12/12 exact-head CI, strict comprehensive 24/24, dedicated 8 DEMO + 8 LIVE browser combinations, 66/66 runtime. Official artifact 18377276305 SHA256/CRC and all 28 LIVE source blobs independently verified, canonical package checks and offline/standalone equality PASS. Physical acceptance and explicit release approval pending. No publication or data change.
+
+### v0.9.27-beta.8-dev.21 (draft, not released)
+Correction after dev.20 physical iPhone 11/13; DS2 and multi-vial continuation failures block release. Unified protocol groups/menu/Today schedule and guided source continuity, final-save-only debit. No deployment or migration. Local build and writer contract pass; new exact-head browser CI and physical iPhone acceptance pending. Production remains last verified beta.7.3; no merge authorization.

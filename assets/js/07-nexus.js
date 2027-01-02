@@ -1982,6 +1982,7 @@ function renderSinceLastVisit() {
 }
 
 function renderTodayCompoundSection(started) {
+  const quick=nexusQuickTodayEntries("today"),quickDue=quick.filter(x=>x.group==="due"),quickDone=quick.filter(x=>x.group==="completed");
   const needsAction = [], completed = [];
   started.forEach(pair=>{
     const [n,d] = pair;
@@ -2045,15 +2046,15 @@ function renderTodayCompoundSection(started) {
       <span style="color:#A78BFA;font-size:12px;font-weight:600">Administer →</span>
     </button>`;
   }
-  if (needsAction.length) {
+  if (needsAction.length||quickDue.length) {
     out += `<div class="mono nx-category-eyebrow" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin-bottom:8px">DUE / NEEDS ACTION</div>`;
-    out += needsAction.map(([n,d],i)=>renderCompoundCardCompact(n,d,"today",i===0)).join("");
+    out += needsAction.map(([n,d],i)=>renderCompoundCardCompact(n,d,"today",i===0)).join("")+quickDue.map(x=>x.html).join("");
   }
-  if (completed.length) {
+  if (completed.length||quickDone.length) {
     out += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin:${needsAction.length?"16":"0"}px 0 8px">COMPLETED TODAY</div>`;
-    out += completed.map(([n,d])=>renderCompoundCardCompact(n,d,"today")).join("");
+    out += completed.map(([n,d])=>renderCompoundCardCompact(n,d,"today")).join("")+quickDone.map(x=>x.html).join("");
   }
-  if (!needsAction.length && !completed.length) {
+  if (!needsAction.length && !completed.length&&!quick.length) {
     out += `<div style="text-align:center;padding:16px 0;color:var(--t4);font-size:13px">Nothing due today.</div>`;
   }
   // Single prospective schedule preview now lives at the bottom of Today in homeView().
@@ -2089,50 +2090,53 @@ function renderUpcomingFullView(started) {
 // Completed means recorded or explicitly skipped TODAY, not all historical doses.
 // Retain the same compact/expanded card actions, including Record reaction.
 function renderCompletedFullView(started) {
+  const quick=nexusQuickTodayEntries("completed");
   const completed=started.filter(([name,data])=>(data.doses||[]).some(d=>doseDayFor(data,d)===localDate()) || isCompoundRelevantToday(getDoseStatus(name,data))==="completed");
   completed.sort((a,b)=>{
     const aDate=(a[1].doses||[]).slice().sort((x,y)=>new Date(y.date)-new Date(x.date))[0]?.date||"";
     const bDate=(b[1].doses||[]).slice().sort((x,y)=>new Date(y.date)-new Date(x.date))[0]?.date||"";
     return new Date(bDate)-new Date(aDate);
   });
-  if(!completed.length)return `<div class="nx-completed-empty" role="status" style="padding:24px 16px;text-align:center;color:var(--t4);font-size:13px">No completed doses today. Once a dose is recorded, it will appear here.</div>`;
-  return `<div class="nexus-today-section-label" style="margin-bottom:10px">COMPLETED TODAY · ${completed.length}</div>`+
-    completed.map(([name,data])=>renderCompoundCardCompact(name,data,"completed")).join("");
+  if(!completed.length&&!quick.length)return `<div class="nx-completed-empty" role="status" style="padding:24px 16px;text-align:center;color:var(--t4);font-size:13px">No completed doses today. Once a dose is recorded, it will appear here.</div>`;
+  return `<div class="nexus-today-section-label" style="margin-bottom:10px">COMPLETED TODAY · ${completed.length+quick.length}</div>`+
+    completed.map(([name,data])=>renderCompoundCardCompact(name,data,"completed")).join("")+quick.map(x=>x.html).join("");
 }
 
 function renderActiveFullView(started) {
-  if (!started.length) return `<div style="text-align:center;padding:20px 0"><div style="color:var(--t4);font-size:13px;margin-bottom:10px">No active compounds yet.</div><button id="empty-setup-protocol" style="padding:9px 16px;border-radius:10px;background:#A78BFA;color:#fff;font-size:12px;font-weight:600">Set up your first protocol</button></div>`;
-  return `<div style="font-size:11px;color:var(--t4);margin-bottom:10px">${started.length} active</div>` + started.map(([n,d])=>renderCompoundCardCompact(n,d,"active")).join("");
+  const quick=nexusQuickTodayEntries("active");
+  if (!started.length&&!quick.length) return `<div style="text-align:center;padding:20px 0"><div style="color:var(--t4);font-size:13px;margin-bottom:10px">No active compounds yet.</div><button id="empty-setup-protocol" style="padding:9px 16px;border-radius:10px;background:#A78BFA;color:#fff;font-size:12px;font-weight:600">Set up your first protocol</button></div>`;
+  return `<div style="font-size:11px;color:var(--t4);margin-bottom:10px">${started.length+quick.length} active</div>` + started.map(([n,d])=>renderCompoundCardCompact(n,d,"active")).join("")+quick.map(x=>x.html).join("");
 }
 
 function renderAllFullView(started, notStarted, paused) {
   const statusFilter = state._allStatusFilter || "any";
+  const quick=nexusQuickTodayEntries("all"),q=group=>quick.filter(x=>x.group===group);
   const chip = (key,label,count) => `<button class="all-status-chip" data-status="${key}" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;font-size:11px;font-weight:600;background:${statusFilter===key?"var(--surface-3)":"transparent"};border:1px solid ${statusFilter===key?"var(--border)":"var(--border-sub)"};color:${statusFilter===key?"var(--t1)":"var(--t4)"};min-height:32px">${label}${count?` ${count}`:""}</button>`;
   let out = `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px">
     ${chip("any","Any")}
-    ${chip("active","Active",started.length||"")}
-    ${chip("notstarted","Not Started",notStarted.length||"")}
-    ${chip("paused","Paused",paused.length||"")}
+    ${chip("active","Active",(started.length+q("active").length)||"")}
+    ${chip("notstarted","Not Started",(notStarted.length+q("notstarted").length)||"")}
+    ${chip("paused","Paused",(paused.length+q("paused").length)||"")}
   </div>`;
   const showActive = statusFilter==="any"||statusFilter==="active";
   const showNotStarted = statusFilter==="any"||statusFilter==="notstarted";
   const showPaused = statusFilter==="any"||statusFilter==="paused";
 
   let body = "";
-  if (showActive && started.length) {
-    body += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin-bottom:8px">ACTIVE (${started.length})</div>`;
-    body += started.map(([n,d])=>renderCompoundCardCompact(n,d,"all")).join("");
+  if (showActive && (started.length||q("active").length)) {
+    body += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin-bottom:8px">ACTIVE (${started.length+q("active").length})</div>`;
+    body += started.map(([n,d])=>renderCompoundCardCompact(n,d,"all")).join("")+q("active").map(x=>x.html).join("");
   }
-  if (showNotStarted && notStarted.length) {
-    body += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin:${body?"16":"0"}px 0 8px">NOT STARTED (${notStarted.length})</div>`;
+  if (showNotStarted && (notStarted.length||q("notstarted").length)) {
+    body += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin:${body?"16":"0"}px 0 8px">NOT STARTED (${notStarted.length+q("notstarted").length})</div>`;
     body += notStarted.map(([n])=>{
       const c=cfg(n);
       return `<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border:1px solid var(--border-sub);border-radius:12px;margin-bottom:8px"><div style="width:8px;height:8px;border-radius:50%;background:${c.color};opacity:0.5;flex-shrink:0"></div><span class="mono" style="font-size:13px;color:var(--t3);flex:1">${esc(n)}</span><button class="logdose" data-name="${esc(n)}" style="background:${c.color}18;border:1px solid ${c.color}44;color:${c.color};border-radius:8px;padding:7px 12px;font-size:11px;font-weight:600">+ First dose</button><button class="archivepep" data-name="${esc(n)}" aria-label="Remove ${esc(n)} from tracker" title="Remove from tracker" style="min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--t5);font-size:14px;padding:4px 7px;border-radius:6px;border:1px solid var(--border-sub)">✕</button></div>`;
-    }).join("");
+    }).join("")+q("notstarted").map(x=>x.html).join("");
   }
-  if (showPaused && paused.length) {
-    body += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin:${body?"16":"0"}px 0 8px">PAUSED (${paused.length})</div>`;
-    body += paused.map(([n,d])=>renderCompoundCardCompact(n,d,"all")).join("");
+  if (showPaused && (paused.length||q("paused").length)) {
+    body += `<div class="mono" style="font-size:9px;color:var(--t5);letter-spacing:1.5px;margin:${body?"16":"0"}px 0 8px">PAUSED (${paused.length+q("paused").length})</div>`;
+    body += paused.map(([n,d])=>renderCompoundCardCompact(n,d,"all")).join("")+q("paused").map(x=>x.html).join("");
   }
   if (!body) body = `<div style="text-align:center;padding:20px 0;color:var(--t4);font-size:13px">Nothing here for this status.</div>`;
   return out + body;

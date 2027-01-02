@@ -1848,7 +1848,6 @@ function homeView() {
   html+=`<div class="nexus-today-actions nexus-today-actions-b4"><button type="button" id="today-log-dose" class="nexus-today-action-primary">＋ Log dose</button><button type="button" class="${todayLog?"editdaily":"qa-daily"} nexus-today-action-secondary" data-id="${todayLog?todayLog.id:""}">${todayLog?"Edit check-in":"＋ New check-in"}</button></div>`;
   html+=`<section aria-label="Daily check-in status" class="nx-hybrid-checkin"><span class="nx-hybrid-checkin-symbol" aria-hidden="true">${todayLog?"✓":"○"}</span><span style="flex:1;min-width:0"><strong style="font-size:14px;color:var(--t1)">Daily check-in</strong><span style="display:block;margin-top:4px;font-size:12px;color:var(--t3)">${todayLog?"Completed · "+(mood?esc(mood.label):"Recorded"):"Not completed today"}</span></span><button type="button" class="${todayLog?"editdaily":"qa-daily"} nx-hybrid-checkin-cta" data-id="${todayLog?todayLog.id:""}">${todayLog?"Edit":"Check in"}</button></section>`;
   html+=nxQuickAccessView();
-  html+=nexusQuickTodaySection();
   const hasWeightThisWeek = state.weightLogs.some(w=>{ const d=safeDate(w.date); return d>=weekStart; });
   const hasMeasureThisWeek = state.measurementLogs.some(m=>{ const d=safeDate(m.date); return d>=weekStart; });
 
@@ -1990,7 +1989,7 @@ function homeView() {
   html+=`<div id="nexus-today-schedule" class="nexus-today-section-label">Your schedule</div>`;
   html+=`<div class="nexus-today-view-nav">
     ${navBtn("today","Today")}
-    ${navBtn("active","Active",started.length||"")}
+    ${navBtn("active","Active",(started.length+nexusQuickTodayEntries("active").length)||"")}
     ${navBtn("completed","Completed")}
     ${navBtn("all","All")}
     <button id="add-custom-compound" title="Add custom compound" style="min-width:44px;min-height:36px;padding:8px 10px;border-radius:9px;background:transparent;border:1px solid var(--border-sub);color:var(--t3);font-size:16px;flex-shrink:0">＋</button>

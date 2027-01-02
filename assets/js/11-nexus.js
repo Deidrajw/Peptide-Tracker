@@ -1880,10 +1880,18 @@ function protocolsView() {
   };
   const matchesFilter=filterGroups[filter]||filterGroups.all;
   const visibleProtos=protos.filter(matchesFilter);
+  const quickProjection=nexusQuickDisplayProjection(localDate());
+  const quickStatus={draft:"draft",planned:"planned",active:"in_progress",paused:"paused",ended:"completed",archived:"archived"};
+  const quickPlans=Array.isArray(state.quickPlans)?state.quickPlans:[];
+  const quickVisible=quickProjection.error?[]:quickPlans.filter(p=>({
+    all:true,not_started:["draft","planned"].includes(p.status),in_progress:p.status==="active",
+    paused:p.status==="paused",completed:p.status==="ended",archived:p.status==="archived"
+  })[filter]);
+  const qs=(...statuses)=>quickVisible.filter(p=>statuses.includes(p.status));
   const filters=[["all","All"],["not_started","Not started"],["in_progress","In progress"],["paused","Paused"],["completed","Completed"],["archived","Archived"]];
   const bulkCanPause=protos.filter(p=>["active","in_progress"].includes(p.status)).length; // Matches protected Pause All transaction eligibility.
   const bulkCanResume=protos.filter(p=>p.status==="paused"&&p.nexusBulkPausedFrom&&p.pausedAt).length;
-  const bulkActions=(bulkCanPause||bulkCanResume)?`<div class="nx-protocol-bulk-actions" aria-label="Protocol schedule controls">${bulkCanPause?`<button type="button" id="nx-pause-all-protocols" class="nx-protocol-bulk-btn">Pause all protocols <span>${bulkCanPause}</span></button>`:""}${bulkCanResume?`<button type="button" id="nx-resume-all-protocols" class="nx-protocol-bulk-btn nx-protocol-bulk-resume">Resume all paused by this action <span>${bulkCanResume}</span></button>`:""}</div>`:"";
+  const bulkActions=(bulkCanPause||bulkCanResume)?`<div class="nx-protocol-bulk-actions" aria-label="Protocol schedule controls">${bulkCanPause?`<button type="button" id="nx-pause-all-protocols" class="nx-protocol-bulk-btn">Pause all ${quickPlans.length?"full ":""}protocols <span>${bulkCanPause}</span></button>`:""}${bulkCanResume?`<button type="button" id="nx-resume-all-protocols" class="nx-protocol-bulk-btn nx-protocol-bulk-resume">Resume all ${quickPlans.length?"full protocols ":""}paused by this action <span>${bulkCanResume}</span></button>`:""}</div>`:"";
   const filterBar='<div class="nx-protocol-filter-row" role="group" aria-label="Filter protocols by status" style="display:flex;gap:7px;overflow-x:auto;padding:3px 0 10px;scrollbar-width:none;max-width:100%">'+filters.map(([key,label])=>'<button type="button" class="nx-protocol-filter" data-status="'+key+'" aria-pressed="'+(filter===key)+'" style="min-height:44px;padding:8px 10px;white-space:nowrap;flex:0 0 auto;border-radius:999px;border:1px solid '+(filter===key?'#A78BFA':'var(--border)')+';background:'+(filter===key?'#A78BFA22':'var(--surface-2)')+';color:'+(filter===key?'#A78BFA':'var(--t3)')+';font-size:12px;font-weight:650">'+label+'</button>').join('')+'</div>';
   const live=visibleProtos.filter(p=>["active","in_progress","paused"].includes(p.status)&&!futurePending(p));
   const planned=visibleProtos.filter(p=>p.status==="planned"||futurePending(p));
@@ -1968,8 +1976,8 @@ function protocolsView() {
     </div>`;
   };
 
-  const section=(title,color,cards)=>cards.length?`<div class="nexus-protocol-section-label" style="color:${color}">${title} <span style="opacity:.7">${cards.length}</span></div>${cards.map(protoCard).join("")}`:"";
-  return `<h1 class="serif greet">Protocol</h1><button id="new-protocol" class="btn-primary nx-proto-create"><span aria-hidden="true">＋</span> Create protocol</button>${nexusQuickPlanDraftSection()}${nexusQuickLifecycleReadSection()}${bulkActions}${filterBar}${!visibleProtos.length&&protos.length?`<div class="nx-protocol-empty-filter" role="status" style="padding:20px 10px;text-align:center;color:var(--t4);font-size:12px">No protocols match this status.<br><button type="button" id="nx-protocol-reset-filter" style="min-height:44px;margin-top:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">Show all protocols</button></div>`:""}${!live.length&&!planned.length&&!drafts.length&&!done.length&&!protos.length&&!(Array.isArray(state.quickPlans)&&state.quickPlans.length)?`<div style="text-align:center;padding:24px;color:var(--t4);font-size:12px;line-height:1.6">No protocols yet.<br>Build one to connect your goal, inventory, and doses.</div>`:""}${section("LIVE","#7DF9C0",live)}${section("PLANNED","#8AB4FF",planned)}${section("DRAFTS","var(--t4)",drafts)}${done.length?`<details class="nexus-protocol-archive"><summary>Completed & archived (${done.length})</summary>${section("COMPLETED","var(--t5)",done)}</details>`:""}`;
+  const section=(title,color,cards,quick=[])=>cards.length+quick.length?`<div class="nexus-protocol-section-label" style="color:${color}">${title} <span style="opacity:.7">${cards.length+quick.length}</span></div>${cards.map(protoCard).join("")}${quick.map(p=>nexusQuickProtocolCard(p,quickProjection,STATUS_CFG[quickStatus[p.status]]||STATUS_CFG.draft)).join("")}`:"";
+  return `<h1 class="serif greet">Protocol</h1><button id="new-protocol" class="btn-primary nx-proto-create"><span aria-hidden="true">＋</span> Create protocol</button>${bulkActions}${filterBar}${quickProjection.error?'<p role="alert" class="hint">Quick Protocol records need review.</p>':""}${!visibleProtos.length&&!quickVisible.length&&(protos.length||quickPlans.length)?`<div class="nx-protocol-empty-filter" role="status" style="padding:20px 10px;text-align:center;color:var(--t4);font-size:12px">No protocols match this status.<br><button type="button" id="nx-protocol-reset-filter" style="min-height:44px;margin-top:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">Show all protocols</button></div>`:""}${!live.length&&!planned.length&&!drafts.length&&!done.length&&!protos.length&&!(Array.isArray(state.quickPlans)&&state.quickPlans.length)?`<div style="text-align:center;padding:24px;color:var(--t4);font-size:12px;line-height:1.6">No protocols yet.<br>Build one to connect your goal, inventory, and doses.</div>`:""}${section("LIVE","#7DF9C0",live,qs("active","paused"))}${section("PLANNED","#8AB4FF",planned,qs("planned"))}${section("DRAFTS","var(--t4)",drafts,qs("draft"))}${done.length+qs("ended","archived").length?`<details class="nexus-protocol-archive"><summary>Completed & archived (${done.length+qs("ended","archived").length})</summary>${section("COMPLETED","var(--t5)",done,qs("ended","archived"))}</details>`:""}`;
 
 }
 
@@ -2846,14 +2854,18 @@ function nexusQuickScheduleRows(projection){
 // matching is permitted to create a history link in an ordinary log transaction.
 function nexusQuickLogicalDay(){const n=Number(state.settings?.dayRolloverHour);return shiftedDayKey(new Date(),n>0&&n<=12?n:0);}
 function nexusQuickIntent(p){return {planId:p.id,expectedRevision:p.revision};}
-function nexusQuickActions(p){
+function nexusQuickActionChoices(p){
  const day=nexusQuickLogicalDay(),within=day>=p.startDate&&(!p.endDate||day<=p.endDate);
- const actions=p.status==="draft"?[["activate-draft",p.startDate>day?"Schedule":"Activate"]]:
- p.status==="planned"?[...(within?[["start-planned","Start"]]:[]),["end","End"]]:
- p.status==="active"?[...(within?[["pause","Pause"]]:[]),["end","End"]]:
- p.status==="paused"?[...(within?[["resume","Resume"]]:[]),["end","End"]]:p.status==="ended"?[["archive","Archive"]]:[];
- return '<div class="nx-quick-actions">'+(p.status==="active"&&within?'<button type="button" class="btn-primary nx-quick-log" data-id="'+esc(p.id)+'">Log dose</button>':'')+
- actions.map(([kind,label])=>'<button type="button" class="btn-ghost nx-quick-life-action" data-id="'+esc(p.id)+'" data-kind="'+kind+'">'+label+'</button>').join("")+'</div>';
+ return p.status==="draft"?[["activate-draft",p.startDate>day?"Schedule protocol":"Activate protocol"]]:
+ p.status==="planned"?[...(within?[["start-planned","Start protocol"]]:[]),["end","End protocol"]]:
+ p.status==="active"?[...(within?[["pause","Pause protocol"]]:[]),["end","End protocol"]]:
+ p.status==="paused"?[...(within?[["resume","Resume protocol"]]:[]),["end","End protocol"]]:p.status==="ended"?[["archive","Archive protocol"]]:[];
+}
+function nexusQuickManageMenu(p){
+ const m=openModal('<div class="nx-sprint2-action-head"><div class="nx-sprint2-action-heading"><span class="nx-sprint2-action-eyebrow">PROTOCOL ACTIONS</span><strong>Manage '+esc(p.name||p.compoundKey)+'</strong></div><button type="button" id="x" class="nx-sprint2-action-close" aria-label="Close protocol actions">✕</button></div>'+
+ nexusQuickActionChoices(p).map(([kind,label])=>'<button type="button" class="sheet-row nx-quick-life-action" data-id="'+esc(p.id)+'" data-kind="'+kind+'">'+label+'</button>').join(""),"#A78BFA");
+ m.querySelector("#x").onclick=closeModal;
+ m.querySelectorAll(".nx-quick-life-action").forEach(b=>b.onclick=()=>{closeModal();nexusQuickActionModal(p,b.dataset.kind);});
 }
 function nexusQuickActionModal(p,kind){
  const labels={"activate-draft":p.startDate>nexusQuickLogicalDay()?"Schedule protocol":"Activate protocol","start-planned":"Start protocol",pause:"Pause protocol",resume:"Resume protocol",end:"End protocol",archive:"Archive protocol"};
@@ -2951,24 +2963,31 @@ function nexusQuickRecordModal(plans,tracked){
  };
 }
 
-function nexusQuickTodaySection(){
- const day=nexusQuickLogicalDay(),projection=nexusQuickDisplayProjection(day);
- if(projection.error)return '<p class="hint" role="alert">Quick Protocol history needs review.</p>';
- if(!projection.tracking.length&&!projection.history.length)return "";
- const rows=projection.tracking.filter(t=>t.type!=="fixed"||t.status!=="active"||t.needsLifecycleReview||
-   projection.fixed.some(f=>f.planId===t.planId)||projection.history.some(h=>h.planId===t.planId));
- const content=rows.map(t=>{
+// Render in the existing Your schedule filter, never as a separate floating section.
+function nexusQuickTodayEntries(view){
+ const projection=nexusQuickDisplayProjection(nexusQuickLogicalDay());
+ if(projection.error)return [];
+ const rows=[];
+ for(const t of projection.tracking){
    const p=state.quickPlans.find(p=>p.id===t.planId),recorded=projection.history.filter(h=>h.planId===t.planId).length;
+   const due=projection.fixed.some(f=>f.planId===t.planId);
+   const active=p.status==="active"&&!t.needsLifecycleReview;
+   const visible=view==="today"?(active&&due)||recorded>0:view==="completed"?recorded>0:view==="active"?active:view==="all";
+   if(!visible)continue;
    const sub=t.needsLifecycleReview?"Lifecycle review required":t.status==="planned"?"Planned · "+p.startDate:t.status==="paused"?"Paused":
       t.type==="flexible"?t.progress.count+" / "+p.weeklyTarget+" recorded this week":t.type==="as_needed"?(recorded?recorded+" recorded today":"As needed · no schedule"):
-      recorded?recorded+" recorded today":"Planned day · no time assigned";
-   return '<div class="nx-cal-history-row"><div><strong>'+esc(nexusQuickPlanLabel(t.planId))+'</strong><span>'+esc(sub)+'</span></div>'+(p.status==="active"&&!t.needsLifecycleReview?'<button type="button" class="btn-ghost nx-quick-log" data-id="'+esc(p.id)+'">Log dose</button>':'')+'</div>';
- });
- // A completed/archived plan can still have recorded history on this day.
- for(const h of nexusQuickHistoryRows(projection))if(!projection.tracking.some(t=>t.planId===h.planId))
-   content.push('<div class="nx-cal-history-row"><div><strong>'+esc(h.label)+'</strong><span>'+esc(h.desc)+'</span></div></div>');
- if(!content.length)return "";
- return '<section class="card nexus-protocol-card nx-quick-today" aria-label="Quick Protocol tracking"><h2 class="nexus-protocol-section-label">Quick Protocols</h2>'+content.join("")+'</section>';
+      recorded?recorded+" recorded today":due?"Planned day · no time assigned":"Fixed schedule";
+   const group=view==="today"||view==="completed"?(recorded?"completed":"due"):active?"active":p.status==="paused"?"paused":"notstarted";
+   const label=recorded?"Logged":active?(due?"Planned day":"Active"):p.status==="paused"?"Paused":"Planned";
+   const html='<div class="card nx-compound-card nx-quick-schedule-row" data-quick-plan="'+esc(p.id)+'"><div class="nx-card-top"><div><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(nexusQuickPlanLabel(t.planId))+'</strong>'+statusBadge(label,recorded||active?"#7DF9C0":"var(--t4)")+'</div><div class="nx-card-frequency">'+esc(sub)+'</div></div></div>'+(active&&view!=="completed"?'<div class="nx-compound-actions"><button type="button" class="nx-compound-primary nx-quick-log" data-id="'+esc(p.id)+'" style="--nx-compound-accent:'+esc(cfg(p.compoundKey).color)+'">Log dose</button></div>':'')+'</div>';
+   rows.push({group,html});
+ }
+ const closed=new Map();
+ for(const h of nexusQuickHistoryRows(projection))if(!projection.tracking.some(t=>t.planId===h.planId)&&["today","completed"].includes(view)){
+   if(!closed.has(h.planId))closed.set(h.planId,h);
+ }
+ for(const h of closed.values())rows.push({group:"completed",html:'<div class="card nx-compound-card nx-quick-schedule-row"><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(nexusQuickPlanLabel(h.planId))+'</strong>'+statusBadge("Logged","#7DF9C0")+'</div><div class="nx-card-frequency">Recorded today</div></div>'});
+ return rows;
 }
 function nexusQuickCorrectionButtons(p,d){
  if(p.status!=="active"||d.quickPlanLocalDate!==nexusQuickLogicalDay())return "";
@@ -3020,34 +3039,20 @@ function nexusQuickCorrectionModal(p,d,mode){
    if(!result)throw Error("No correction confirmed. Review the original record and source.");closeModal();render();
  }catch(e){const error=q("#nx-qedit-error");error.hidden=false;error.textContent=e.message;b.disabled=false;}};
 }
-function nexusQuickLifecycleReadSection(){
- const projection=nexusQuickDisplayProjection(localDate()),list=Array.isArray(state.quickPlans)?state.quickPlans.filter(p=>p.status!=="draft"):[];
- if(projection.error)return '<p class="hint" role="alert">Quick Protocol records need review.</p>';
- if(!list.length)return "";
- const statuses={planned:"Planned",active:"Active",paused:"Paused",ended:"Ended",archived:"Archived"};
- const cards=plans=>plans.map(p=>{
-   const tracking=projection.tracking.find(t=>t.planId===p.id);
-   const schedule=p.type==="fixed"?(p.weekdays||[]).map(i=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]).join(", "):p.type==="flexible"?p.weeklyTarget+" per week":"As needed";
-   const records=[...Object.values(state.peptides||{}),...Object.values(state.customPeptides||{})].flatMap(r=>r.doses||[]).filter(d=>d.quickPlanId===p.id);
-   const history=(p.lifecycleEvents||[]).map(e=>'<div class="nx-cal-history-row"><div><strong>'+esc(statuses[e.to]||e.to)+'</strong><span>'+esc(e.day)+'</span></div></div>').join("");
-   const doses=records.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(d=>'<div class="nx-cal-history-row"><div><strong>'+esc(d.quickPlanLocalDate)+'</strong><span>'+esc(d.dose+" "+(cfg(p.compoundKey).unit||"")+" · Recorded")+'</span></div>'+nexusQuickCorrectionButtons(p,d)+'</div>').join("");
-   return '<article class="card nexus-protocol-card nx-protocol-2-card nx-quick-lifecycle"><div class="nexus-protocol-card-head"><div class="nx-quick-card-name"><div class="nx-proto-title">'+esc(p.name||p.compoundKey)+'</div><div class="nx-card-status">'+statusBadge(statuses[p.status]||"Review required","var(--t3)")+'</div></div></div><div class="nexus-protocol-summary">'+esc(p.compoundKey+" · "+schedule+" · "+p.startDate+(p.endDate?" – "+p.endDate:""))+'</div>'+
-     (tracking?.needsLifecycleReview?'<p class="hint">Lifecycle review required.</p>':'')+
-     nexusQuickActions(p)+'<details class="nexus-today-details"><summary>Protocol history · '+records.length+' recorded</summary>'+history+doses+(!history&&!doses?'<p class="hint">No recorded history.</p>':'')+'</details></article>';
- }).join("");
- const open=list.filter(p=>!["ended","archived"].includes(p.status)),closed=list.filter(p=>["ended","archived"].includes(p.status));
- return '<section class="nx-quick-plans" aria-label="Quick Protocol tracking"><h2 class="nexus-protocol-section-label">Quick Protocols</h2>'+cards(open)+(closed.length?'<details class="nexus-protocol-archive"><summary>Ended &amp; archived ('+closed.length+')</summary>'+cards(closed)+'</details>':'')+'</section>';
-}
-function nexusQuickPlanDraftSection(){
-  const list=state.quickPlans;
-  const malformed=list!==undefined&&!Array.isArray(list);
-  const drafts=Array.isArray(list)?list.filter(p=>p?.status==="draft"):[];
-  if(!drafts.length&&!malformed)return "";
-  return `<section class="nx-quick-plans" aria-label="Quick Protocol drafts">
-    <h2 class="nexus-protocol-section-label">Quick Protocol drafts</h2>
-    ${malformed?'<p role="alert" class="hint">Quick Protocol data needs review before editing.</p>':''}
-    ${drafts.map(p=>`<div class="card nexus-protocol-card nx-protocol-2-card"><div class="nexus-protocol-card-head"><div class="nx-quick-card-name"><div class="nx-proto-title">${esc(p.name||p.compoundKey)}</div><div class="nx-card-status">${statusBadge("Draft","var(--t3)")}</div></div></div><div class="nexus-protocol-summary">${esc(p.compoundKey)} · ${esc(({fixed:"Fixed days",flexible:"Flexible weekly",as_needed:"As needed"})[p.type]||"Review required")}</div><button type="button" class="btn-ghost nx-quick-edit" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name||p.compoundKey)} draft">Edit draft <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>${nexusQuickActions(p)}</div>`).join("")}
-  </section>`;
+function nexusQuickProtocolCard(p,projection,sc){
+ const tracking=projection.tracking.find(t=>t.planId===p.id);
+ const schedule=p.type==="fixed"?(p.weekdays||[]).map(i=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]).join(", "):p.type==="flexible"?p.weeklyTarget+" per week":"As needed";
+ const records=[...Object.values(state.peptides||{}),...Object.values(state.customPeptides||{})].flatMap(r=>r.doses||[]).filter(d=>d.quickPlanId===p.id);
+ const labels={planned:"Planned",active:"In Progress",paused:"Paused",ended:"Completed",archived:"Archived"};
+ const history=(p.lifecycleEvents||[]).map(e=>'<div class="nx-cal-history-row"><div><strong>'+esc(labels[e.to]||e.to)+'</strong><span>'+esc(e.day)+'</span></div></div>').join("");
+ const doses=records.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(d=>'<div class="nx-cal-history-row"><div><strong>'+esc(d.quickPlanLocalDate)+'</strong><span>'+esc(d.dose+" "+(cfg(p.compoundKey).unit||"")+" · Recorded")+'</span></div>'+nexusQuickCorrectionButtons(p,d)+'</div>').join("");
+ const day=nexusQuickLogicalDay(),within=day>=p.startDate&&(!p.endDate||day<=p.endDate);
+ const more=nexusQuickActionChoices(p).length?'<button type="button" class="manage-proto-btn nx-quick-manage icon-btn" data-id="'+esc(p.id)+'" aria-label="Manage '+esc(p.name||p.compoundKey)+' protocol"><svg class="nx-unified-more-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>':"";
+ const chevron='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+ return '<article class="card nexus-protocol-card nx-protocol-2-card nx-quick-lifecycle" data-quick-plan="'+esc(p.id)+'"><div class="nexus-protocol-card-head"><div style="flex:1;min-width:0"><div class="nx-proto-title">'+esc(p.name||p.compoundKey)+'</div><div class="nx-card-status">'+statusBadge(sc.label,sc.color)+'</div></div>'+more+'</div><div class="nexus-protocol-summary">'+esc(p.compoundKey+" · "+schedule)+'</div>'+
+ (p.status==="draft"?'<button type="button" class="nx-proto-view-overview nx-quick-edit" data-id="'+esc(p.id)+'">Edit draft '+chevron+'</button>':'<details class="nx-quick-overview"><summary class="nx-proto-view-overview">View overview '+chevron+'</summary><div class="nexus-protocol-muted">Started '+esc(p.startDate)+(p.endDate?" · Ends "+esc(p.endDate):"")+'</div><div class="nexus-protocol-muted">Protocol history · '+records.length+' recorded</div>'+history+doses+(!history&&!doses?'<p class="hint">No recorded history.</p>':'')+'</details>')+
+ (tracking?.needsLifecycleReview?'<p class="hint">Lifecycle review required.</p>':'')+
+ (p.status==="active"&&within?'<div class="nexus-protocol-start"><button type="button" class="nx-proto-firstlog-action nx-quick-log" data-id="'+esc(p.id)+'">Log dose</button></div>':'')+'</article>';
 }
 // Reuse the shared form selection and product-sheet patterns; keep entry routes independent.
 function nexusProtocolCreationChooser(){
