@@ -209,28 +209,44 @@ async function removeShortcut(page){
       const name=await page.evaluate(()=>{
         const n=nexusQuickPlanCatalogue().find(n=>cfg(n).unit==="mg"&&!state.peptides[n]&&!state.customPeptides[n]&&!state.protocols.some(p=>p.compounds?.some(c=>c.name===n))&&!state.supplies.some(k=>k.name===n));
         const day=localDate();
-        const kit={id:62001,name:n,activeKit:true,preparationMethod:"Injectable",vialMg:5,bacMl:2,totalVials:2,openedVials:1,reconDate:day,vials:[{id:62002,status:"open",remainingMg:1,vialMg:5,expectedMg:5,sequenceNumber:1,reconDate:day},{id:62003,status:"sealed",expectedMg:5}],_vialsBackfilled:true,_vialsSeqOrderRepaired:true,_vialsRepaired:true};
+        const kit={id:62001,name:n,activeKit:true,preparationMethod:"Injectable",vialMg:5,bacMl:2,totalVials:2,openedVials:1,reconDate:day,vials:[{id:62002,status:"open",remainingMg:1,vialMg:5,expectedMg:5,sequenceNumber:1,reconDate:day},{id:62003,status:"sealed",vialMg:5,remainingMg:5}],_vialsBackfilled:true,_vialsSeqOrderRepaired:true,_vialsRepaired:true};
         nexusDemoQuickRemember({...state,supplies:[...state.supplies,kit]});
         doseModal(n,null,null,"vial");return n;
       });
       await page.locator("#nx-dose-entered").fill("3");
       await page.locator("#nx-dose-unit").selectOption("mg");
       await page.locator("#nx-dose-entered").fill("3");
-      await page.locator("#notes").fill("fictional continuation");
+      // Legacy observations are intentionally hidden for new records; preserve
+      // actual editable data rather than circumventing that approved design.
+      assert.equal(await page.locator(".nx-dose-optional").isVisible(),false);
+      await page.locator("#site").selectOption({index:1});
+      const draftSite=await page.locator("#site").inputValue();
+      const draftDate=await page.locator("#date").inputValue();
+      await page.locator(".nx-dose-more-options summary").click();
+      await page.locator("#nx-dose-as-needed").check();
       await page.locator("#nx-dose-review-open").click();
       assert.match(await page.locator(".nx-dose-title").innerText(),/Select vials/);
       const stock=()=>page.evaluate(()=>state.supplies.find(k=>k.id===62001).vials.map(v=>[v.status,v.remainingMg??null]));
       await page.locator("#alloc-open-new").click();await page.locator("#x").click();
       assert.match(await page.locator(".nx-dose-title").innerText(),/Select vials/);
-      assert.deepEqual(await stock(),[["open",1],["sealed",null]]);
+      assert.deepEqual(await stock(),[["open",1],["sealed",5]]);
       await page.locator(".alloc-draw").first().click();await page.locator("#draw-confirm").click();
       assert.match(await page.locator(".nx-dose-title").innerText(),/Select vials/);
-      assert.deepEqual(await stock(),[["open",1],["sealed",null]]);
+      assert.deepEqual(await stock(),[["open",1],["sealed",5]]);
       await page.locator("#alloc-open-new").click();await page.locator("#rc-save").click();
       await page.locator(".nx-dose-title").filter({hasText:"Select vials"}).waitFor();
       assert.equal(await page.locator("#alloc-rows .alloc-mg-input").count(),2);
       assert.deepEqual(await stock(),[["open",1],["open",5]]);
-      assert.equal(await page.locator("#notes").inputValue(),"fictional continuation");
+      await page.locator("#nx-dose-review-back").click();
+      assert.match(await page.locator(".nx-dose-title").innerText(),/Dose details/);
+      assert.equal(await page.locator("#nx-dose-entered").inputValue(),"3");
+      assert.equal(await page.locator("#nx-dose-unit").inputValue(),"mg");
+      assert.equal(await page.locator("#site").inputValue(),draftSite);
+      assert.equal(await page.locator("#date").inputValue(),draftDate);
+      assert.equal(await page.locator("#nx-dose-as-needed").isChecked(),true);
+      assert.equal(await page.locator(".nx-dose-optional").isVisible(),false);
+      await page.locator("#nx-dose-review-open").click();
+      assert.equal(await page.locator("#alloc-rows .alloc-mg-input").count(),2);
       await page.locator(".alloc-draw").last().click();await page.locator("#draw-confirm").click();
       assert.match(await page.locator(".nx-dose-title").innerText(),/Select vials/);
       assert.deepEqual(await stock(),[["open",1],["open",5]]);
@@ -238,7 +254,7 @@ async function removeShortcut(page){
       await page.locator("#save").click();
       await page.waitForFunction(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===1,name);
       assert.equal((await stock())[0][1],0);assert.equal((await stock())[1][1],3);
-      if(await page.locator(".modal-bg").count())await page.keyboard.press("Escape");
+      if(await page.locator(".nx-reaction-invite").count())await page.locator("#nx-reaction-later").click();
       await page.locator("#undo-btn").click();
       await page.waitForFunction(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===0,name);
       assert.deepEqual(await stock(),[["open",1],["open",5]]);

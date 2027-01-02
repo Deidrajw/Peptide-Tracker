@@ -11,7 +11,14 @@ try {
   const pg=await ctx.newPage(),errors=[];
   pg.on("pageerror",e=>errors.push(e.message));
   await pg.goto(mode==="live"?"http://127.0.0.1:8777/":"file://"+demo,{waitUntil:"domcontentloaded"});
-  await pg.evaluate(t=>{state=buildDemoState("weight_loss");state.profile.onboardingDone=true;if(t==="dark")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme="light";tab="home";render();document.querySelectorAll(".modal-bg").forEach(x=>x.remove());},theme);
+  // Boot awaits the exclusive startup migration before initial render.
+  // Wait for that actual UI before replacing state with the fictional fixture;
+  // otherwise onboarding can appear after the fixture and intercept Today.
+  await pg.waitForLoadState("load");
+  await pg.waitForFunction(()=>typeof state==="object"&&typeof closeModal==="function"&&
+    (!!document.querySelector(".nexus-today-hero")||!!document.querySelector(".modal-bg")));
+  await pg.evaluate(t=>{closeModal();state=buildDemoState("weight_loss");state.profile.onboardingDone=true;if(t==="dark")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme="light";tab="home";render();},theme);
+  assert(await pg.locator(".modal-bg").count()===0,"Unexpected modal over initialized Today fixture");
   // Match the runtime theme contract: dark mode removes data-theme rather than setting "dark".
   const todayHero=await pg.locator('.nexus-today-hero').evaluate(el=>({
     bg:getComputedStyle(el).backgroundImage,

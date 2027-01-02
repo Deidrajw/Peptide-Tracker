@@ -966,11 +966,23 @@ try {
     ensure(await page.locator('#alloc-open-new').count()===1,'Open sealed vial action missing');
     await page.locator('#alloc-open-new').click();
     const draft=await stateSnapshot(page);
-    ensure(draft.draft?.name==='Retatrutide' && draft.draft.dose==='3'
-      && draft.draft.site===selectedSite,
-      'New-vial handoff lost typed draft values');
+    // A guided reconstitution draft is held only in the transient continuation,
+    // not on the persistable state. Prove it via the actual return UI instead
+    // of coupling regression coverage to the old storage implementation.
+    ensure(draft.draft==null,'Guided reconstitution draft leaked onto persistable state');
     ensure(draft.entries.length===0 && Math.abs(draft.kits[0].remaining[0]-1)<.01 &&
       Math.abs(draft.kits[0].remaining[1]-10)<.01,'Draft handoff unexpectedly changed inventory/history');
+    await page.locator('#rc-save').waitFor({state:'visible'});
+    await page.locator('#x').click();
+    ensure(await page.locator('.nx-dose-source-exception').isVisible(),
+      'Cancel sealed vial did not resume guided source stage');
+    ensure(await page.locator('#dose').inputValue()==='3'&&
+      await page.locator('#site').inputValue()===selectedSite,
+      'New-vial handoff lost typed draft values on return');
+    ensure(await page.locator('#alloc-open-new').count()===1,'Source allocation disappeared after return');
+    const restored=await stateSnapshot(page);
+    ensure(JSON.stringify(restored.kits)===JSON.stringify(draft.kits)&&restored.entries.length===0,
+      'Cancelled new-vial handoff unexpectedly changed stock/history');
     verified.push('new-vial handoff preserves unsaved draft with no deduction');
     await seed(page,theme);
     await page.evaluate(()=>{
