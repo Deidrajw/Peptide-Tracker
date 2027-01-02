@@ -1443,7 +1443,7 @@ function doseModal(name, existing, occTime, formChoice) {
         // Explicit per-vial use wins over the kit default. A vial reserved to prepare a
         // nasal bottle is not a nasal-administered source until a transfer is validated.
         const use=v.intendedUse&&v.intendedUse!=="undecided"?v.intendedUse:
-          nexusExplicitAdminMethod(kit.preparationMethod||kit.administrationMethod||kit.route);
+          (kit.preparationMethod||kit.administrationMethod||kit.route);
         // Physical nasal-labelled vials are not prepared nasal containers.
         // Until explicit prepared-container stock is linked, never debit these as a spray.
         return nexusPhysicalVialCompatible(use,initialMethod);
@@ -1801,7 +1801,7 @@ function doseModal(name, existing, occTime, formChoice) {
     // Confirming a physical source is a user action, not a legacy migration.
     // Never overwrite an incompatible method or a previously confirmed route.
     const existingUse=vial.intendedUse&&vial.intendedUse!=="undecided"?vial.intendedUse:
-      nexusExplicitAdminMethod(kit.preparationMethod||kit.administrationMethod||kit.route);
+      (kit.preparationMethod||kit.administrationMethod||kit.route);
     if(existingUse&&nexusPhysicalForm(existingUse)!==nexusDoseMethodForm(initialMethod)){
       showErrorBanner("This vial is already labelled for another method. No inventory changed.");return;
     }

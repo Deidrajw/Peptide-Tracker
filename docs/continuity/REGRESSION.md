@@ -203,3 +203,6 @@ Dev.20 real iPhone: 11/13 pass; FAILED single/multiple vial logging, FAILED desi
 
 ### 2027-01-02 dev.21 follow-up
 - d7bdc918: 10/12 workflows passed. Quick wizard failed at hidden new-dose legacy notes; experience failed inspecting old persistable draft property; visual timed out due to foreground modal intercept. Source, writer and inventory jobs passed. Updated test to assert approved notes remain hidden, use actual editable date/site/amount/independent option, test return and exact balances; comprehensive validator proves transient draft through actual cancel/resume, not by persisting scratch state. Visual fixture waits for boot and closes initial modal via helper. Fresh browser evidence required; no pass/merge/deploy claimed.
+
+### dev.22 — physical form picker vs route normalization
+The new real browser source fixture (canonical kit form Injectable, exact open and sealed same-kit vials) failed at missing Open another sealed vial. Picker formerly used a route-only parser while review/writer used physical-form compatibility. Align raw explicit form at source selection and legacy guard, keep unknown and incompatible sources blocked. Exact-head browser tests must prove same source eligibility, continuation, no premature debit, final split and exact Undo before physical retest.

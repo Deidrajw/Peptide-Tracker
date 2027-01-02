@@ -160,3 +160,6 @@ Application f9b0304c93c5349ced8bd7319aea38c88d62194b, PR184 draft; 12/12 exact-h
 
 ### v0.9.27-beta.8-dev.21 (draft, not released)
 Correction after dev.20 physical iPhone 11/13; DS2 and multi-vial continuation failures block release. Unified protocol groups/menu/Today schedule and guided source continuity, final-save-only debit. No deployment or migration. Local build and writer contract pass; new exact-head browser CI and physical iPhone acceptance pending. Production remains last verified beta.7.3; no merge authorization.
+
+### v0.9.27-beta.8-dev.22 (draft, not released)
+Corrected confirmed generic Injectable kit form eligibility in guided ordinary Log Dose picker to agree with existing exact-source validation. Retains incompatible/unlabelled, nasal and IV restrictions. Versioned candidate fresh CI and physical acceptance pending; no migration or deployment.
