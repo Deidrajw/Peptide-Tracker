@@ -181,3 +181,5 @@ Application `bbbe33c3` 12/12 CI success, strict 24/24 browser, 16 dedicated DEMO
 
 ### v0.9.27-beta.8-dev.26 — draft PR184
 Physical dev.25 feedback: duplicate Today compound and Quick-only Record only choices blocked acceptance. Consolidated card projection and shared entry; preserve all inventory and correction gates. Local runtime writer 67/67 and build passed; browser and physical qualification pending. Not merged or deployed.
+
+- dev.26 qualification-only follow-up: refresh two stale regression source assertions (ordinary paused recorded card and explicit Quick attribution guarded untracked writer); no app changes, not released. Fresh CI pending.

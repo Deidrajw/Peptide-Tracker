@@ -188,3 +188,5 @@ Computed/shared Start now CTA style and actual WebKit light/dark screenshot conf
 
 ### 2027-01-02 — same compound UX regardless of creation route
 Quick is a creation shortcut, not another dose logging workflow or Today card type. Reuse the normal Log Dose entry and compound card; source attribution is internal, deliberate dose-only preference remains under ordinary preferences, specialized forms remain guarded, no separate Record only chooser. Preserve normal Upcoming semantics (user withdrew that concern). Multi-vial source row spacing/fields need a separately tracked UX improvement, not a transaction redesign during qualification.
+
+- Keep normal paused saved-dose card visibility and exclusive untracked writer acknowledgement as release gates; check the new shared-card guard and explicit attribution argument, not outdated literal source shapes. No relaxation of transaction checks.

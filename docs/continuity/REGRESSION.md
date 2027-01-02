@@ -224,3 +224,6 @@ Exact `bbbe33c3` 12/12 workflows, comprehensive #53273701190 24/24 strict, Quick
 
 ### dev.26 — shared entry and Today deduplication
 Add browser assertions for no mandatory Quick-only chooser, common dose preferences, one canonical compound card across Today/Active/Completed/All after logging and exact attribution; preserve source/Undo, specialized forms, and regular schedule flows. Prior dev.25 physical single/multi-vial passed, specialized Not Tested, Today/lifecycle shared branch Blocked. Local writer contract 67/67, nasal and restore passed; local browser launch unavailable; CI pending. Multi-vial source row spacing remains a UX follow-up.
+
+### dev.26 exact-head `bbd82c3e`
+Quick browser model/wizard PASS; 10/12 workflows pass. Source-validation #53276366264 and shared writer #53276366287 failed on obsolete static expectations; neither assertion indicates a failed transaction. Updated exact paused guard and verified four-argument writer call remains guarded; both checks and native writer 67/67 locally PASS. Full CI required again; physical acceptance pending.

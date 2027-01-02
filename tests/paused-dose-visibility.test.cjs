@@ -20,7 +20,7 @@ assert.ok(today.includes('additionalRecordedCount=recordedInactiveToday.reduce('
   "Additional logged records must be explained outside active-schedule progress");
 assert.ok(cards.includes('if (recordedToday && d.status!=="active") completed.push(pair);'),
   "Inactive recorded doses cannot be classified as due/new future actions");
-assert.ok(cards.includes('if (status === "paused" && !((view==="today"||view==="completed")&&hasRecordedDoseToday))'),
+assert.ok(cards.includes('if (!quick&&status === "paused" && !((view==="today"||view==="completed")&&hasRecordedDoseToday))'),
   "Paused saved-dose card must use the normal completed card rather than the resume-only card");
 assert.ok(calendar.includes('const recordedDoses=Object.entries(aps).flatMap('),
   "Calendar day detail must use every compound dose record, not active-only");
@@ -38,3 +38,4 @@ assert.deepEqual(recordedInactive.map(([n])=>n),['Example Paused','Example Archi
 assert.equal(Object.entries(sample).filter(([,d])=>d.status==='active').length,1,
   "Historical visibility must not alter active schedule count");
 console.log("PASS: fictional paused/archived recorded-dose visibility, active schedule unchanged, Calendar includes all actual logs");
+
