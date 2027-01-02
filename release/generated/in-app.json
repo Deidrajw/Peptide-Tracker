@@ -1,200 +1,66 @@
 {
-  "version": "v0.9.27-beta.8-dev.26",
+  "version": "v0.9.27-beta.8",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
-  "title": "Quick Protocol shared Log Dose entry and one compound card on Today",
+  "title": "Quick Protocols, integrated with your existing dose and inventory workflows",
   "changes": [
     {
-      "key": "quick-plan-drafts",
-      "title": "Create a lightweight Quick Protocol draft",
-      "detail": "Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.",
-      "screen": "Protocol",
-      "kind": "ux"
-    },
-    {
-      "key": "quick-protocol-shortcut",
-      "title": "Optional Quick Protocol shortcut",
-      "detail": "Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.",
-      "screen": "Today",
-      "kind": "ux"
-    },
-    {
-      "key": "quick-protocol-ds2",
-      "title": "Quick Protocol design consistency",
-      "detail": "Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.",
+      "key": "quick-protocol-setup",
+      "title": "Create Quick Protocols",
+      "detail": "Choose Quick Protocol from Create protocol or the optional Quick Access shortcut. Set a schedule or use as needed, save as a draft, then start when ready.",
       "screen": "Protocol / Today",
       "kind": "ux"
     },
     {
-      "key": "quick-protocol-validation",
-      "title": "Clearer schedule validation",
-      "detail": "Reuse the Full Protocol inline validation treatment, show field-specific instructions, and clear stale feedback when the schedule is edited. The full validation and save guards remain in place.",
-      "screen": "Protocol / Today",
+      "key": "quick-protocol-lifecycle",
+      "title": "Manage Quick Protocols alongside Full Protocols",
+      "detail": "Start, pause, resume, end and archive in the existing status groups using the shared design and validation patterns.",
+      "screen": "Protocol",
       "kind": "ux"
     },
     {
-      "key": "quick-protocol-history-foundation",
-      "title": "Separate Quick Protocol history from recurring schedules",
-      "detail": "Add dormant history-only record recognition and no-cadence read guards. No activation or new logging route is enabled.",
-      "screen": "Protocol / Today / Calendar",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-intent-writer",
-      "title": "Explicit Quick Protocol attribution transaction",
-      "detail": "Connect internal untracked and physical-vial commits to the existing exclusive writer. No user-facing activation or logging entry point.",
-      "screen": "Log Dose",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-scoped-correction",
-      "title": "Preserve exact Quick Protocol history and source on correction",
-      "detail": "Internal explicit edit and Undo for untracked and exact physical records; preserve attribution, verify original source checkpoint and use atomic persistence. No user-facing activation or logging entry point.",
-      "screen": "Log Dose / History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-ordinary-ownership-gate",
-      "title": "Prevent competing schedule ownership",
-      "detail": "Ordinary LIVE saves, scoped status changes and Full Protocol pause/resume check reserved Quick Protocol ownership under the existing exclusive writer. No activation or new UI route enabled.",
-      "screen": "Protocol / Discover / Today",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-reviewed-restore",
-      "title": "Protect Quick Protocol drafts during backup restoration",
-      "detail": "Manual and onboarding restores share a locked validation and verified recovery copy; reject draft loss and unsupported lifecycle/attributed backups. DEMO restore is disabled.",
-      "screen": "Settings / Onboarding",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-specialized-ordinary-guard",
-      "title": "Protect attributed history during ordinary dose writes",
-      "detail": "Block conflicting ordinary prepared nasal and capsule transactions and ordinary edits to reserved or attributed history; explicit Quick Protocol prepared/capsule attribution remains disabled.",
-      "screen": "Log Dose / History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-formulation-attribution",
-      "title": "Qualify explicit formulation source attribution",
-      "detail": "Internal prepared nasal and capsule exact source logging and current-day Undo preserve tagged history and verified source checkpoints; no user-facing activation.",
-      "screen": "Log Dose / History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-lifecycle-contract",
-      "title": "Qualify explicit lifecycle state transitions",
-      "detail": "Isolated planned start, pause, resume, end and archive commands preserve original dates, ownership and existing history. Not exposed to users.",
-      "screen": "Protocol",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-combo-source-contract",
-      "title": "Qualify exact combination and premixed blend attribution",
-      "detail": "Internal all-or-nothing reviewed physical and premixed blend sessions use explicit attribution and existing verified source ledgers; no ingredient history is fabricated.",
-      "screen": "Log Dose / History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-formulation-edit-contract",
-      "title": "Qualify specialized correction with original audit preservation",
-      "detail": "Atomic original-source reversal and replacement for prepared nasal and capsule records, retaining original audit, with new replacement identity. No enabled UI route.",
-      "screen": "Log Dose / History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-runtime-lifecycle-contract",
-      "title": "Connect lifecycle to the verified runtime writer",
-      "detail": "Internal explicit lifecycle action derives the logical day from the locked snapshot, uses revision checks and provides read-only day projection; no activation controls exposed.",
-      "screen": "Protocol / Today / Calendar",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-combo-correction-contract",
-      "title": "Qualify exact-source grouped and blend corrections",
-      "detail": "Internal current-day grouped Undo or atomic replacement preserves original session provenance; refuses stale members, changed inventory and source substitution. Standalone whole-premix and legacy-v2 sources use the same guard. No enabled UI route.",
-      "screen": "Log Dose / History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-restore-contract",
-      "title": "Protect Quick Protocol backup and restore",
-      "detail": "Review and preserve exact existing lifecycle, history and source evidence; allow source-free Quick history on empty setup. Block unverifiable fresh source imports and automatic source inference. No enabled lifecycle UI.",
-      "screen": "Settings / Backup & Restore",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-source-restore-readers",
-      "title": "Qualify reviewed exact-source restore and read-only lifecycle integration",
-      "detail": "Validate original physical, grouped blend and formulation source checkpoints, correction history and terminal balances during fresh restore. Read explicit Quick history and prospective fixed days in existing Protocol, Today and Calendar; no automatic activation or dosing instructions.",
-      "screen": "Protocol / Today / Calendar / Backup & Restore",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-prepared-syringe",
-      "title": "Review exact prepared syringe attribution and whole-session Undo",
-      "detail": "Explicitly review each active Quick Protocol component of one identified syringe. Preserve original source allocation, no duplicate physical debit, and restore ready count only on validated grouped Undo. Ambiguous multi-syringe batches remain blocked.",
-      "screen": "Log Dose / Prepared Inventory / Protocol History",
-      "kind": "foundation"
-    },
-    {
-      "key": "quick-protocol-lifecycle-interface",
-      "title": "Activate, pause, resume, end and archive Quick Protocols",
-      "detail": "Connect reviewed lifecycle actions and explicit current-day record, exact vial, whole blend, combination, formulation and prepared source selections. History corrections preserve original sources and attribution.",
-      "screen": "Protocol / Today / Calendar / History",
+      "key": "quick-protocol-today-calendar-history",
+      "title": "One compound card with integrated history",
+      "detail": "See eligible compounds in the existing Today filters, Calendar and protocol history without a separate Quick Protocol card or duplicate entry.",
+      "screen": "Today / Calendar / Protocol",
       "kind": "ux"
     },
     {
-      "key": "quick-protocol-physical-acceptance-corrections",
-      "title": "Integrate Quick Protocols and preserve guided source selection",
-      "detail": "Place Quick Protocols in existing status groups and Today schedule filters, share protocol action rows and compact schedule styles, and return to Select vials after a nested draw or vial opening; final reviewed save owns the debit.",
-      "screen": "Protocol / Today / Log Dose",
-      "kind": "fix"
-    },
-    {
-      "key": "physical-form-selector-parity",
-      "title": "Recognize confirmed physical vial form",
-      "detail": "The guided Log Dose source picker uses the same explicit physical-form compatibility check as review and saving. A confirmed Injectable form is not mistaken for an unlabelled source; an incompatible or unverified form remains blocked.",
+      "key": "quick-protocol-shared-log-dose",
+      "title": "Use the existing Log Dose workflow",
+      "detail": "Record through the shared form, with actual source selection and reviewed confirmation. Dose-only tracking remains an explicit ordinary preference.",
       "screen": "Log Dose",
-      "kind": "fix"
+      "kind": "ux"
     },
     {
-      "key": "quick-protocol-iphone-retest",
-      "title": "Use shared physical Log Dose and protocol actions",
-      "detail": "Retest changes: Start now, compound labels on Today, single disclosure, unified validation and vial review, explicit Quick Protocol source attribution and guarded sealed-form confirmation. Physical device and fresh CI qualification pending.",
-      "screen": "Protocol / Today / Log Dose",
-      "kind": "fix"
+      "key": "quick-protocol-source-accounting",
+      "title": "Protect exact source attribution",
+      "detail": "Review single or multiple vial, combination, blend, capsule, prepared nasal and prepared syringe records with exact source checks and guarded inventory movement.",
+      "screen": "Log Dose / Stash",
+      "kind": "safety"
     },
     {
-      "key": "physical-source-choice-heading",
-      "title": "Keep the direct vial choice when multiple sources exist",
-      "detail": "Restores the approved question for multiple eligible or explicitly confirmable open vials; retains compact single-source wording. Allocation, ownership, review, Save and Undo remain unchanged.",
-      "screen": "Log Dose",
-      "kind": "fix"
+      "key": "quick-protocol-correction",
+      "title": "Preserve recorded history and Undo",
+      "detail": "Guard corrections against the original attributed record and exact stock checkpoints; grouped corrections preserve the original session.",
+      "screen": "History / Stash",
+      "kind": "safety"
     },
     {
-      "key": "quick-start-now-shared-style",
-      "title": "Match the established Start now button",
-      "detail": "Apply the existing Full Protocol lavender primary button and focus treatment to Quick Protocol Start now without altering the lifecycle handler. Verify actual computed styling and screenshot theme in browser tests.",
-      "screen": "Protocol",
-      "kind": "fix"
-    },
-    {
-      "key": "quick-shared-entry-and-today",
-      "title": "Use the normal Log Dose entry and compound card",
-      "detail": "Remove the separate record-only chooser; use ordinary dose tracking preferences and show a shared form picker only for eligible competing forms. Consolidate Quick Protocol schedule and history into one shared compound card per compound and filter. Preserve explicit ownership and source validation.",
-      "screen": "Today / Log Dose",
-      "kind": "fix"
+      "key": "quick-protocol-restore",
+      "title": "Protect backups and existing schedules",
+      "detail": "Use reviewed restore and exclusive ownership checks to prevent conflicting schedule ownership or unverified history changes.",
+      "screen": "Settings / Protocol",
+      "kind": "safety"
     }
   ],
-  "dataImpact": "Development candidate only; explicit reviewed writes using existing storage and exact source checkpoints. No production migration or real data changes.",
+  "dataImpact": "No storage key change or automatic migration, stock repair or historical rewrite. New Quick Protocols and explicit reviewed record changes use existing storage and exclusive writer protections.",
   "limitations": [
-    "Current logical day only; corrections require active original ownership and exact source checkpoints. Multi-vial and prepared syringe support grouped Undo only, not amount editing. Physical iPhone acceptance and exact-head CI pending.",
-    "Prepared support only for one exact recorded syringe, every component explicitly attributed to one active plan. No inferred batch allocation, missing vial, partial member, or amount edit. Undo and re-log only after verified exact review.",
-    "Fresh exact-source restore accepts internally consistent closed source chains only. Later unrelated source edits, ambiguous sequences or unverifiable provenance still require review.",
-    "Never deploy this development checkpoint. Exact-head CI and final physical acceptance pending.",
-    "Dev.25 physical acceptance: shared validation/lifecycle/Today blocked; single and multiple vial Save/Undo passed; specialized logging not tested. Dev.26 exact-head qualification and device retest pending. Multi-vial source row layout improvement is a separate UX follow-up."
+    "Corrections are limited to the current logical day and require active original ownership and exact source checkpoints. Multi-vial and prepared syringe records support grouped Undo rather than amount editing.",
+    "Prepared syringe records require one exact recorded syringe with every component explicitly attributed; no inferred batch allocation or partial member correction.",
+    "Restore accepts internally consistent closed source chains only; ambiguous or changed source history requires review.",
+    "Bulk Full Protocol pause/resume retains its existing scope. Multi-vial source row layout polish is a separate UX follow-up."
   ],
   "history": [
     {

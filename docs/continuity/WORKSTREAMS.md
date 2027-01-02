@@ -167,3 +167,6 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 **One next action:** qualify exact dev.17 browser/CI and complete all remaining lifecycle activation, explicit source-aware log/edit/Undo entry points as one integrated feature, then full regression/device acceptance. Never merge or deploy without explicit scoped approval.
 
 - PR184 dev.18: draft lifecycle + source-aware capture/history controls implemented for qualification; dev.17 exact head 12/12. Current gate dev.18 exact CI and source-specific UI qualification; hold merge/deploy, keep PR196 separate.
+
+### 2027-01-02 — qualification checkpoint
+PR184 dev.26 `c18f9d8b` passed 12/12 exact CI and 10/10 physical iPhone. Explicitly approved beta.8 release after fresh safety and both hosts parity. PR194 `1d5cd6cbadbd1617874f6d2ece5e2742aa995e3d` and PR196 `fae39dc75efa119c0c433eb3d513a587c85c8bf3` remain draft and unchanged; do not merge or advance either. Reconcile overlap with newly published baseline after release. Other workstreams remain untouched.

@@ -541,3 +541,6 @@ Quick browser #53273701211 success; 320/390 computed CTA styling and theme asser
 
 ### dev.26 — Quick Protocol integration
 Quick creation must reuse normal compound card and dose-entry surfaces; no special Today card or mandatory record-only choice. Existing style and shared actions retained; physical dev.25 DS accepted but duplicate card/chooser blocked, source allocation spacing follow-up. Browser visual/functional and iPhone retest pending.
+
+### 2027-01-02 — PR184 accepted
+Device acceptance `c18f9d8b` PASS including shared protocol card/status/actions, canonical Today compound card, ordinary Log Dose, light/dark, scrolling and VoiceOver. Separate multi-vial allocation visual polish remains deferred (functionality passed). Versioned candidate only metadata edits.

@@ -185,3 +185,6 @@ Physical dev.25 feedback: duplicate Today compound and Quick-only Record only ch
 - dev.26 qualification-only follow-up: refresh two stale regression source assertions (ordinary paused recorded card and explicit Quick attribution guarded untracked writer); no app changes, not released. Fresh CI pending.
 
 - Qualification follow-up `fce16b0c`: comprehensive source gate progressed to obsolete compact chevron call-site assertion. Updated exact inventory to one fixed collapsed call and one shared dynamic expanded/collapsed call; exact SVGs, call count, action hooks, globals, normal paused status and source contract all PASS locally. No app change. Fresh exact-head CI required.
+
+### v0.9.27-beta.8 — pending release, PR184
+Accepted dev.26 `c18f9d8b` final CI 12/12 and physical iPhone 10/10, including all specialized logging, Save/Undo, canonical Today card, lifecycle and VoiceOver. Exact-head CI passed after one WebKit retry. User authorized release PR184 only. Versioned metadata candidate now pending fresh CI, no production change yet. Previous releases preserved; no automatic storage migration or repair. Publication timestamp/commit only after proof.

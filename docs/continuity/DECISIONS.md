@@ -190,3 +190,6 @@ Computed/shared Start now CTA style and actual WebKit light/dark screenshot conf
 Quick is a creation shortcut, not another dose logging workflow or Today card type. Reuse the normal Log Dose entry and compound card; source attribution is internal, deliberate dose-only preference remains under ordinary preferences, specialized forms remain guarded, no separate Record only chooser. Preserve normal Upcoming semantics (user withdrew that concern). Multi-vial source row spacing/fields need a separately tracked UX improvement, not a transaction redesign during qualification.
 
 - Keep normal paused saved-dose card visibility and exclusive untracked writer acknowledgement as release gates; check the new shared-card guard and explicit attribution argument, not outdated literal source shapes. No relaxation of transaction checks.
+
+### 2027-01-02 — PR184 release authorization
+User explicitly approved merging PR184 only and deploying v0.9.27-beta.8 subject to fresh versioned safety checks and independent Cloudflare/GitHub Pages parity; preserve all records and unrelated workstreams. Physical dev.26 `c18f9d8b` 10/10 PASS, no observations. Release metadata only after physical acceptance, no functional change. Multi-vial source layout polish remains a separate follow-up. Never mark publication verified before host evidence.
