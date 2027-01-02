@@ -175,3 +175,6 @@ Dev.23 exact `33de0131` 9/12 CI; same missing direct multiple-vial question acro
 
 #### v0.9.27-beta.8-dev.25 — draft
 Dev.24 `086f914f` 12/12 workflows, comprehensive 24/24, artifact integrity PASS; visual review found Quick Start now missed approved shared lavender selector. Dev.25 reuses CSS selector and focus treatment only, corrects theme evidence and adds computed style regression. No data model/writer/lifecycle change, no production change. Fresh CI and device acceptance pending.
+
+#### dev.25 qualification (draft, not published)
+Application `bbbe33c3` 12/12 CI success, strict 24/24 browser, 16 dedicated DEMO/LIVE browser combinations, 67 runtime. Official artifact 18456456386 integrity verified all 593 entries and 28/28 LIVE source; standalone/offline parity. Quick artifact 18455689585 integrity verified 102 entries. Physical iPhone acceptance and separate approval pending. No production changes or migration. Documentation-only checkpoint separate from application.

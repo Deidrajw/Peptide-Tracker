@@ -218,3 +218,6 @@ Physical 6/8: Protocol/status filters, pause/resume/end, Today non-floating, can
 
 ### 2027-01-02 — dev.24 CI pass, screenshot design failure
 Dev.24 12/12, #53272575818 24/24, #53272575805 passes; inherited multiple-vial question test passing. WebKit 390 draft card shows Start now unstyled, and linked screenshots labeled light actually dark after reload. Dev.25 requires canonical computed background/text/font/radius/minimum height plus theme assertion on every capture; linked source continuation tested both 390 themes. No physical pass claimed.
+
+### 2027-01-02 — dev.25 qualification evidence
+Exact `bbbe33c3` 12/12 workflows, comprehensive #53273701190 24/24 strict, Quick #53273701211 16/16 browser combinations, local 67/67 runtime. Real linked 390 light/dark browser continuation and exact final Save/Undo; computed shared CTA styling and screenshot theme assertions pass. Actual WebKit 390 screenshots reviewed; lavender Start now, proper status grouping, compound Today, draw and review inspected. Physical retest still Not Tested. No merge/deploy.

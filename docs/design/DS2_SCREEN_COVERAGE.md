@@ -535,3 +535,6 @@ Keep direct question for actual multiple-vial choice, simpler confirmation for a
 
 ### 2027-01-02 — dev.25 Start now parity
 Actual dev.24 card screenshot showed plain-text Start now despite successful functional QA. Add Quick selector to current Full Protocol lavender CTA and focus rules; no new design tokens or lifecycle behaviour. Require computed color/weight/radius and height, actual theme matching screenshot filename. Fresh screenshot review pending.
+
+### dev.25 exact evidence — 2027-01-02
+Quick browser #53273701211 success; 320/390 computed CTA styling and theme assertion pass, actual 390 light/dark Start now visually matches existing lavender CTA. Inspected real grouped active card, compound Today row, shared draw, reconstitution, source step and final review. Physical iPhone, VoiceOver and actual tap ergonomics pending.

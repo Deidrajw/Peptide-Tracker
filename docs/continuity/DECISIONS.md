@@ -182,3 +182,6 @@ A single available source needs compact confirmation; multiple eligible or expli
 
 ### 2027-01-02 — Visual acceptance is a separate gate
 Dev.24 green CI did not qualify a visibly unstyled Quick Start now. Apply the existing Full Protocol lavender primary CTA style and focus treatment to the existing Quick handler (avoid duplicate handler class). Assert computed visual styling, not just button existence. Test evidence must assert actual theme matches declared theme after page reload.
+
+### 2027-01-02 — Candidate dev.25 visual evidence accepted for device retest
+Computed/shared Start now CTA style and actual WebKit light/dark screenshot confirmed. Full-app candidate qualifies for physical retest only, not release. Exact original inventory and ownership guards unchanged; no merge/deploy authorization implied.
