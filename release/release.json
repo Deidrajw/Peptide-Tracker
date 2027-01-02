@@ -2,15 +2,15 @@
   "version": "v0.9.27-beta.8",
   "channel": "beta",
   "publication": {
-    "status": "pending",
-    "publishedAt": null,
-    "commit": null,
+    "status": "published",
+    "publishedAt": "2027-01-02T10:08:49.037Z",
+    "commit": "ccc4f4a894226c74201d64565467a3ac98a36296",
     "webUrl": "https://nexuspeplog.pages.dev/"
   },
   "source": {
     "baselineMainCommit": "4c1e0fceaac305d8cbdfd7845436b1fc9a78f127",
     "pullRequest": 184,
-    "mergedAppCommit": null
+    "mergedAppCommit": "ccc4f4a894226c74201d64565467a3ac98a36296"
   },
   "headline": "Quick Protocols, integrated with your existing dose and inventory workflows",
   "changes": [

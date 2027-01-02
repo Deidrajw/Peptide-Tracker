@@ -1,8 +1,8 @@
 {
   "version": "v0.9.27-beta.8",
   "channel": "beta",
-  "publicationStatus": "pending",
-  "publishedAt": null,
+  "publicationStatus": "published",
+  "publishedAt": "2027-01-02T10:08:49.037Z",
   "title": "Quick Protocols, integrated with your existing dose and inventory workflows",
   "changes": [
     {

@@ -188,3 +188,6 @@ Physical dev.25 feedback: duplicate Today compound and Quick-only Record only ch
 
 ### v0.9.27-beta.8 — pending release, PR184
 Accepted dev.26 `c18f9d8b` final CI 12/12 and physical iPhone 10/10, including all specialized logging, Save/Undo, canonical Today card, lifecycle and VoiceOver. Exact-head CI passed after one WebKit retry. User authorized release PR184 only. Versioned metadata candidate now pending fresh CI, no production change yet. Previous releases preserved; no automatic storage migration or repair. Publication timestamp/commit only after proof.
+
+### v0.9.27-beta.8 — application published 2027-01-02
+PR184 squash merge `ccc4f4a894226c74201d64565467a3ac98a36296`, exact candidate `c672374a`, physical `c18f9d8b` accepted 10/10. Candidate 12/12 CI, 67/67 writer checks, 61/61 changed source Git blobs match. Independent Cloudflare 28/28 at 10:08:49.037Z; both hosts 28/28 at 10:09:40.762Z. Cloudflare #53282561999, Pages #53282561950, mobile #53282561988 PASS. Main comprehensive #53282561934 pending at metadata preparation. Publication-only metadata generated; final metadata parity and CI pending. No data migration or automatic repairs. User approved PR184 only.

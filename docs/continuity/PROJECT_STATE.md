@@ -1,3 +1,13 @@
+# Nexus — current project state (2027-01-02)
+
+- **Production application verified:** v0.9.27-beta.8, PR184 sole approved squash merge `ccc4f4a894226c74201d64565467a3ac98a36296`; qualified candidate `c672374a37c46616f217baf9bbec5d8c8e948bf6`, physical source `c18f9d8b`. Physical iPhone 10/10 including all specialized logging, DS2 and VoiceOver, no observations. Final candidate 12/12 CI (naming #53281126628 attempt 1 cancelled after stalled package install; attempt 2 PASS), writer 67/67, 61/61 changed Git blobs match merged source.
+- Cloudflare independently 28/28 at 2027-01-02T10:08:49.037Z; both Cloudflare and GitHub Pages independently 28/28 at 10:09:40.762Z. Cloudflare #53282561999 PASS, Pages #53282561950 PASS, mobile #53282561988 PASS; app-merge comprehensive #53282561934 pending at publication preparation. Publication metadata now marks verified app commit and first primary verification timestamp. Final metadata-host parity and metadata CI must be checked separately.
+- PR194 `1d5cd6cb` and PR196 `fae39dc7` were not merged or advanced. No user record changes, storage migration, automatic repair or other scope expansion. Multi-vial source layout polish remains a separate UX follow-up.
+- **Next action:** verify final publication-only metadata deployment and CI, then reconcile active PR194/196 against published main without merging or deploying another PR without explicit authorization.
+
+---
+
+## Prior continuity (historical; superseded by current checkpoint above)
 # Nexus — current project state
 
 

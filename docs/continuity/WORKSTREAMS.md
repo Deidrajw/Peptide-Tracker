@@ -170,3 +170,6 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 
 ### 2027-01-02 — qualification checkpoint
 PR184 dev.26 `c18f9d8b` passed 12/12 exact CI and 10/10 physical iPhone. Explicitly approved beta.8 release after fresh safety and both hosts parity. PR194 `1d5cd6cbadbd1617874f6d2ece5e2742aa995e3d` and PR196 `fae39dc75efa119c0c433eb3d513a587c85c8bf3` remain draft and unchanged; do not merge or advance either. Reconcile overlap with newly published baseline after release. Other workstreams remain untouched.
+
+### 2027-01-02 — beta.8 application published
+PR184 approved sole squash merge `ccc4f4a8`, verified both production hosts 28/28, final publication metadata parity/CI pending. PR194 `1d5cd6cb` and PR196 `fae39dc7` preserved. Reconcile them against new published baseline independently after final metadata verification; no merge/deploy without explicit approval.

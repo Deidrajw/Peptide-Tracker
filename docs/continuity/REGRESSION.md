@@ -232,3 +232,6 @@ Quick browser model/wizard PASS; 10/12 workflows pass. Source-validation #532763
 
 ### 2027-01-02 — dev.26 acceptance and final beta.8 gate
 `c18f9d8b` 12/12 CI, comprehensive source and four browser shards PASS, Quick wizard/model PASS, WebKit initial Goal Details persistence failure then exact-head retry PASS. User physical 10/10 PASS: full app, lifecycle and status, shared Log Dose, Today no duplicates, single/multi-vial stock/Undo, combo/blend, capsule/nasal/prepared syringe, Calendar/history/Stash, DS2 themes/scroll/VoiceOver. No observations. Versioned candidate only metadata changes; local build, runtime writer 67/67, stale assertion updates, restore/nasal gates PASS. Fresh versioned CI and both hosts pending.
+
+### beta.8 production application verification
+Versioned head `c672374a`: 12/12 PASS; naming #53281126628 first attempt cancelled after 11m stalled package install, exact-head retry #165007865906 PASS. Physical `c18f9d8b` 10/10 PASS. Runtime writer 67/67, source and ZIP parity 28/28, merge changed Git blobs 61/61. Cloudflare 28/28 then both hosts 28/28 independently, no live data writes. App-merge production host integrity workflows PASS; main comprehensive and final metadata checks pending at preparation. Multi-vial UX polish deferred.

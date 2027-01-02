@@ -193,3 +193,6 @@ Quick is a creation shortcut, not another dose logging workflow or Today card ty
 
 ### 2027-01-02 — PR184 release authorization
 User explicitly approved merging PR184 only and deploying v0.9.27-beta.8 subject to fresh versioned safety checks and independent Cloudflare/GitHub Pages parity; preserve all records and unrelated workstreams. Physical dev.26 `c18f9d8b` 10/10 PASS, no observations. Release metadata only after physical acceptance, no functional change. Multi-vial source layout polish remains a separate follow-up. Never mark publication verified before host evidence.
+
+### 2027-01-02 — beta.8 publication
+PR184 only approved and merged. Versioned candidate 12/12, physical 10/10 on same functional source; first naming attempt infrastructure stall cancelled, exact-head retry passed. Both hosts independently matched 28/28. Publication-only metadata records actual app merge and first verified primary timestamp. No further merge/deploy authority. Preserve PR194, PR196 and all user records.
