@@ -221,3 +221,6 @@ Dev.24 12/12, #53272575818 24/24, #53272575805 passes; inherited multiple-vial q
 
 ### 2027-01-02 — dev.25 qualification evidence
 Exact `bbbe33c3` 12/12 workflows, comprehensive #53273701190 24/24 strict, Quick #53273701211 16/16 browser combinations, local 67/67 runtime. Real linked 390 light/dark browser continuation and exact final Save/Undo; computed shared CTA styling and screenshot theme assertions pass. Actual WebKit 390 screenshots reviewed; lavender Start now, proper status grouping, compound Today, draw and review inspected. Physical retest still Not Tested. No merge/deploy.
+
+### dev.26 — shared entry and Today deduplication
+Add browser assertions for no mandatory Quick-only chooser, common dose preferences, one canonical compound card across Today/Active/Completed/All after logging and exact attribution; preserve source/Undo, specialized forms, and regular schedule flows. Prior dev.25 physical single/multi-vial passed, specialized Not Tested, Today/lifecycle shared branch Blocked. Local writer contract 67/67, nasal and restore passed; local browser launch unavailable; CI pending. Multi-vial source row spacing remains a UX follow-up.

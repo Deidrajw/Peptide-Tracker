@@ -1861,7 +1861,7 @@ function isCompoundRelevantToday(doseStatus) {
   return null;
 }
 
-function renderCompoundCardCompact(name, data, view, isUpNext) {
+function renderCompoundCardCompact(name, data, view, isUpNext, quick=null) {
   view = view || "active";
   const c = cfg(name);
   const status = data.status || "active";
@@ -1877,12 +1877,12 @@ function renderCompoundCardCompact(name, data, view, isUpNext) {
 
   // Expanded state IS the full card — no extra outer wrapper/padding/border layered on
   // top of peptideCardHTML's own card, which was creating the card-inside-a-card look.
-  if (isExpanded) return peptideCardHTML(name, data, {showCollapseChevron:true, view});
+  if (isExpanded&&!quick) return peptideCardHTML(name, data, {showCollapseChevron:true, view});
 
   // A paused compound's actual saved dose remains a normal history card in
   // Today/Completed; the pause only suppresses prospective scheduling.
   const hasRecordedDoseToday=(data.doses||[]).some(dose=>doseDayFor(data,dose)===localDate());
-  if (status === "paused" && !((view==="today"||view==="completed")&&hasRecordedDoseToday)) {
+  if (!quick&&status === "paused" && !((view==="today"||view==="completed")&&hasRecordedDoseToday)) {
     return `<div class="card nx-compound-card" style="padding:14px 16px;margin-bottom:8px;border-color:#F9C87D33;opacity:0.85">
       <div class="compound-compact-tap nx-compound-header" data-name="${esc(name)}" data-view="${esc(view)}" role="button" tabindex="0" aria-expanded="false" aria-label="View details for ${esc(name)}" style="display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px">
         <div style="width:7px;height:7px;border-radius:50%;background:#555;flex-shrink:0"></div>
@@ -1896,10 +1896,10 @@ function renderCompoundCardCompact(name, data, view, isUpNext) {
 
   const doses = [...(data.doses||[])].sort((a,b)=>new Date(b.date)-new Date(a.date));
   const last = doses[0];
-  const doseStatus = getDoseStatus(name, data);
+  const doseStatus = quick?{status:quick.recorded?"taken_today":quick.active?(quick.due?"due_now":"upcoming"):quick.plan?.status==="paused"?"protocol_paused":"upcoming",label:quick.label,showLogBtn:quick.active&&view!=="completed",left:null,nextDueStr:null}:getDoseStatus(name, data);
   const since = last ? daysSince(last.date) : null;
   const siteWarn = data.route!=="Nasal" ? siteRotationWarning(doses) : null; // lipohypertrophy is an injection-tissue risk, not applicable to nostril alternation
-  const escalation = escalationReadiness(name, data);
+  const escalation = quick?null:escalationReadiness(name, data);
   const trough = c.troughDay && since!=null && since>=c.troughDay && doseStatus.left!==null && doseStatus.left>0;
   // Prefer a specific, meaningful reason over a generic catch-all — "Needs attention" is
   // reserved for cases with no better description available.
@@ -1912,7 +1912,7 @@ function renderCompoundCardCompact(name, data, view, isUpNext) {
   // line used to read data.scheduleDays directly, which is why Placenta said "Daily" while
   // actually on weekly Sunday maintenance. Same capitalisation as before ("Daily", "Weekly",
   // "Every 2 wks"); weekday sets like "Sun/Tue/Thu" are untouched.
-  const freqLabel = (() => { const l = scheduleLabel(data); return /^[a-z]/.test(l) ? l.charAt(0).toUpperCase()+l.slice(1) : l; })();
+  const freqLabel = quick?quick.sub:(() => { const l = scheduleLabel(data); return /^[a-z]/.test(l) ? l.charAt(0).toUpperCase()+l.slice(1) : l; })();
   const doseAmount = last?.dose ? `${esc(last.dose)} ${esc(c.unit)}` : "";
 
   const statusColors = { taken_today:c.color, skipped:"var(--t4)", rescheduled:"#A78BFA", overdue:"#ff7c7c", due_now:"#F9C87D", due_later_today:"#F9C87D", upcoming:"var(--t4)", no_doses:"var(--t5)" };
@@ -1920,22 +1920,23 @@ function renderCompoundCardCompact(name, data, view, isUpNext) {
   const statusLine = (statusPrefix[doseStatus.status]||"") + doseStatus.label;
   const statusColor = statusColors[doseStatus.status] || "var(--t4)";
 
-  const nextDateLabel = doseStatus.nextDueStr ? fmtShort(doseStatus.nextDueStr) : (doseStatus.status==="taken_today" ? "Completed today" : "Not scheduled");
+  const nextDateLabel = quick?(quick.due?"Planned today":quick.plan?.type==="fixed"?"Fixed days":"Not scheduled"):doseStatus.nextDueStr ? fmtShort(doseStatus.nextDueStr) : (doseStatus.status==="taken_today" ? "Completed today" : "Not scheduled");
   const lastDateLabel = last ? fmtShort(dayKey(new Date(last.date).getTime())) : "No recorded dose";
-  const dueBadge = doseStatus.status==="protocol_completed" ? "Completed" : doseStatus.status==="overdue" ? "Overdue" : doseStatus.status==="taken_today" ? "Logged" : doseStatus.status==="due_now" || doseStatus.status==="due_later_today" ? "Due today" : doseStatus.status==="rescheduled" ? "Rescheduled" : doseStatus.status==="skipped" ? "Skipped" : "Upcoming";
-  return `<div class="card nx-compound-card" style="margin-bottom:9px;${isUpNext?`box-shadow:0 0 0 1px ${statusColor}33`:""}">
-    <div class="compound-compact-tap nx-compound-header" data-name="${esc(name)}" data-view="${esc(view)}" role="button" tabindex="0" aria-expanded="false" aria-label="View details for ${esc(name)}" style="cursor:pointer">
+  const dueBadge = quick?quick.label:doseStatus.status==="protocol_completed" ? "Completed" : doseStatus.status==="overdue" ? "Overdue" : doseStatus.status==="taken_today" ? "Logged" : doseStatus.status==="due_now" || doseStatus.status==="due_later_today" ? "Due today" : doseStatus.status==="rescheduled" ? "Rescheduled" : doseStatus.status==="skipped" ? "Skipped" : "Upcoming";
+  return `<div class="card nx-compound-card" ${quick?`data-quick-plan="${esc(quick.plan?.id||"")}"`:""} style="margin-bottom:9px;${isUpNext?`box-shadow:0 0 0 1px ${statusColor}33`:""}">
+    <div class="compound-compact-tap nx-compound-header" data-name="${esc(name)}" data-view="${esc(view)}" role="button" tabindex="0" aria-expanded="${quick&&isExpanded?"true":"false"}" aria-label="${quick&&isExpanded?"Hide":"View"} details for ${esc(name)}" style="cursor:pointer">
       <div class="nx-card-top"><div>
         <div class="nx-card-title"><strong class="nx-today-compound-name">${esc(name)}</strong><span class="nx-card-status" style="border-color:${statusColor}55;color:${statusColor}">${esc(dueBadge)}</span></div>
         <div class="nx-card-frequency">${esc(freqLabel)}</div>
-      </div><span class="nx-compact-disclosure nx-today-disclosure" aria-hidden="true">${nxTodayDisclosureInner(false)}</span></div>
+      </div><span class="nx-compact-disclosure nx-today-disclosure" aria-hidden="true">${nxTodayDisclosureInner(!!quick&&isExpanded)}</span></div>
       <div class="nx-card-facts">
         <div><div class="nx-card-fact-label">Last recorded</div><div class="nx-card-fact-value">${esc(lastDateLabel)}${doseAmount?` · ${doseAmount}`:""}</div></div>
         <div><div class="nx-card-fact-label">Next scheduled</div><div class="nx-card-fact-value">${esc(nextDateLabel)}</div></div>
       </div>
       ${attentionLabel?`<div style="font-size:11px;color:var(--t4);margin-top:9px">${esc(attentionLabel)}</div>`:""}
     </div>
-    ${doseStatus.status==="taken_today" ? `<div class="nx-compound-completed" role="status"><span aria-hidden="true">✓</span> Scheduled entry recorded</div>` : ""}
+    ${doseStatus.status==="taken_today" ? `<div class="nx-compound-completed" role="status"><span aria-hidden="true">✓</span> ${quick?"Entry recorded":"Scheduled entry recorded"}</div>` : ""}
+    ${quick&&isExpanded?`<div class="nx-cal-history-list">${doses.length?doses.slice(0,5).map(d=>`<div class="nx-cal-history-row"><div><strong>${esc(fmtDT(d.date))}</strong><span>${esc(d.dose||"")} ${esc(c.unit)}</span></div></div>`).join(""):"<p class=\"hint\">No recorded doses.</p>"}<p class="hint">Manage the protocol and corrections on Protocol.</p></div>`:""}
     ${doseStatus.showLogBtn || (doseStatus.nextDueStr && !["taken_today","skipped","overdue"].includes(doseStatus.status)) ? `<div class="nx-compound-actions">
       ${doseStatus.showLogBtn ? (doseStatus.status==="overdue" && (doseStatus.daysLate>=OVERDUE_AGED_DAYS || (doseStatus.hoursLate||0)/24>=OVERDUE_AGED_DAYS)
         ? `<button class="whathappened nx-compound-primary" data-name="${esc(name)}" data-date="${esc(doseStatus.nextDueStr)}" style="--nx-compound-accent:${c.color}">What happened?</button>`
@@ -1984,7 +1985,8 @@ function renderSinceLastVisit() {
 function renderTodayCompoundSection(started) {
   const quick=nexusQuickTodayEntries("today"),quickDue=quick.filter(x=>x.group==="due"),quickDone=quick.filter(x=>x.group==="completed");
   const needsAction = [], completed = [];
-  started.forEach(pair=>{
+  const projected=new Set(quick.map(x=>x.compoundKey));
+  started.filter(([name])=>!projected.has(name)).forEach(pair=>{
     const [n,d] = pair;
     const cat = isCompoundRelevantToday(getDoseStatus(n,d));
     const recordedToday=(d.doses||[]).some(dose=>doseDayFor(d,dose)===localDate());
@@ -2091,7 +2093,8 @@ function renderUpcomingFullView(started) {
 // Retain the same compact/expanded card actions, including Record reaction.
 function renderCompletedFullView(started) {
   const quick=nexusQuickTodayEntries("completed");
-  const completed=started.filter(([name,data])=>(data.doses||[]).some(d=>doseDayFor(data,d)===localDate()) || isCompoundRelevantToday(getDoseStatus(name,data))==="completed");
+  const projected=new Set(quick.map(x=>x.compoundKey));
+  const completed=started.filter(([name])=>!projected.has(name)).filter(([name,data])=>(data.doses||[]).some(d=>doseDayFor(data,d)===localDate()) || isCompoundRelevantToday(getDoseStatus(name,data))==="completed");
   completed.sort((a,b)=>{
     const aDate=(a[1].doses||[]).slice().sort((x,y)=>new Date(y.date)-new Date(x.date))[0]?.date||"";
     const bDate=(b[1].doses||[]).slice().sort((x,y)=>new Date(y.date)-new Date(x.date))[0]?.date||"";
@@ -2104,6 +2107,7 @@ function renderCompletedFullView(started) {
 
 function renderActiveFullView(started) {
   const quick=nexusQuickTodayEntries("active");
+  const projected=new Set(quick.map(x=>x.compoundKey));started=started.filter(([name])=>!projected.has(name));
   if (!started.length&&!quick.length) return `<div style="text-align:center;padding:20px 0"><div style="color:var(--t4);font-size:13px;margin-bottom:10px">No active compounds yet.</div><button id="empty-setup-protocol" style="padding:9px 16px;border-radius:10px;background:#A78BFA;color:#fff;font-size:12px;font-weight:600">Set up your first protocol</button></div>`;
   return `<div style="font-size:11px;color:var(--t4);margin-bottom:10px">${started.length+quick.length} active</div>` + started.map(([n,d])=>renderCompoundCardCompact(n,d,"active")).join("")+quick.map(x=>x.html).join("");
 }
@@ -2111,6 +2115,7 @@ function renderActiveFullView(started) {
 function renderAllFullView(started, notStarted, paused) {
   const statusFilter = state._allStatusFilter || "any";
   const quick=nexusQuickTodayEntries("all"),q=group=>quick.filter(x=>x.group===group);
+  const projected=new Set(quick.map(x=>x.compoundKey));started=started.filter(([name])=>!projected.has(name));notStarted=notStarted.filter(([name])=>!projected.has(name));paused=paused.filter(([name])=>!projected.has(name));
   const chip = (key,label,count) => `<button class="all-status-chip" data-status="${key}" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;font-size:11px;font-weight:600;background:${statusFilter===key?"var(--surface-3)":"transparent"};border:1px solid ${statusFilter===key?"var(--border)":"var(--border-sub)"};color:${statusFilter===key?"var(--t1)":"var(--t4)"};min-height:32px">${label}${count?` ${count}`:""}</button>`;
   let out = `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px">
     ${chip("any","Any")}

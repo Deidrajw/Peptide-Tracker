@@ -2889,31 +2889,42 @@ function nexusQuickGetVials(name){
  }
  return result;
 }
-function nexusQuickLogChooser(p){
+function nexusQuickComboPeers(p){
+ return (state.quickPlans||[]).filter(x=>x.status==="active"&&x.id!==p.id&&nexusQuickGetVials(x.compoundKey).some(v=>nexusPhysicalForm(v.route)==="Injectable")&&["mg","mcg"].includes(cfg(x.compoundKey).unit));
+}
+function nexusQuickLogChooser(p,occTime=null,formChoice=null){
  if(p.status!=="active")return;
- const name=p.compoundKey,unit=cfg(name).unit,canMass=["mg","mcg"].includes(unit),vials=canMass?nexusQuickGetVials(name):[];
+ const name=p.compoundKey,intent=nexusQuickIntent(p),unit=cfg(name).unit,canMass=["mg","mcg"].includes(unit),vials=canMass?nexusQuickGetVials(name):[];
  const containers=(state.formulationStocks||[]).filter(x=>x.compound===name&&x.status!=="finished");
  const ready=(state.preparedDoses||[]).filter(x=>x.remainingCount>0&&getSyringeComponents(x).some(c=>c.compoundName===name));
- const other=(state.quickPlans||[]).filter(x=>x.status==="active"&&x.id!==p.id&&nexusQuickGetVials(x.compoundKey).some(v=>nexusPhysicalForm(v.route)==="Injectable")&&["mg","mcg"].includes(cfg(x.compoundKey).unit));
- const choices=[["untracked","Record only","No inventory movement."],...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Injectable")?[["physical","Injectable vial","Log from your open vial or use more than one vial."]]:[]),
- ...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Oral")?[["oral-physical","Oral vial","Log from your open oral vial."]]:[]),
- ...(vials.some(v=>v.kind==="blend")?[["blend-physical","Blend vial","Review the recorded blend source."]]:[]),...(vials.some(v=>v.kind==="physical"&&["Topical","Other"].includes(nexusPhysicalForm(v.route)))?[["other-physical","Other vial","Review exact recorded source."]]:[]),
- ...(canMass&&containers.some(c=>c.containerType==="capsule-bottle"&&c.remainingCount>0)?[["capsule","Capsules","Record from the exact capsule container."]]:[]),
- ...(canMass&&NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED&&containers.some(c=>c.containerType==="nasal-bottle"&&c.remainingMg>0&&c.remainingMl>0)?[["nasal","Prepared nasal bottle","Record from the exact bottle."]]:[]),
- ...ready.map((x,i)=>["prepared-"+i,"Prepared syringe",getSyringeComponents(x).map(c=>c.compoundName).join(" + ")]),
- ...(other.length&&vials.some(v=>nexusPhysicalForm(v.route)==="Injectable")?[["combo","Combination record","Review multiple active Quick Protocols and their separate sources."]]:[])];
- const m=openModal('<section id="nx-quick-log-menu"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Log dose</h2><div class="nx-dose-subtitle">'+esc(p.name||name)+'</div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div class="nx-open-vial-form-options nx-quick-choices">'+choices.map(([id,label,desc])=>'<button type="button" class="nx-kit-type-choice" data-quick-choice="'+id+'"><strong>'+label+'</strong><span>'+esc(desc)+'</span></button>').join("")+'</div></section>',"#A78BFA");
- m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");m.querySelector("#x").onclick=closeModal;
- m.querySelectorAll("[data-quick-choice]").forEach(b=>b.onclick=()=>{const choice=b.dataset.quickChoice;closeModal();
-   if(choice==="untracked")nexusQuickRecordModal([p],false);
-   else if(choice==="physical"){if(vials.some(v=>v.kind==="blend"))nexusQuickRecordModal([p],true);else doseModal(name,null,null,"vial",nexusQuickIntent(p));}
-   else if(choice==="oral-physical"){if(vials.some(v=>v.kind==="blend"))nexusQuickRecordModal([p],true);else doseModal(name,null,null,"oral-vial",nexusQuickIntent(p));}
-   else if(choice==="blend-physical"||choice==="other-physical")nexusQuickRecordModal([p],true);
-   else if(choice==="capsule")nexusCapsuleDoseModal(name,null,nexusQuickIntent(p));
-   else if(choice==="nasal")nexusNasalDoseModal(name,null,nexusQuickIntent(p));
-   else if(choice==="combo")nexusQuickChooseCombo(p,other);
-   else if(choice.startsWith("prepared-"))nexusQuickPreparedReviewModal(ready[Number(choice.split("-")[1])]);
- });
+ const other=nexusQuickComboPeers(p);
+ // Honor the existing explicit tracking preference, never infer stock-free logging.
+ if(nexusUseSetupFor(name)?.trackingMode==="untracked")return doseModal(name,null,occTime,"legacy-route",intent);
+ const choices=[...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Injectable")?[["physical","Injectable vial · SubQ, IM or IV"]]:[]),
+ ...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Oral")?[["oral-physical","Oral vial · Log by amount"]]:[]),
+ ...(vials.some(v=>v.kind==="blend")?[["blend-physical","Blend vial"]]:[]),...(vials.some(v=>v.kind==="physical"&&["Topical","Other"].includes(nexusPhysicalForm(v.route)))?[["other-physical","Other vial"]]:[]),
+ ...(canMass&&containers.some(c=>c.containerType==="capsule-bottle"&&c.remainingCount>0)?[["capsule","Capsules · Log by count"]]:[]),
+ ...(canMass&&NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED&&containers.some(c=>c.containerType==="nasal-bottle"&&c.remainingMg>0&&c.remainingMl>0&&c.balanceStatus!=="unverified"&&c.mgPerSpray>0&&c.mlPerSpray>0)?[["nasal","Prepared nasal spray · Log sprays"]]:[]),
+ ...ready.map((x,i)=>["prepared-"+i,"Prepared syringe · "+getSyringeComponents(x).map(c=>c.compoundName).join(" + ")])];
+ const open=choice=>{
+   if(choice==="physical")return doseModal(name,null,occTime,"vial",intent);
+   if(choice==="oral-physical")return doseModal(name,null,occTime,"oral-vial",intent);
+   if(choice==="blend-physical"||choice==="other-physical")return nexusQuickRecordModal([p],true);
+   if(choice==="capsule")return nexusCapsuleDoseModal(name,occTime,intent);
+   if(choice==="nasal")return nexusNasalDoseModal(name,occTime,intent);
+   if(choice==="combo")return nexusQuickChooseCombo(p,other);
+   if(choice.startsWith("prepared-"))return nexusQuickPreparedReviewModal(ready[Number(choice.split("-")[1])]);
+ };
+ // No extra screen for a single actual form. With no verified usable form the
+ // common logger retains its stock guard and existing Dose preferences control.
+ if(!choices.length)return doseModal(name,null,occTime,formChoice||"legacy-route",intent);
+ if(choices.length===1)return open(choices[0][0]);
+ // Genuine competing physical forms use the ordinary form-selection treatment.
+ // Combination is a distinct reviewed session, never an alternative to stock.
+ if(other.length&&choices.some(x=>x[0]==="physical"))choices.push(["combo","Combination record"]);
+ const m=openModal('<div class="nx-dose-form"><div class="nx-dose-head nx-shared-sheet-header"><div><div class="nx-dose-kicker">PRODUCT FORM</div><h2 class="nx-dose-title">What did you use?</h2><div class="nx-dose-subtitle">'+esc(name)+'</div></div><button id="x" type="button" class="nx-dose-close" aria-label="Close">✕</button></div><p class="hint">Choose the physical form. Nexus will show only fields relevant to that source.</p>'+choices.map(([id,label])=>'<button type="button" class="btn-primary" style="width:100%;min-height:48px" data-quick-choice="'+id+'">'+esc(label)+'</button>').join("")+'</div>',"#A78BFA");
+ m.classList.add("nx-form-log-sheet","nx-form-choice-sheet","nx-shared-form-sheet");m.querySelector("#x").onclick=closeModal;
+ m.querySelectorAll("[data-quick-choice]").forEach(b=>b.onclick=()=>{closeModal();open(b.dataset.quickChoice);});
 }
 function nexusQuickChooseCombo(p,others){
  const m=openModal('<section id="nx-quick-combo-select"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Combination record</h2><div class="nx-dose-subtitle">'+esc(p.name||p.compoundKey)+'</div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><p class="hint">Select the other protocols actually recorded in this session. This does not suggest combining products.</p>'+others.map((q,i)=>'<label class="nx-kit-type-choice nx-quick-radio"><input type="checkbox" value="'+i+'"><span><strong>'+esc(q.name||q.compoundKey)+'</strong></span></label>').join("")+'<div class="nx-unified-footer"><button id="nx-quick-combo-next" class="btn-primary" disabled>Continue</button></div></section>',"#A78BFA");
@@ -2983,14 +2994,21 @@ function nexusQuickTodayEntries(view){
       recorded?recorded+" recorded today":due?"Planned day · no time assigned":"Fixed schedule";
    const group=view==="today"||view==="completed"?(recorded?"completed":"due"):active?"active":p.status==="paused"?"paused":"notstarted";
    const label=recorded?"Logged":active?(due?"Planned day":"Active"):p.status==="paused"?"Paused":"Planned";
-   const html='<div class="card nx-compound-card nx-quick-schedule-row" data-quick-plan="'+esc(p.id)+'"><div class="nx-card-top"><div><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(p.compoundKey)+'</strong>'+statusBadge(label,recorded||active?"#7DF9C0":"var(--t4)")+'</div><div class="nx-card-frequency">'+esc(sub)+'</div></div></div>'+(active&&view!=="completed"?'<div class="nx-compound-actions"><button type="button" class="nx-compound-primary nx-quick-log" data-id="'+esc(p.id)+'" style="--nx-compound-accent:'+esc(cfg(p.compoundKey).color)+'">Log dose</button></div>':'')+'</div>';
+   const data=allPeptides()[p.compoundKey]||{doses:[]};
+   const html=renderCompoundCardCompact(p.compoundKey,data,view,false,{plan:p,sub,label,active,recorded,due});
    rows.push({group,html,compoundKey:p.compoundKey});
  }
  const closed=new Map();
  for(const h of nexusQuickHistoryRows(projection))if(!projection.tracking.some(t=>t.planId===h.planId)&&["today","completed"].includes(view)){
    if(!closed.has(h.label)&&!rows.some(r=>r.compoundKey===h.label))closed.set(h.label,h);
  }
- for(const h of closed.values())rows.push({group:"completed",html:'<div class="card nx-compound-card nx-quick-schedule-row"><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(state.quickPlans?.find(p=>p.id===h.planId)?.compoundKey||h.label||"Compound")+'</strong>'+statusBadge("Logged","#7DF9C0")+'</div><div class="nx-card-frequency">Recorded today</div></div>'});
+ for(const h of closed.values()){
+   const data=allPeptides()[h.label]||{doses:[]};
+   // A later ordinary schedule owns the card; its recorded history remains visible.
+   if(data.status!=="log_only"&&data.quickProtocolLogOnly!==true)continue;
+   const plan=state.quickPlans?.find(p=>p.id===h.planId);
+   rows.push({group:"completed",compoundKey:h.label,html:renderCompoundCardCompact(h.label,data,view,false,{plan,sub:"Recorded today",label:"Logged",active:false,recorded:1,due:false})});
+ }
  return rows;
 }
 function nexusQuickCorrectionButtons(p,d){

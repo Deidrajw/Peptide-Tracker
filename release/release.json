@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.25",
+  "version": "v0.9.27-beta.8-dev.26",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -12,7 +12,7 @@
     "pullRequest": 184,
     "mergedAppCommit": null
   },
-  "headline": "Quick Protocol shared dose entry and iPhone acceptance corrections",
+  "headline": "Quick Protocol shared Log Dose entry and one compound card on Today",
   "changes": [
     {
       "key": "quick-plan-drafts",
@@ -188,6 +188,13 @@
       "detail": "Apply the existing Full Protocol lavender primary button and focus treatment to Quick Protocol Start now without altering the lifecycle handler. Verify actual computed styling and screenshot theme in browser tests.",
       "screen": "Protocol",
       "kind": "fix"
+    },
+    {
+      "key": "quick-shared-entry-and-today",
+      "title": "Use the normal Log Dose entry and compound card",
+      "detail": "Remove the separate record-only chooser; use ordinary dose tracking preferences and show a shared form picker only for eligible competing forms. Consolidate Quick Protocol schedule and history into one shared compound card per compound and filter. Preserve explicit ownership and source validation.",
+      "screen": "Today / Log Dose",
+      "kind": "fix"
     }
   ],
   "dataImpact": "Development candidate only; explicit reviewed writes using existing storage and exact source checkpoints. No production migration or real data changes.",
@@ -196,7 +203,7 @@
     "Prepared support only for one exact recorded syringe, every component explicitly attributed to one active plan. No inferred batch allocation, missing vial, partial member, or amount edit. Undo and re-log only after verified exact review.",
     "Fresh exact-source restore accepts internally consistent closed source chains only. Later unrelated source edits, ambiguous sequences or unverifiable provenance still require review.",
     "Never deploy this development checkpoint. Exact-head CI and final physical acceptance pending.",
-    "Physical dev.20 and dev.22 were rejected. Dev.24 automated qualification passed, but screenshot review exposed a missing shared Start now selector. Dev.25 exact-head CI and physical acceptance pending. Bulk full-protocol actions retain their existing scope; stock discrepancies require separate reviewed reconciliation."
+    "Dev.25 physical acceptance: shared validation/lifecycle/Today blocked; single and multiple vial Save/Undo passed; specialized logging not tested. Dev.26 exact-head qualification and device retest pending. Multi-vial source row layout improvement is a separate UX follow-up."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

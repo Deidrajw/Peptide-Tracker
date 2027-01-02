@@ -178,3 +178,6 @@ Dev.24 `086f914f` 12/12 workflows, comprehensive 24/24, artifact integrity PASS;
 
 #### dev.25 qualification (draft, not published)
 Application `bbbe33c3` 12/12 CI success, strict 24/24 browser, 16 dedicated DEMO/LIVE browser combinations, 67 runtime. Official artifact 18456456386 integrity verified all 593 entries and 28/28 LIVE source; standalone/offline parity. Quick artifact 18455689585 integrity verified 102 entries. Physical iPhone acceptance and separate approval pending. No production changes or migration. Documentation-only checkpoint separate from application.
+
+### v0.9.27-beta.8-dev.26 — draft PR184
+Physical dev.25 feedback: duplicate Today compound and Quick-only Record only choices blocked acceptance. Consolidated card projection and shared entry; preserve all inventory and correction gates. Local runtime writer 67/67 and build passed; browser and physical qualification pending. Not merged or deployed.

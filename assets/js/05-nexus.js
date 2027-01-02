@@ -1344,10 +1344,11 @@ function nexusChoosePhysicalForm(name,occTime){
 
 function doseModal(name, existing, occTime, formChoice) {
  const quickIntent=arguments[4]??null;
+ const quickOwner=quickIntent?(state.quickPlans||[]).find(p=>p.id===quickIntent.planId):null;
  if(!existing&&!quickIntent){
    const owner=(state.quickPlans||[]).find(p=>p.compoundKey===name&&["planned","active","paused"].includes(p.status));
    if(owner){
-     if(owner.status==="active")return nexusQuickLogChooser(owner);
+     if(owner.status==="active")return nexusQuickLogChooser(owner,occTime,formChoice);
      showErrorBanner("Start or resume this protocol before recording a linked dose. Nothing was saved.");return;
    }
  }
@@ -1357,7 +1358,7 @@ function doseModal(name, existing, occTime, formChoice) {
    showErrorBanner("This container-backed entry cannot be edited in the vial editor. Its recorded stock and history remain unchanged.");
    return;
  }
- if(!existing&&!formChoice&&!(state._pendingDoseDraft?.name===name&&state._pendingDoseDraft.sourceStep)&&nexusChoosePhysicalForm(name,occTime))return;
+ if(!existing&&!quickIntent&&!formChoice&&!(state._pendingDoseDraft?.name===name&&state._pendingDoseDraft.sourceStep)&&nexusChoosePhysicalForm(name,occTime))return;
   const c = cfg(name);
   const cData = allPeptides()[name] || {};
   const blendKits=state.supplies.filter(k=>k.name===name&&k.isBlend);
@@ -1373,7 +1374,7 @@ function doseModal(name, existing, occTime, formChoice) {
   const draft = state._pendingDoseDraft && state._pendingDoseDraft.name===name ? state._pendingDoseDraft : null;
   const lastDoseAmt = draft?.dose || occAmt || doseHistory[0]?.dose || "";
   const useSetup=nexusUseSetupFor(name);
-  const isUntracked=!existing&&!quickIntent&&useSetup?.trackingMode==="untracked";
+  const isUntracked=!existing&&useSetup?.trackingMode==="untracked";
   const editingUntracked=!!existing&&existing.trackingMode==="untracked";
   const setupMethod=useSetup?.form==="Injectable"?"SubQ":useSetup?.form||useSetup?.method;
   // A physical injectable vial can only be logged through an injectable route.
@@ -1518,6 +1519,7 @@ function doseModal(name, existing, occTime, formChoice) {
       <summary class="field-label">ADDITIONAL DOSE OPTIONS</summary>
       <div class="nx-dose-options-body">
         ${!isEdit?`<button id="nx-dose-use-setup" type="button" class="nx-dose-pref-link">Dose preferences · unit, tracking and usual source</button>`:""}
+        ${quickOwner&&!isUntracked&&injectableEntry&&nexusQuickComboPeers(quickOwner).length?`<button id="nx-quick-combo-alternative" type="button" class="nx-dose-pref-link">Combination record</button>`:""}
         <label class="nx-dose-option-check"${quickIntent?" hidden":""}><input id="nx-dose-as-needed" type="checkbox"${f.asNeeded?" checked":""}><span>Log independently of a protocol</span></label>
         
         <label class="nx-dose-option-check nx-dose-escalation-row"><input id="esc" type="checkbox"${f.escalation?" checked":""}><span>Mark as dose escalation</span></label>
@@ -1780,6 +1782,8 @@ function doseModal(name, existing, occTime, formChoice) {
     closeModal();
     nexusUseSetupModal(name,()=>doseModal(name,null,occTime,formChoice,quickIntent));
   };
+  const comboAlternative=m.querySelector("#nx-quick-combo-alternative");
+  if(comboAlternative)comboAlternative.onclick=()=>{closeModal();nexusQuickChooseCombo(quickOwner,nexusQuickComboPeers(quickOwner));};
   const reactionLink=m.querySelector("#nx-record-reaction");
   if(reactionLink)reactionLink.onclick=()=>nexusDoseReactionModal(name,f.id);
   const sym = m.querySelector("#sym"); sym.innerHTML = symptomPickerHTML(f.symptoms, c.color); wireSymptomPicker(sym, f.symptoms, c.color);
@@ -2243,13 +2247,14 @@ function doseModal(name, existing, occTime, formChoice) {
       if(saveButton.disabled)return;
       saveButton.disabled=true;
       try{
-        if(!await nexusCommitUntrackedDose(name,dose,editingUntracked)){
+        if(!await nexusCommitUntrackedDose(name,dose,editingUntracked,quickIntent)){
           showErrorBanner("Dose could not be saved. Your entry remains open; export a backup and reload before retrying.");
           return;
         }
       }finally{saveButton.disabled=false;}
       closeModal();render();
-      if(!editingUntracked&&!nexusPostProtocolDoseFollowup(name,dose,true))nexusPostDoseReactionPrompt(name,dose.id);
+      if(quickIntent){const saved=(PEPTIDES[name]?state.peptides:state.customPeptides)[name]?.doses?.find(d=>String(d.id)===String(dose.id));if(saved)showUndoToast(name+" recorded · Undo",()=>{const p=state.quickPlans?.find(x=>x.id===quickIntent.planId);if(p)nexusQuickCorrectionModal(p,saved,"undo");});}
+      else if(!editingUntracked&&!nexusPostProtocolDoseFollowup(name,dose,true))nexusPostDoseReactionPrompt(name,dose.id);
       return;
     }
     // Newly recorded backed physical doses use the exclusive original-source

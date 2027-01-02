@@ -538,3 +538,6 @@ Actual dev.24 card screenshot showed plain-text Start now despite successful fun
 
 ### dev.25 exact evidence — 2027-01-02
 Quick browser #53273701211 success; 320/390 computed CTA styling and theme assertion pass, actual 390 light/dark Start now visually matches existing lavender CTA. Inspected real grouped active card, compound Today row, shared draw, reconstitution, source step and final review. Physical iPhone, VoiceOver and actual tap ergonomics pending.
+
+### dev.26 — Quick Protocol integration
+Quick creation must reuse normal compound card and dose-entry surfaces; no special Today card or mandatory record-only choice. Existing style and shared actions retained; physical dev.25 DS accepted but duplicate card/chooser blocked, source allocation spacing follow-up. Browser visual/functional and iPhone retest pending.

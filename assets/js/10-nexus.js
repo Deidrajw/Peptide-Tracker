@@ -1989,7 +1989,7 @@ function homeView() {
   html+=`<div id="nexus-today-schedule" class="nexus-today-section-label">Your schedule</div>`;
   html+=`<div class="nexus-today-view-nav">
     ${navBtn("today","Today")}
-    ${navBtn("active","Active",(started.length+nexusQuickTodayEntries("active").length)||"")}
+    ${navBtn("active","Active",(new Set([...started.map(([n])=>n),...nexusQuickTodayEntries("active").map(r=>r.compoundKey)]).size)||"")}
     ${navBtn("completed","Completed")}
     ${navBtn("all","All")}
     <button id="add-custom-compound" title="Add custom compound" style="min-width:44px;min-height:36px;padding:8px 10px;border-radius:9px;background:transparent;border:1px solid var(--border-sub);color:var(--t3);font-size:16px;flex-shrink:0">＋</button>

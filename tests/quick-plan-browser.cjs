@@ -47,6 +47,25 @@ async function removeShortcut(page){
  await page.waitForFunction(()=>!document.querySelector('[data-nx-quick="quick-protocol"]'));
  assert.deepEqual(await page.evaluate(()=>nxQuickIds()),['calc','changes','stash','history']);
 }
+async function recordOnlyViaPreferences(page,name){
+ assert.equal(await page.locator("[data-quick-choice]").count(),0,"No separate record-only chooser");
+ await page.locator(".nx-dose-more-options summary").click();
+ await page.locator("#nx-dose-use-setup").click();
+ await page.locator("#nx-use-family").selectOption("Oral");
+ const unit=await page.evaluate(n=>cfg(n).unit,name);
+ if(["mg","mcg","IU"].includes(unit))await page.locator("#nx-use-unit").selectOption(unit);
+ await page.locator('input[name="nx-use-mode"][value="untracked"]').check();
+ await page.locator("#nx-use-save").click();
+ await page.locator(".nx-dose-untracked-note").waitFor();
+ await page.locator('[data-admin-method="Oral"]').click();
+ if(await page.locator("#nx-dose-entered").count()){
+   await page.locator("#nx-dose-unit").selectOption(unit);
+   await page.locator("#nx-dose-entered").fill("1");
+ }else await page.locator("#dose").fill("1");
+ await page.locator("#nx-dose-review-open").click();
+ await page.locator("#save").click();
+ await page.locator("#save").waitFor({state:"detached"});
+}
 (async()=>{
  for(const [name,engine] of engines){
   const browser=await engine.launch(launchOptions);
@@ -183,22 +202,22 @@ async function removeShortcut(page){
     assert.equal(await page.evaluate(()=>state.quickPlans[0].status),"draft");
     await page.locator('.nx-quick-start-now[data-id="qp-ui-review"]').click();await page.locator("#ca-ok").click();
     await page.locator("#ca-cancel").click();await page.waitForFunction(()=>state.quickPlans[0].status==="active");
-    assert.equal(await page.locator('.nx-quick-lifecycle .nx-quick-log').count(),0);
+    assert.equal(await page.locator('.nx-quick-lifecycle .logdose').count(),0);
     await page.locator(".nx-quick-lifecycle").scrollIntoViewIfNeeded();await capture("active-card");
     await today(page);await page.locator('.hv-nav[data-view="today"]').click();
-    assert.equal(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-ui-review"]').count(),0);
+    assert.equal(await page.locator('.nx-compound-card[data-quick-plan="qp-ui-review"]').count(),0);
     await page.locator('.hv-nav[data-view="active"]').click();
-    assert.equal(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-ui-review"] .nx-today-compound-name').innerText(),lifecycle.compound);
-    await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-ui-review"]').scrollIntoViewIfNeeded();await capture("today-compound");
-    await page.locator('.nx-quick-schedule-row .nx-quick-log[data-id="qp-ui-review"]').click();
-    await page.locator('[data-quick-choice="untracked"]').click();
-    await page.locator("#nx-quick-record-method").selectOption("Oral");
-    await page.locator("#nx-quick-record-amount").fill("1");
-    await page.locator("#nx-quick-record-review").click();
-    assert.ok(await page.locator("#nx-quick-record-summary").isVisible());
-    await page.locator("#nx-quick-record-confirm").click();
+    assert.equal(await page.locator('.nx-compound-card[data-quick-plan="qp-ui-review"] .nx-today-compound-name').innerText(),lifecycle.compound);
+    await page.locator('.nx-compound-card[data-quick-plan="qp-ui-review"]').scrollIntoViewIfNeeded();await capture("today-compound");
+    await page.locator('.nx-compound-card[data-quick-plan="qp-ui-review"] .logdose').click();
+    await recordOnlyViaPreferences(page,lifecycle.compound);
     await page.waitForFunction(n=>(state[PEPTIDES[n]?"peptides":"customPeptides"][n]?.doses||[]).length===1,lifecycle.compound);
     assert.equal(await page.evaluate(()=>JSON.stringify(state.supplies)),lifecycle.stock);
+    for(const view of ["today","active","completed","all"]){
+      await today(page);await page.locator('.hv-nav[data-view="'+view+'"]').click();
+      assert.equal(await page.evaluate(n=>[...document.querySelectorAll(".nx-compound-card .nx-today-compound-name")].filter(e=>e.textContent.trim()===n).length,lifecycle.compound),1,"One compound card per view after logging");
+      assert.equal(await page.locator(".nx-quick-schedule-row").count(),0);
+    }
     await protocols(page);
     const lifecycleCard=page.locator(".nx-quick-lifecycle").filter({hasText:"Fictional lifecycle"});
     await lifecycleCard.locator("summary").click();
@@ -209,7 +228,7 @@ async function removeShortcut(page){
     await lifecycleCard.locator('.nx-quick-correction[data-mode="undo"]').click();
     await page.locator("#nx-qedit-confirm").click();
     await page.waitForFunction(n=>state[PEPTIDES[n]?"peptides":"customPeptides"][n].doses.length===0,lifecycle.compound);
-    await act("pause","paused");assert.equal(await lifecycleCard.locator(".nx-quick-log").count(),0);
+    await act("pause","paused");assert.equal(await lifecycleCard.locator(".logdose").count(),0);
     await act("resume","active");await act("end","ended");
     await page.locator(".nexus-protocol-archive > summary").click();
     await act("archive","archived");
@@ -229,7 +248,7 @@ async function removeShortcut(page){
         await nexusCommitQuickLifecycleChange({kind:"activate-draft",planId:draft.id,expectedRevision:1});
         doseModal(n,null,null,"vial");return n;
       });
-      await page.locator('[data-quick-choice="physical"]').click();
+      assert.equal(await page.locator("[data-quick-choice]").count(),0,"Single source opens standard logger directly");
       assert.equal(await page.locator(".nx-dose-source-exception .nx-dose-section-title").textContent(),"Vial source");
       await page.locator("#nx-dose-entered").fill("3");
       await page.locator("#nx-dose-unit").selectOption("mg");
@@ -300,7 +319,7 @@ async function removeShortcut(page){
       });
       await protocols(page);
       const card=id=>page.locator(".nx-quick-lifecycle").filter({hasText:id});
-      const choose=async(id,choice)=>{await today(page);await page.locator('.hv-nav[data-view="active"]').click();await page.locator('.nx-quick-log[data-id="'+id+'"]').click();await page.locator('[data-quick-choice="'+choice+'"]').click();};
+      const choose=async(id,choice)=>{await today(page);await page.locator('.hv-nav[data-view="active"]').click();await page.locator('.nx-compound-card[data-quick-plan="'+id+'"] .logdose').click();if(choice!=="blend-physical")await page.locator('[data-quick-choice="'+choice+'"]').click();};
       const route=async()=>{await page.locator("#nx-quick-record-method").selectOption("SubQ");await page.locator("#nx-quick-record-site").selectOption("Abdomen — mid-left");};
       const save=async()=>{await page.locator("#nx-quick-record-review").click();await page.locator("#nx-quick-record-summary").waitFor();await page.locator("#nx-quick-record-confirm").click();await page.locator("#nx-quick-record").waitFor({state:"detached"});};
       const correct=async(id,mode,change)=>{await protocols(page);await card(id).locator("summary").click();await card(id).locator('.nx-quick-correction[data-mode="'+mode+'"]').click();if(change)await change();await page.locator("#nx-qedit-confirm").click();await page.locator("#nx-quick-correction").waitFor({state:"detached"});};
@@ -391,14 +410,14 @@ async function removeShortcut(page){
     assert.match(await page.locator('.nx-quick-lifecycle').filter({hasText:'qp-reader-flex'}).innerText(),/1 recorded/);
     await today(page);
     await page.locator('.hv-nav[data-view="today"]').click();
-    assert.equal(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-reader-prn"]').count(),0);
-    assert.match(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-reader-fixed"]').innerText(),/Planned day · no time assigned/);
+    assert.equal(await page.locator('.nx-compound-card[data-quick-plan="qp-reader-prn"]').count(),0);
+    assert.match(await page.locator('.nx-compound-card[data-quick-plan="qp-reader-fixed"]').innerText(),/Planned day · no time assigned/);
     await page.locator('.hv-nav[data-view="active"]').click();
-    assert.match(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-reader-flex"]').innerText(),/1 \/ 2 recorded this week/);
-    assert.match(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-reader-prn"]').innerText(),/As needed · no schedule/);
+    assert.match(await page.locator('.nx-compound-card[data-quick-plan="qp-reader-flex"]').innerText(),/1 \/ 2 recorded this week/);
+    assert.match(await page.locator('.nx-compound-card[data-quick-plan="qp-reader-prn"]').innerText(),/As needed · no schedule/);
     await page.locator('.hv-nav[data-view="completed"]').click();
-    assert.equal(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-reader-prn"]').count(),0);
-    assert.equal(await page.locator('.nx-quick-schedule-row[data-quick-plan="qp-reader-flex"]').count(),1);
+    assert.equal(await page.locator('.nx-compound-card[data-quick-plan="qp-reader-prn"]').count(),0);
+    assert.equal(await page.locator('.nx-compound-card[data-quick-plan="qp-reader-flex"]').count(),1);
     await page.locator('nav[aria-label="Primary navigation"] button[data-tab="calendar"]').click();
     const dayCell=page.locator('.cal-day[data-date="'+sample.day+'"]');await dayCell.click();
     const panel=page.locator('#cal-day-detail');
@@ -579,10 +598,8 @@ async function runLive(engine,name){
    await page.waitForFunction(id=>state.quickPlans.find(p=>p.id===id).status==="active",first.id);
    await page.reload();await ready();
    assert.equal((await durable()).quickPlans.find(p=>p.id===first.id).status,"active");
-   await today(page);await page.locator('.hv-nav[data-view="active"]').click();await page.locator('.nx-quick-log[data-id="'+first.id+'"]').click();await page.locator('[data-quick-choice="untracked"]').click();
-   await page.locator("#nx-quick-record-method").selectOption("Oral");
-   await page.locator("#nx-quick-record-amount").fill("1");await page.locator("#nx-quick-record-review").click();await page.locator("#nx-quick-record-confirm").click();
-   await page.locator("#nx-quick-record").waitFor({state:"detached"});
+   await today(page);await page.locator('.hv-nav[data-view="active"]').click();await page.locator('.nx-compound-card[data-quick-plan="'+first.id+'"] .logdose').click();
+   await recordOnlyViaPreferences(page,first.compoundKey);
    await page.reload();await ready();
    const actual=(await durable()),history=(actual.peptides[first.compoundKey]||actual.customPeptides[first.compoundKey]).doses;
    assert.equal(history.length,1);assert.equal(history[0].quickPlanId,first.id);

@@ -1,4 +1,4 @@
-Quick Protocol shared dose entry and iPhone acceptance corrections
+Quick Protocol shared Log Dose entry and one compound card on Today
 - Create a lightweight Quick Protocol draft: Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.
 - Optional Quick Protocol shortcut: Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.
 - Quick Protocol design consistency: Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.
@@ -24,3 +24,4 @@ Quick Protocol shared dose entry and iPhone acceptance corrections
 - Use shared physical Log Dose and protocol actions: Retest changes: Start now, compound labels on Today, single disclosure, unified validation and vial review, explicit Quick Protocol source attribution and guarded sealed-form confirmation. Physical device and fresh CI qualification pending.
 - Keep the direct vial choice when multiple sources exist: Restores the approved question for multiple eligible or explicitly confirmable open vials; retains compact single-source wording. Allocation, ownership, review, Save and Undo remain unchanged.
 - Match the established Start now button: Apply the existing Full Protocol lavender primary button and focus treatment to Quick Protocol Start now without altering the lifecycle handler. Verify actual computed styling and screenshot theme in browser tests.
+- Use the normal Log Dose entry and compound card: Remove the separate record-only chooser; use ordinary dose tracking preferences and show a shared form picker only for eligible competing forms. Consolidate Quick Protocol schedule and history into one shared compound card per compound and filter. Preserve explicit ownership and source validation.
