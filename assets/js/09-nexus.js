@@ -424,7 +424,7 @@ function preparedListModal() {
     const pd = ready.find(p=>String(p.id)===b.dataset.id); if(!pd) return;
     closeModal();
     const comps = getSyringeComponents(pd);
-    if (comps.length>1) administerSyringeModal(pd);
+    if (comps.length>1||nexusQuickPreparedRequiresReview(pd)) administerSyringeModal(pd);
     else doseModal(comps[0].compoundName, null, null); // opens dose log; existing prepared-batch picker inside handles administering it
   });
   m.querySelectorAll(".prepared-del").forEach(b=>b.onclick=(e)=>{

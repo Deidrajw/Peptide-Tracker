@@ -52,6 +52,7 @@ function getMostRecentReschedule(data) {
 }
 
 function nextDueDate(data) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return null;
   // No recurring future due date after an explicit protocol completion.
   // Historical logs, skips and one-off recordings remain untouched.
   if(nexusCompletedProtocolForData(data)) return null;
@@ -140,6 +141,7 @@ function nextDueDate(data) {
   return candidates.sort()[0];
 }
 function scheduleLabel(data) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return "No legacy schedule";
   // A phased compound's top-level scheduleDays/scheduleWeekdays are just the protocol's
   // starting values — the schedule actually in force today is the CURRENT phase's. Placenta
   // (2 weeks twice daily, then 11 weeks weekly on Sundays) kept reading "Daily" long after
@@ -758,7 +760,7 @@ function finishVial(kit, vial, reason) {
 // points (the Stash button, and the mid-dose "vial's empty, open a new one" flow) call
 // this before activateVial; it's a no-op straight through to proceed() in the ordinary
 // case where nothing else is open.
-function confirmOpenIfOtherKitOpen(kit, proceed) {
+function confirmOpenIfOtherKitOpen(kit, proceed, onCancel) {
   const others = getEligibleSourceKits(kit.name).filter(x => x.kit.id !== kit.id);
   if (!others.length) { proceed(); return; }
   const otherLabel = `${others[0].kit.vialMg||"?"}mg`;
@@ -766,7 +768,7 @@ function confirmOpenIfOtherKitOpen(kit, proceed) {
   confirmAction(
     `You already have a ${esc(otherLabel)} vial open for ${esc(kit.name)} — open the ${esc(thisLabel)} one too?`,
     proceed,
-    { confirmLabel: "Open both", cancelLabel: "Cancel" }
+    { confirmLabel: "Open both", cancelLabel: "Cancel", onCancel }
   );
 }
 
@@ -2393,7 +2395,7 @@ async function nexusCommitPreparedNasalOperation(operation) {
   // The shared writer checks these exact expected bytes inside the Web Lock;
   // a stale tab can never be rebased onto another tab's updated inventory.
   const result=await globalThis.NexusPreparedDoseTransaction.executeExclusive(
-    writer,durable,operation,{enabled:true}
+    nexusOrdinaryWriter(writer),durable,operation,{enabled:true}
   );
   state={...result.next,...transient};
   _nexusLastSavedSnapshot=writer.expected();
@@ -2539,6 +2541,9 @@ function restDayOnCadence(data, day) {
   return (sch.scheduleDays || 1) === 1;
 }
 function doseDayFor(data, d) {
+  // The original attributed logical date is immutable; later rollover or a
+  // legacy cadence must never move a Quick Protocol record to another day.
+  if(typeof d?.quickPlanId==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.quickPlanLocalDate||""))return d.quickPlanLocalDate;
   const R = dayRolloverHours();
   if (!d || !d.date) return dayKey(d && d.date);
   const cal = calendarDayKey(d.date);
@@ -2773,7 +2778,7 @@ function showErrorBanner(msg) {
     const notice=document.createElement("div");
     notice.id="nx-validation-message";
     notice.setAttribute("role","alert");
-    notice.style.cssText="margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid #e6a34a;background:rgba(230,163,74,.12);color:var(--t1);font-size:13px;line-height:1.45";
+    notice.classList.add("nx-validation-inline");
     notice.textContent=String(msg);
     const footer=active.querySelector(".btn-primary")?.parentElement;
     if(footer)footer.insertBefore(notice,footer.firstChild);else active.appendChild(notice);

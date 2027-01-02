@@ -7,7 +7,7 @@ for(const file of files){
  if(file==='assets/js/01-nexus.js'){
    if(writes.length!==2)throw Error('Canonical storage gateway missing/duplicated: '+writes.length);
    if(!text.includes('await writer.eraseExclusive(state)')||
-      !text.includes('await writer.transaction(before,()=>({next:proposed}))')||
+      !text.includes('await writer.transaction(before,prior=>nexusPlanOrdinaryTransition(prior,proposed))')||
       /\bfunction\s+saveState\s*\(/.test(text)||
       /\b(?:saveLegacy|removeLegacy)\s*\(/.test(text))
      throw Error('Unlocked writer gateway detected or exclusive save/erase missing');
@@ -20,20 +20,36 @@ for(const file of ['assets/js/04-nexus.js','assets/js/10-nexus.js','assets/js/11
    throw Error('Prepared/source transactions bypass shared writer');
  if(file.includes('10-')&&(!text.includes('await writer.transaction(saved,')||!text.includes('saveButton.disabled=true')))
    throw Error('Formulation stock bypasses exclusive shared writer');
- if(file.includes('11-')&&(!text.includes('const originalRaw=writer.expected()')||
-      !text.includes('await writer.transaction(original,()=>({next}))')||
-      !text.includes('localStorage.setItem(recoveryKey,oldRaw)')||
-      text.includes('writer.saveLegacy(next)')))
-   throw Error('Manual restore must compare the exact durable snapshot under exclusive writer and preserve recovery copy');
- if(file.includes('12-')&&(!text.includes('await writer.transaction(state,()=>({next}))')||text.includes('writer.saveLegacy(next)')))
-   throw Error('Onboarding restoration must use exclusive validated writer');
+ if(file.includes('11-')&&(!text.includes('await nexusCommitReviewedRestore(incoming,"manual")')||text.includes('writer.saveLegacy(next)')))
+   throw Error('Manual restore must use the exclusive reviewed restoration gateway');
+ if(file.includes('12-')&&(!text.includes('await nexusCommitReviewedRestore(restoreCandidate,"onboarding")')||text.includes('writer.saveLegacy(next)')))
+   throw Error('Onboarding restoration must use exclusive reviewed restoration gateway');
 }
 // Fresh inventory-backed dose corrections and Undo must never fall back to a
 // direct synchronous stock refund or history-only edit.
 const doseRuntime=fs.readFileSync('assets/js/05-nexus.js','utf8');
 const doseCore=fs.readFileSync('assets/js/01-nexus.js','utf8');
-if(!doseCore.includes('function nexusPlanBackedDoseChange(snapshot,entry)')||
-   !doseCore.includes('await writer.transaction(state,prior=>nexusPlanBackedDoseChange(prior,entry))')||
+const restoreWriter=doseCore.slice(doseCore.indexOf('async function nexusCommitReviewedRestore('),doseCore.indexOf('/* Transitional exclusive CAS'));
+let restorePosition=-1;
+for(const expression of ['if(_demoActive)throw Error','const writer=nexusWriter(),originalRaw=writer.expected()','await writer.transaction(original,prior=>','nexusPlanReviewedRestore(prior,next,mode)','localStorage.setItem(recoveryKey,originalRaw)','localStorage.getItem(recoveryKey)!==originalRaw','state=result.next;_nexusLastSavedSnapshot=writer.expected()']){
+ restorePosition=restoreWriter.indexOf(expression,restorePosition+1);
+ if(restorePosition<0)throw Error('Restore must guard isolation, exact durable snapshot, recovery readback and commit acknowledgement: '+expression);
+}
+const correctionWriter=doseCore.slice(doseCore.indexOf('async function nexusCommitBackedDoseChange('),doseCore.indexOf('function enterDemoMode('));
+const orderedCorrection=[
+ 'const plan=prior=>intent!==null?nexusPlanQuickDoseCorrection(prior,entry,intent,true):nexusPlanBackedDoseChange(prior,entry)',
+ 'const expected=intent!==null?writer.expected():null',
+ 'if(intent!==null&&typeof expected!=="string")throw Error',
+ 'await writer.transaction(intent!==null?JSON.parse(expected):state,plan)',
+ 'state=result.next;_nexusLastSavedSnapshot=writer.expected();return result'
+];
+let position=-1;
+for(const expression of orderedCorrection){
+ position=correctionWriter.indexOf(expression,position+1);
+ if(position<0)throw Error('Backed correction must route and acknowledge an exclusive transaction: '+expression);
+}
+if(!doseCore.includes('function nexusPlanBackedDoseChange(snapshot,entry')||
+   !doseCore.includes('function nexusPlanQuickDoseCorrection(')||
    !doseCore.includes('Original exact source missing')||
    !doseCore.includes('Only the most recent dose can be corrected through this safety path')||
    !doseRuntime.includes('changed=await nexusCommitBackedDoseChange({')||
@@ -94,6 +110,13 @@ if(!physicalOutflow.includes('function planExclusiveMarkKitDone(snapshot,input)'
    !physicalOutflow.includes('kit.kitDoneHistory.push('))
   throw Error('Mark Kit Done must be exclusive and exact-vial attributed');
 
+if(!runtime.includes('nexusOrdinaryWriter(writer),durable,operation,{enabled:true}')||
+   !doseRuntime.includes('writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,tx))')||
+   !doseRuntime.includes('writer.transaction(state,snapshot=>nexusPlanOrdinaryCapsuleOperation(snapshot,reversal,true))')||
+   !doseRuntime.includes('nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.planDose(state,tx))')||
+   !doseRuntime.includes('nexusGuardOrdinaryResult(state,NexusPreparedDoseTransaction.reverseDose(state,undo))')||
+   !doseCore.includes('nexusPlanOrdinaryTransition(prior,result.next)'))
+ throw Error('Ordinary prepared and capsule paths must retain attribution protection before persistence');
 if(!runtime.includes('NexusPreparedDoseTransaction.executeExclusive(') ||
    runtime.includes('NexusPreparedDoseTransaction.planDose(snapshot,') ||
    runtime.includes('NexusPreparedDoseTransaction.reverseDose(snapshot,'))
@@ -120,3 +143,4 @@ for(const file of files){
  for(const m of bareErase){const preceding=active.slice(Math.max(0,m.index-18),m.index);if(!/await\s*$/.test(preceding))throw Error('Destructive erase not awaited: '+file);}
 }
 console.log('PASS: no unlocked app-state save/erase gateway; canonical exclusive adapters='+count);
+

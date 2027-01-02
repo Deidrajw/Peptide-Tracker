@@ -351,7 +351,25 @@ function wireBody() {
       nexusBulkProtocolAction("resume");
     },{confirmLabel:"Resume protocols",cancelLabel:"Cancel",tone:"success"});
   };
-  const np=$("#new-protocol"); if(np) np.onclick=()=>protocolBuilderModal();
+  const np=$("#new-protocol"); if(np) np.onclick=()=>nexusProtocolCreationChooser();
+  document.querySelectorAll(".nx-quick-prepared-undo").forEach(btn=>btn.onclick=()=>nexusQuickPreparedUndoReview(btn.dataset.session));
+  document.querySelectorAll(".nx-quick-correction").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.plan);if(p){const d=(state[PEPTIDES[p.compoundKey]?"peptides":"customPeptides"]?.[p.compoundKey]?.doses||[]).find(x=>String(x.id)===btn.dataset.dose);if(d)nexusQuickCorrectionModal(p,d,btn.dataset.mode);}});
+  document.querySelectorAll(".nx-quick-manage").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickManageMenu(p);});
+  document.querySelectorAll(".nx-quick-life-action").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickActionModal(p,btn.dataset.kind);});
+  document.querySelectorAll(".nx-quick-start-now").forEach(btn=>btn.onclick=()=>{
+    const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(!p)return;
+    const day=nexusQuickLogicalDay(),kind=p.status==="draft"?"start-draft-now":"start-planned";
+    const command={...nexusQuickIntent(p),kind};
+    try{nexusPlanQuickLifecycleChange(state,command);}catch(e){showErrorBanner(e.message);return;}
+    confirmAction("Start "+(p.name||p.compoundKey)+" today ("+day+")? Existing history will not change.",async()=>{
+      try{
+        const result=await nexusCommitQuickLifecycleChange(command);renderBody();
+        confirmAction("Protocol started today. Would you like to log a dose now?",()=>nexusQuickLogChooser(result.plan),{confirmLabel:"Log Dose",cancelLabel:"Not now",tone:"success"});
+      }catch(e){showErrorBanner(e.message);}
+    },{confirmLabel:"Start now",cancelLabel:"Cancel",tone:"success"});
+  });
+  document.querySelectorAll(".nx-quick-log").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickLogChooser(p);});
+  document.querySelectorAll(".nx-quick-edit").forEach(btn=>btn.onclick=()=>{const p=(state.quickPlans||[]).find(x=>x.id===btn.dataset.id);if(p)nexusQuickPlanWizard(p);});
   const esp=$("#empty-setup-protocol"); if(esp) esp.onclick=()=>{tab="protocols";render();window.scrollTo(0,0);};
   document.querySelectorAll(".proto-finish-setup").forEach(b=>b.onclick=()=>{const p=state.protocols?.find(x=>String(x.id)===String(b.dataset.id));if(p)protocolBuilderModal(p);});
   const canStartProtocolNow=p=>{
@@ -415,8 +433,8 @@ function wireBody() {
   document.querySelectorAll(".proto-log-first").forEach(b=>b.onclick=()=>{
     doseModal(b.dataset.name);
   });
-  document.querySelectorAll(".manage-proto-btn").forEach(b=>b.onclick=()=>manageProtocolMenu(b.dataset.id));
-  document.querySelectorAll(".nx-proto-view-overview").forEach(b=>b.onclick=()=>nexusProtocolDetails(b.dataset.id));
+  document.querySelectorAll(".manage-proto-btn:not(.nx-quick-manage)").forEach(b=>b.onclick=()=>manageProtocolMenu(b.dataset.id));
+  document.querySelectorAll("button.nx-proto-view-overview:not(.nx-quick-edit)").forEach(b=>b.onclick=()=>nexusProtocolDetails(b.dataset.id));
   document.querySelectorAll(".nx-journal-mode").forEach(b=>b.onclick=()=>{state._logsMode=b.dataset.mode;renderBody();});
   document.querySelectorAll(".nx-journal-filter").forEach(b=>b.onclick=()=>{state._logsFilter=b.dataset.type;renderBody();});
   const journalSearch=$("#nx-journal-search");
@@ -468,11 +486,15 @@ function wireBody() {
         const unit=cfg(name).unit;
         const label=slots.length>1?name+" · "+(index+1):name;
         const done=slot.status==="taken";
+        if(done&&slot.dose?.quickPlanId)return; // rendered by explicit Quick projection below
         const desc=done?("Recorded"+(slot.dose?.dose?" · "+slot.dose.dose+" "+unit:"")+(slot.dose?.site?" · "+slot.dose.site:""))
           :slot.status==="moved"?"Rescheduled":slot.status==="skipped"?"Skipped":slot.status==="overdue"?"Overdue · unresolved":"Scheduled"+(slot.time?" · "+slot.time:"");
         (done?grouped.completed:grouped.scheduled).push({label,desc,status:slot.status});
       });
     });
+    const quick=nexusQuickDisplayProjection(date);
+    grouped.completed.push(...nexusQuickHistoryRows(quick));
+    grouped.scheduled.push(...nexusQuickScheduleRows(quick));
     state.dailyLogs.filter(l=>dayKey(l.date)===date).forEach(l=>grouped.wellness.push({label:"Daily check-in",desc:"Mood: "+(l.mood||"Not specified")}));
     state.weightLogs.filter(l=>dayKey(l.date)===date).forEach(l=>grouped.wellness.push({label:"Weight",desc:l.weight+" "+(state.settings.weightUnit||"lbs")}));
     (state.measurementLogs||[]).filter(l=>dayKey(l.date)===date).forEach(l=>grouped.wellness.push({label:"Measurements",desc:[l.waist?"Waist: "+l.waist:"",l.hips?"Hips: "+l.hips:""].filter(Boolean).join(" · ")||"Recorded"}));
@@ -1501,39 +1523,20 @@ function showOnboarding() {
   const GOALS=[{id:"weight_loss",l:"📉 Weight Loss"},{id:"recovery",l:"🦴 Recovery"},{id:"longevity",l:"🧬 Longevity"},{id:"performance",l:"⚡ Performance"},{id:"hormonal",l:"🌸 Hormonal"},{id:"cognitive",l:"🧠 Cognitive"},{id:"skin_hair",l:"✨ Skin & Hair"},{id:"custom",l:"🔬 Custom"}];
   const STEPS=["Welcome","Goal","Stats","Done"];
   let restoreCandidate=null;
-  function countsForBackup(v){return {compounds:Object.keys(v.peptides||{}).length,checkins:(v.dailyLogs||[]).length,protocols:(v.protocols||[]).length,kits:(v.supplies||[]).length};}
+  function countsForBackup(v){return {compounds:Object.keys(v.peptides||{}).length,checkins:(v.dailyLogs||[]).length,protocols:(v.protocols||[]).length,quickDrafts:Array.isArray(v.quickPlans)?v.quickPlans.length:0,kits:(v.supplies||[]).length};}
   async function safeRestore(){
-    if(!restoreCandidate) return;
-    const active=loadState();
-    const hasRecords=!!(active&&((active.dailyLogs||[]).length||(active.supplies||[]).length||(active.protocols||[]).length||Object.keys(active.peptides||{}).length));
-    if(hasRecords){alert("Existing Nexus records were detected. Restore is blocked during onboarding. Export your current data and use Settings → Backup & Restore to review your options.");return;}
+    if(!restoreCandidate)return;
+    if(_demoActive){alert("Backup restore is disabled in DEMO.");return;}
     if(!window.confirm("Restore this selected backup? This replaces the empty setup on this browser. Continue only if you recognize the file."))return;
+    const button=document.getElementById("ob-confirm-restore");if(button)button.disabled=true;
     try{
-      const currentRaw=localStorage.getItem(STORE_KEY);
-      const backupKey=STORE_KEY+"-before-onboarding-import";
-      if(currentRaw!==null){localStorage.setItem(backupKey,currentRaw);if(localStorage.getItem(backupKey)!==currentRaw)throw Error("Backup verification failed");}
-      const next=migrate(restoreCandidate);
-      if(!next||!next.profile||!next.settings||!next.peptides)throw Error("Could not prepare backup");
-      next.profile.onboardingDone=true;
-      const before=state;
-      try{
-        if(_demoActive){
-          state=next; // isolated fictional onboarding restore
-        }else{
-          const writer=nexusWriter();
-          const result=await writer.transaction(state,()=>({next}));
-          _nexusLastSavedSnapshot=writer.expected();
-          state=next;
-        }
-      }catch(e){
-        state=before;
-        // Never blindly overwrite storage with a recovery copy after failure.
-        // Another tab may have updated the saved data; keep backup for review.
-        showSaveWarning();
-        throw e;
-      }
+      await nexusCommitReviewedRestore(restoreCandidate,"onboarding");
       closeModal();render();
-    }catch(e){alert("Restore was not completed. Existing saved records have not been replaced. "+e.message);}
+    }catch(e){
+      if(button)button.disabled=false;
+      if(nexusBackedDoseStorageError(e))showSaveWarning();
+      alert("Restore could not be verified. Review your existing records before retrying. "+e.message);
+    }
   }
   function buildNav(){return `<div style="display:flex;gap:8px;margin-top:12px">${step>0?`<button id="ob-back" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">← Back</button>`:`<button id="ob-skip" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);color:var(--t4);background:transparent;font-size:12px">Skip</button>`}${step<STEPS.length-1?`<button id="ob-next" style="flex:2;padding:11px;border-radius:10px;background:#A78BFA;color:#fff;font-weight:700">Next →</button>`:`<button id="ob-done" style="flex:1;padding:11px;border-radius:10px;background:#7DF9C0;color:#000;font-weight:700">Let's go →</button>`}</div>`;}
   function rebuild(){const b=document.getElementById("ob-body");if(b){b.innerHTML=buildOb();}const n=document.getElementById("ob-nav");if(n){n.innerHTML=buildNav();}wireOb();}
@@ -1550,6 +1553,7 @@ function showOnboarding() {
     m.querySelector("#ob-fresh")?.addEventListener("click",()=>{step=1;rebuild();});
     m.querySelector("#ob-restore")?.addEventListener("click",()=>m.querySelector("#ob-restore-file")?.click());
     m.querySelector("#ob-restore-file")?.addEventListener("change",async e=>{
+      if(_demoActive){e.target.value="";alert("Backup restore is disabled in DEMO.");return;}
       const file=e.target.files&&e.target.files[0];if(!file)return;
       try{
         if(file.size>12*1024*1024)throw Error("File exceeds 12 MB. Use the full backup flow for larger exports.");
@@ -1558,7 +1562,7 @@ function showOnboarding() {
         restoreCandidate=raw;
         const c=countsForBackup(raw);
         const box=m.querySelector("#ob-restore-preview");
-        box.innerHTML='<div class="nx-ob-privacy"><strong>Backup preview</strong><p>'+c.compounds+' compounds · '+c.checkins+' Check-Ins · '+c.protocols+' protocols · '+c.kits+' kits</p><button id="ob-confirm-restore" type="button" class="btn-primary" style="min-height:44px">Review and confirm restore</button></div>';
+        box.innerHTML='<div class="nx-ob-privacy"><strong>Backup preview</strong><p>'+c.compounds+' compounds · '+c.checkins+' Check-Ins · '+c.protocols+' protocols · '+c.quickDrafts+' Quick Protocol drafts · '+c.kits+' kits</p><button id="ob-confirm-restore" type="button" class="btn-primary" style="min-height:44px">Review and confirm restore</button></div>';
         box.querySelector("#ob-confirm-restore").onclick=safeRestore;
       }catch(err){restoreCandidate=null;m.querySelector("#ob-restore-preview").textContent=err.message;}
     });

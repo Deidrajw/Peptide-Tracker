@@ -1,4 +1,8 @@
-More reliable protocol pauses and resumes
-- Pause and resume with verified saves: Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.
-- Keep independently paused protocols paused: Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.
-- Preserve your history during protocol changes: Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.
+Quick Protocols, integrated with your existing dose and inventory workflows
+- Create Quick Protocols: Choose Quick Protocol from Create protocol or the optional Quick Access shortcut. Set a schedule or use as needed, save as a draft, then start when ready.
+- Manage Quick Protocols alongside Full Protocols: Start, pause, resume, end and archive in the existing status groups using the shared design and validation patterns.
+- One compound card with integrated history: See eligible compounds in the existing Today filters, Calendar and protocol history without a separate Quick Protocol card or duplicate entry.
+- Use the existing Log Dose workflow: Record through the shared form, with actual source selection and reviewed confirmation. Dose-only tracking remains an explicit ordinary preference.
+- Protect exact source attribution: Review single or multiple vial, combination, blend, capsule, prepared nasal and prepared syringe records with exact source checks and guarded inventory movement.
+- Preserve recorded history and Undo: Guard corrections against the original attributed record and exact stock checkpoints; grouped corrections preserve the original session.
+- Protect backups and existing schedules: Use reviewed restore and exclusive ownership checks to prevent conflicting schedule ownership or unverified history changes.

@@ -628,11 +628,16 @@ function defaultState() {
 // The rule now: a dose's ALLOCATION is the record of where it came from, and kitId must agree
 // with it (this also repairs existing mismatches on load). Only a true legacy dose — no kitId
 // AND no allocations — falls back to the earliest-kit guess.
-function reconcileDoseKitLinks(peptides, customPeptides, supplies) {
+function reconcileDoseKitLinks(peptides, customPeptides, supplies, quickComboSessions) {
+  const captured=new Set(Array.isArray(quickComboSessions)?quickComboSessions.filter(e=>e?.kind==="session").map(e=>e.id):[]);
   const all = { ...(peptides||{}), ...(customPeptides||{}) };
   Object.entries(all).forEach(([name, p]) => {
     const kits = (supplies||[]).filter(s=>s.name===name);
     (p.doses||[]).forEach(dd => {
+      // Explicit Quick history preserves its original exact source (including null).
+      // Legacy inference must never attach stock to an untracked Quick record.
+      if(Object.prototype.hasOwnProperty.call(dd,"quickPlanId")||Object.prototype.hasOwnProperty.call(dd,"quickPlanLocalDate")||
+         (dd.comboId!=null&&captured.has(String(dd.comboId))))return;
       const allocKits = (dd.allocations||[]).map(a=>a.kitId).filter(k=>k!=null);
       if (allocKits.length) {
         if (dd.kitId == null || !allocKits.includes(dd.kitId)) dd.kitId = allocKits[0];
@@ -669,6 +674,9 @@ function migrate(d) {
       const fromCustom = d.customPeptides[name];
       if (!fromCustom) return;
       const fromPeptides = d.peptides[name];
+      // A future history-only container must never win a guessed legacy
+      // schedule merge (or vice versa). Preserve both for explicit review.
+      if(fromPeptides.status==="log_only" || fromCustom.status==="log_only")return;
       const isBuiltinNow = !!PEPTIDES[name];
       const richer = (fromPeptides.doses||[]).length >= (fromCustom.doses||[]).length ? fromPeptides : fromCustom;
       const other = richer === fromPeptides ? fromCustom : fromPeptides;
@@ -687,7 +695,7 @@ function migrate(d) {
     // Additive shape migration: preserve every existing prepared/capsule/topical stock.
     formulationStocks: Array.isArray(d.formulationStocks) ? d.formulationStocks : [], equipmentItems: d.equipmentItems||[],
     comboPresets: d.comboPresets||[] };
-  reconcileDoseKitLinks(merged.peptides, merged.customPeptides, merged.supplies);
+  reconcileDoseKitLinks(merged.peptides, merged.customPeptides, merged.supplies, merged.nexusQuickComboSessions);
   // Migrate Supplies to the unit-tracked architecture (mirrors Compound Kits).
   // Old shape: one flat item per instance (status, volumeMl/mlRemaining OR quantity).
   // New shape: one line per type+brand, with a `units[]` array (sealed/active/empty)
@@ -1529,7 +1537,8 @@ function confirmAction(msg, cb, opts={}) {
       <button id="ca-ok" style="flex:1;padding:10px;border-radius:10px;background:${toneColor};color:${confirmText};font-weight:700">${esc(confirmLabel)}</button>
     </div>
   </div>`,toneColor);
-  m.querySelector("#ca-cancel").onclick=closeModal;
+  if(typeof opts.onCancel==="function"&&modalEl)modalEl._nexusOnUserDismiss=opts.onCancel;
+  m.querySelector("#ca-cancel").onclick=()=>{closeModal();if(typeof opts.onCancel==="function")opts.onCancel();};
   m.querySelector("#ca-ok").onclick=()=>{closeModal();cb();};
 }
 
@@ -1749,6 +1758,7 @@ function nexusCompletedProtocolForData(data) {
   return newest?.status==="completed"?newest:null;
 }
 function getEffectiveSchedule(data, dateStr) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return {scheduleWeekdays:null,scheduleDays:null,dosesPerDay:0,times:null,doseAmounts:null,phase:null,isRest:true,logOnly:true};
   const linked=nexusLinkedDateProtocol(data);
   // A protocol explicitly marked Complete cannot keep producing future dose
   // obligations just because the compound's standalone status remains active.
@@ -1873,6 +1883,7 @@ const timeToMinutes = t => { const [h,m]=(t||"00:00").split(":").map(Number); re
 // would generate a "regular" slot for literally any date, including days the compound
 // was never actually scheduled on (e.g. a Sunday for a Mon/Wed/Fri protocol).
 function isCadenceDay(data, dayStr) {
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return false;
   const target = dayKey(dayStr);
   const sched = getEffectiveSchedule(data, target);
   if (sched.scheduleWeekdays) {
@@ -1953,6 +1964,9 @@ function resumeProtocol(p) {
 // alongside a normal Monday morning+evening without either being silently dropped.
 function getDayOccurrences(data, dayStr) {
   const dk = dayKey(dayStr);
+  if(data?.status==="log_only" && data.quickProtocolLogOnly===true)return (data.doses||[]).filter(d=>doseDayFor(data,d)===dk).map((dose,index)=>({
+    index,time:timeKeyOf(dose.date)||"00:00",dateTime:dose.date,status:"taken",dose,skip:null,reschedule:null,doseAmount:null,adhoc:true
+  })).sort((a,b)=>cmpSlotTime(a.time,b.time));
   // Regular (non-rescheduled) slots only exist on days that are actually part of this
   // compound's own cadence — a rescheduled-in occurrence below can still add a slot to a
   // day that isn't otherwise scheduled (e.g. MOTS-c's Friday dose moved to Sunday).

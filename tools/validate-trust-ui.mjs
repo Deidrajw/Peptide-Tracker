@@ -11,7 +11,8 @@ const results=[];
 try{
   for(const width of [320,390]){
     for(const theme of ['light','dark']){
-      const page=await browser.newPage({viewport:{width,height:844}});
+      const demoPage=await browser.newPage({viewport:{width,height:844}});
+      const page=demoPage;
       const label=width+'px '+theme;
       await page.goto('file://'+demo);
       await page.waitForFunction(()=>typeof renderPrivacyDataDetail==='function' && typeof nxReconValidate==='function');
@@ -37,8 +38,33 @@ try{
       assert.equal(output.guardedBackup,true,label+' restore handler');
       assert.equal(output.mass,0.08,label+' mcg conversion');
       assert.equal(output.badIU,true,label+' reject IU');
-      // Settings Backup & Restore child acceptance: each width/theme uses the
-      // full standalone, in-memory-only fictional DEMO. No live writes/imports.
+      // DEMO must reject before opening preview or modifying its isolated storage.
+      const denied=await demoPage.evaluate(()=>{
+        const before={raw:localStorage.getItem(STORE_KEY),state:JSON.stringify(state),keys:Object.keys(localStorage).sort().join('|')};
+        const alerts=[],original=window.alert;window.alert=m=>alerts.push(String(m));
+        try{
+          const fake=JSON.parse(JSON.stringify(state));fake.profile.name='Fictional Must Not Import';
+          importData({target:{files:[new File([JSON.stringify(fake)],'fictional.json',{type:'application/json'})],value:''}});
+          return {alerts,preview:!!document.querySelector('#nx-restore-word'),
+            unchanged:JSON.stringify(before)===JSON.stringify({raw:localStorage.getItem(STORE_KEY),state:JSON.stringify(state),keys:Object.keys(localStorage).sort().join('|')})};
+        }finally{window.alert=original;}
+      });
+      assert.ok(denied.alerts.some(x=>/disabled in DEMO/.test(x))&&denied.unchanged&&!denied.preview,label+' DEMO import blocked');
+      // All real restore interaction checks run in a fresh Playwright loopback
+      // context with fictional fixtures committed through the real writer.
+      {
+      const page=await browser.newPage({viewport:{width,height:844}});
+      await page.goto('http://127.0.0.1:8777/',{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>typeof renderPrivacyDataDetail==='function'&&typeof nexusWriter==='function');
+      await page.evaluate(async theme=>{
+        if(_demoActive)throw Error('Loopback LIVE required');
+        const writer=nexusWriter(),raw=writer.expected(),before=raw===null?null:JSON.parse(raw);
+        const fixture=buildDemoState('weight_loss');fixture.profile.onboardingDone=true;
+        const result=await writer.transaction(before,()=>({next:fixture}));
+        state=result.next;_nexusLastSavedSnapshot=writer.expected();
+        document.querySelectorAll('.modal-bg').forEach(x=>x.remove());
+        document.documentElement.dataset.theme=theme;
+      },theme);
       await page.evaluate(()=>{
         state.profile.onboardingDone=true;
         tab='profile';state._profileTab='settings';state._settingsDetail='backup';
@@ -146,14 +172,7 @@ try{
       results.push({viewport:width,theme,backupKeyboardFocusNoWrite:'PASS'});
       if(width===390&&theme==='dark'){
         await page.evaluate(()=>{
-          // Synthetic state and browser-local data only: standalone DEMO replaces
-          // localStorage with a non-configurable in-memory map.
-          localStorage.setItem(STORE_KEY,JSON.stringify(state));
-          // Fixture installation bypasses Nexus's writer on purpose. Reset
-          // only the isolated test's expected snapshot to that known fixture;
-          // a real externally changed snapshot must still be rejected.
-          _nexusLastSavedSnapshot=localStorage.getItem(STORE_KEY);
-          _nexusSharedWriter=null;
+          // Fixture was already installed through the exclusive writer.
           const fake=JSON.parse(JSON.stringify(state));
           fake.profile.name='Fictional Restore QA';
           const file=new File([JSON.stringify(fake)],'fictional-backup.json',{type:'application/json'});
@@ -174,8 +193,14 @@ try{
         await page.locator('#nx-restore-word').fill('RESTORE');
         page.once('dialog',dialog=>dialog.accept());
         await page.locator('#nx-import-confirm').click();
+        await page.waitForFunction(()=>state.profile.name==='Fictional Restore QA');
         assert.equal(await page.evaluate(()=>state.profile.name),'Fictional Restore QA','confirmed restore');
         assert.equal(await page.evaluate(()=>[...Array(localStorage.length)].map((_,i)=>localStorage.key(i)).some(k=>k.includes('-before-manual-restore-'))),true,'pre-restore copy');
+      }
+      await page.close();
+      }
+      if(width===390&&theme==='dark'){
+        await demoPage.evaluate(()=>{state.profile.onboardingDone=true;closeModal();render();});
         // Route-specific sites stay granular; do not regress to three generic regions.
         const granularSites=await page.evaluate(()=>({
           subq:nexusAdminSites('SubQ'),im:nexusAdminSites('IM'),oral:nexusAdminSites('Oral')
@@ -355,4 +380,5 @@ try{
   }
 }finally{await browser.close();}
 fs.writeFileSync('dist/Nexus_'+version+'_TRUST_UI_QA.json',JSON.stringify(results,null,2)+'\n');
-console.log('PASS: Privacy, guarded restore and calculator controls across 320/390 × light/dark + isolated restore QA');
+console.log('PASS: Privacy, DEMO refusal, loopback LIVE guarded restore and calculator controls across 320/390 × light/dark');
+

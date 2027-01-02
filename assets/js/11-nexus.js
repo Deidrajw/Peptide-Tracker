@@ -529,6 +529,7 @@ function importAppleHealth(e) {
 
 
 function importData(e) {
+  if(_demoActive){e.target.value="";alert("Backup restore is disabled in DEMO.");return;}
   const file=e.target.files&&e.target.files[0];
   e.target.value="";
   if(!file)return;
@@ -550,7 +551,8 @@ function importData(e) {
       ["Check-ins",(incoming.dailyLogs||[]).length],
       ["Weight records",(incoming.weightLogs||[]).length],
       ["Supplement entries",(incoming.supplementLogs||[]).length],
-      ["Stash kits",Array.isArray(incoming.supplies)?incoming.supplies.length:0]
+      ["Stash kits",Array.isArray(incoming.supplies)?incoming.supplies.length:0],
+      ["Quick Protocol drafts",Array.isArray(incoming.quickPlans)?incoming.quickPlans.length:0]
     ];
     const summary=counts.map(([name,n])=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-sub)"><span>${esc(name)}</span><strong>${n}</strong></div>`).join("");
     openModal(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -571,39 +573,16 @@ function importData(e) {
     word.oninput=()=>{go.disabled=word.value.trim()!=="RESTORE";go.style.opacity=go.disabled?".5":"1";};
     go.onclick=async()=>{
       if(word.value.trim()!=="RESTORE")return;
-      const oldState=state,oldRaw=localStorage.getItem(STORE_KEY);
-      const recoveryKey=STORE_KEY+"-before-manual-restore-"+new Date().toISOString().replace(/[:.]/g,"-");
+      go.disabled=true;
       try{
-        if(oldRaw!==null)localStorage.setItem(recoveryKey,oldRaw);
-        const next=migrate(incoming),serialized=JSON.stringify(next);
-        if(!next||!serialized)throw Error("Invalid restored state");
-        // A restore is an explicit replacement but must still reject stale
-        // storage and share the guarded writer. Never overwrite another tab.
-        if(_demoActive){
-          // Fictional demo restores are in-memory only; never invoke the
-          // production storage coordinator against isolated demo fixtures.
-          state=next;
-        }else{
-          const writer=nexusWriter();
-          // The in-memory app state has been migrated/normalised and may
-          // serialize differently from the durable JSON. Compare against the
-          // exact writer-owned original snapshot, not migrated UI state.
-          // A concurrent tab change still rejects inside the exclusive lock.
-          const originalRaw=writer.expected();
-          const original=originalRaw===null?null:JSON.parse(originalRaw);
-          const result=await writer.transaction(original,()=>({next}));
-          _nexusLastSavedSnapshot=writer.expected();
-          state=result.next;
-          // A verified restore is also a verified durable write.
-          clearSaveWarningAfterVerifiedWrite();
-        }
+        const result=await nexusCommitReviewedRestore(incoming,"manual");
         closeModal();render();
-        alert(oldRaw!==null?"Backup restored. A local recovery copy of the previous records was saved.":"Backup restored. No previous saved browser records were available for a recovery copy.");
+        alert(result.hadRecovery?"Backup restored. A local recovery copy of the previous records was saved.":"Backup restored. No previous saved browser records were available for a recovery copy.");
       }catch(err){
-        state=oldState;
+        go.disabled=word.value.trim()!=="RESTORE";
         // Do not attempt a second blind write on failure: storage may have
         // advanced concurrently, or the previous write outcome may be unknown.
-        // The independent recovery backup above remains available to the user.
+        // A recovery copy, if created, remains available to the user.
         // A stale compare-and-swap or uncertain prior transaction is not proof
         // that this device cannot save. Preserve the real storage alert for
         // quota, access and readback failures only.
@@ -615,7 +594,7 @@ function importData(e) {
         // storage outcome succeeded or failed.
         const stale=/Saved data changed|prior write was uncertain|Writes blocked until reloaded/i.test(reason);
         const recoveryFailed=/QuotaExceeded|quota|storage is full/i.test(reason);
-        alert(stale?
+        alert(reason.startsWith("Quick Protocol restore blocked:")?reason:stale?
           "Restore blocked: saved browser data changed since this screen loaded, or a previous write is uncertain. Reload, inspect your existing records and backup before another attempt.":
           recoveryFailed?
           "Restore could not be verified because browser storage is full or unavailable. Preserve your JSON backup and check existing records before retrying.":
@@ -1424,8 +1403,10 @@ function protocolCalendarView() {
     const isToday=k===todayStr;
     const slots=(weekInstances||monthInstances)[k]||[];
     // A fixed status vocabulary scales regardless of the number of compounds.
-    const loggedCount = slots.filter(s=>s.status==="taken").length;
-    const upcomingCount = slots.filter(s=>["pending","due_now","due_later_today","upcoming","overdue"].includes(s.status)).length;
+    const quick=nexusQuickDisplayProjection(k);
+    const existingQuick=new Set(slots.filter(s=>s.status==="taken"&&s.dose?.quickPlanId).map(s=>JSON.stringify([s.pep,String(s.dose.id)])));
+    const loggedCount = slots.filter(s=>s.status==="taken").length+nexusQuickHistoryRows(quick).filter(r=>!existingQuick.has(JSON.stringify([r.label,JSON.parse(r.id)[2]]))).length;
+    const upcomingCount = slots.filter(s=>["pending","due_now","due_later_today","upcoming","overdue"].includes(s.status)).length+nexusQuickScheduleRows(quick).length;
     const pausedCount = slots.filter(s=>s.status==="paused").length;
     const mood=d.logs?.[0]?MOODS.find(m=>m.v===d.logs[0].mood):null;
     const wt=d.weight?.[0];
@@ -1813,7 +1794,7 @@ async function nexusBulkProtocolAction(direction, individualId=null) {
   };
   try{
     if(_demoActive){
-      state=mutate(state);
+      state=nexusPlanOrdinaryTransition(state,mutate(state)).next;
     }else{
       const writer=nexusWriter();
       const raw=writer.expected();
@@ -1834,7 +1815,7 @@ async function nexusBulkProtocolAction(direction, individualId=null) {
       }
       if(JSON.stringify(visible)!==JSON.stringify(durable))
         throw Error("Unsaved persistent changes are pending; reload before saving.");
-      const result=await writer.transaction(before,prior=>({next:mutate(prior)}));
+      const result=await writer.transaction(before,prior=>nexusPlanOrdinaryTransition(prior,mutate(prior)));
       // Preserve current UI navigation without writing it into durable records.
       const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
       state={...result.next,...transient};
@@ -1899,10 +1880,18 @@ function protocolsView() {
   };
   const matchesFilter=filterGroups[filter]||filterGroups.all;
   const visibleProtos=protos.filter(matchesFilter);
+  const quickProjection=nexusQuickDisplayProjection(localDate());
+  const quickStatus={draft:"draft",planned:"planned",active:"in_progress",paused:"paused",ended:"completed",archived:"archived"};
+  const quickPlans=Array.isArray(state.quickPlans)?state.quickPlans:[];
+  const quickVisible=quickProjection.error?[]:quickPlans.filter(p=>({
+    all:true,not_started:["draft","planned"].includes(p.status),in_progress:p.status==="active",
+    paused:p.status==="paused",completed:p.status==="ended",archived:p.status==="archived"
+  })[filter]);
+  const qs=(...statuses)=>quickVisible.filter(p=>statuses.includes(p.status));
   const filters=[["all","All"],["not_started","Not started"],["in_progress","In progress"],["paused","Paused"],["completed","Completed"],["archived","Archived"]];
   const bulkCanPause=protos.filter(p=>["active","in_progress"].includes(p.status)).length; // Matches protected Pause All transaction eligibility.
   const bulkCanResume=protos.filter(p=>p.status==="paused"&&p.nexusBulkPausedFrom&&p.pausedAt).length;
-  const bulkActions=(bulkCanPause||bulkCanResume)?`<div class="nx-protocol-bulk-actions" aria-label="Protocol schedule controls">${bulkCanPause?`<button type="button" id="nx-pause-all-protocols" class="nx-protocol-bulk-btn">Pause all protocols <span>${bulkCanPause}</span></button>`:""}${bulkCanResume?`<button type="button" id="nx-resume-all-protocols" class="nx-protocol-bulk-btn nx-protocol-bulk-resume">Resume all paused by this action <span>${bulkCanResume}</span></button>`:""}</div>`:"";
+  const bulkActions=(bulkCanPause||bulkCanResume)?`<div class="nx-protocol-bulk-actions" aria-label="Protocol schedule controls">${bulkCanPause?`<button type="button" id="nx-pause-all-protocols" class="nx-protocol-bulk-btn">Pause all ${quickPlans.length?"full ":""}protocols <span>${bulkCanPause}</span></button>`:""}${bulkCanResume?`<button type="button" id="nx-resume-all-protocols" class="nx-protocol-bulk-btn nx-protocol-bulk-resume">Resume all ${quickPlans.length?"full protocols ":""}paused by this action <span>${bulkCanResume}</span></button>`:""}</div>`:"";
   const filterBar='<div class="nx-protocol-filter-row" role="group" aria-label="Filter protocols by status" style="display:flex;gap:7px;overflow-x:auto;padding:3px 0 10px;scrollbar-width:none;max-width:100%">'+filters.map(([key,label])=>'<button type="button" class="nx-protocol-filter" data-status="'+key+'" aria-pressed="'+(filter===key)+'" style="min-height:44px;padding:8px 10px;white-space:nowrap;flex:0 0 auto;border-radius:999px;border:1px solid '+(filter===key?'#A78BFA':'var(--border)')+';background:'+(filter===key?'#A78BFA22':'var(--surface-2)')+';color:'+(filter===key?'#A78BFA':'var(--t3)')+';font-size:12px;font-weight:650">'+label+'</button>').join('')+'</div>';
   const live=visibleProtos.filter(p=>["active","in_progress","paused"].includes(p.status)&&!futurePending(p));
   const planned=visibleProtos.filter(p=>p.status==="planned"||futurePending(p));
@@ -1987,8 +1976,8 @@ function protocolsView() {
     </div>`;
   };
 
-  const section=(title,color,cards)=>cards.length?`<div class="nexus-protocol-section-label" style="color:${color}">${title} <span style="opacity:.7">${cards.length}</span></div>${cards.map(protoCard).join("")}`:"";
-  return `<h1 class="serif greet">Protocol</h1><button id="new-protocol" class="btn-primary nx-proto-create"><span aria-hidden="true">＋</span> Create protocol</button>${bulkActions}${filterBar}${!visibleProtos.length&&protos.length?`<div class="nx-protocol-empty-filter" role="status" style="padding:20px 10px;text-align:center;color:var(--t4);font-size:12px">No protocols match this status.<br><button type="button" id="nx-protocol-reset-filter" style="min-height:44px;margin-top:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">Show all protocols</button></div>`:""}${!live.length&&!planned.length&&!drafts.length&&!done.length&&!protos.length?`<div style="text-align:center;padding:24px;color:var(--t4);font-size:12px;line-height:1.6">No protocols yet.<br>Build one to connect your goal, inventory, and doses.</div>`:""}${section("LIVE","#7DF9C0",live)}${section("PLANNED","#8AB4FF",planned)}${section("DRAFTS","var(--t4)",drafts)}${done.length?`<details class="nexus-protocol-archive"><summary>Completed & archived (${done.length})</summary>${section("COMPLETED","var(--t5)",done)}</details>`:""}`;
+  const section=(title,color,cards,quick=[])=>cards.length+quick.length?`<div class="nexus-protocol-section-label" style="color:${color}">${title} <span style="opacity:.7">${cards.length+quick.length}</span></div>${cards.map(protoCard).join("")}${quick.map(p=>nexusQuickProtocolCard(p,quickProjection,STATUS_CFG[quickStatus[p.status]]||STATUS_CFG.draft)).join("")}`:"";
+  return `<h1 class="serif greet">Protocol</h1><button id="new-protocol" class="btn-primary nx-proto-create"><span aria-hidden="true">＋</span> Create protocol</button>${bulkActions}${filterBar}${quickProjection.error?'<p role="alert" class="hint">Quick Protocol records need review.</p>':""}${!visibleProtos.length&&!quickVisible.length&&(protos.length||quickPlans.length)?`<div class="nx-protocol-empty-filter" role="status" style="padding:20px 10px;text-align:center;color:var(--t4);font-size:12px">No protocols match this status.<br><button type="button" id="nx-protocol-reset-filter" style="min-height:44px;margin-top:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);color:var(--t2);background:var(--surface-2)">Show all protocols</button></div>`:""}${!live.length&&!planned.length&&!drafts.length&&!done.length&&!protos.length&&!(Array.isArray(state.quickPlans)&&state.quickPlans.length)?`<div style="text-align:center;padding:24px;color:var(--t4);font-size:12px;line-height:1.6">No protocols yet.<br>Build one to connect your goal, inventory, and doses.</div>`:""}${section("LIVE","#7DF9C0",live,qs("active","paused"))}${section("PLANNED","#8AB4FF",planned,qs("planned"))}${section("DRAFTS","var(--t4)",drafts,qs("draft"))}${done.length+qs("ended","archived").length?`<details class="nexus-protocol-archive"><summary>Completed & archived (${done.length+qs("ended","archived").length})</summary>${section("COMPLETED","var(--t5)",done,qs("ended","archived"))}</details>`:""}`;
 
 }
 
@@ -2367,6 +2356,812 @@ function shoppingModal(existing) {
     const idx=state.plans.shopping.findIndex(x=>x.id===s.id);idx>=0?state.plans.shopping[idx]=updated:state.plans.shopping.push(updated);
     if(!await nexusCommitCurrentState())return;closeModal();renderBody();
   };
+}
+
+// BEGIN GENERATED QUICK PLANS DOMAIN
+const NexusQuickPlans = (()=>{
+"use strict";
+const model=(()=>{
+// Pure candidate domain model. Not loaded by the application. No I/O, state mutation,
+// default dose, time, catch-up, reminder, inventory operation or schedule conversion.
+const TYPES = new Set(['fixed','flexible','as_needed']);
+const STATUSES = new Set(['draft','planned','active','paused','ended','archived']);
+const RESERVED = new Set(['planned','active','paused']);
+const DAY = 86400000;
+const text = v => typeof v === 'string' && v.trim().length > 0 && v === v.trim();
+function dayNumber(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error('Exact local calendar day required');
+  const date = new Date(value + 'T00:00:00.000Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== value) throw Error('Invalid calendar day');
+  return date.getTime()/DAY;
+}
+const dayKey = n => new Date(n*DAY).toISOString().slice(0,10);
+const weekday = n => new Date(n*DAY).getUTCDay();
+function validate(plan) {
+  if (!plan || !text(plan.id) || !text(plan.compoundKey) || !STATUSES.has(plan.status) || !TYPES.has(plan.type))
+    throw Error('Explicit plan identity, compound, status and schedule type required');
+  const first=dayNumber(plan.startDate), last=plan.endDate==null?Infinity:dayNumber(plan.endDate);
+  if(last<first) throw Error('End date must not precede start date');
+  if(plan.type==='fixed'){
+    if(!Array.isArray(plan.weekdays)||!plan.weekdays.length||
+       plan.weekdays.some(n=>!Number.isInteger(n)||n<0||n>6)||
+       new Set(plan.weekdays).size!==plan.weekdays.length||plan.weeklyTarget!=null)
+      throw Error('Choose distinct calendar weekdays only');
+  }else if(plan.type==='flexible'){
+    if(!Number.isSafeInteger(plan.weeklyTarget)||plan.weeklyTarget<1||plan.weekdays!=null)
+      throw Error('Choose a positive weekly tracking target; no fixed days');
+  }else if(plan.weekdays!=null||plan.weeklyTarget!=null) throw Error('As needed has no scheduled days or weekly target');
+  return {first,last};
+}
+function onCalendar(plan,date) {
+  const {first,last}=validate(plan), n=dayNumber(date);
+  // A calendar match is only a prospectively visible plan day; no assumed dose/time,
+  // due, missed, overdue or make-up event is generated. Pause history belongs to later integration.
+  return plan.status==='active' && plan.type==='fixed' && n>=first && n<=last && plan.weekdays.includes(weekday(n));
+}
+function windowFor(plan,asOf) {
+  const {first,last}=validate(plan), now=dayNumber(asOf);
+  // Sunday–Saturday matches Nexus Protocol calendar startOfWeek. UTC day arithmetic
+  // operates on already-resolved local dates, never timestamps, so DST is irrelevant.
+  const weekFirst=now-weekday(now), weekLast=weekFirst+6;
+  const lower=Math.max(first,weekFirst), upper=Math.min(last,weekLast,now);
+  return {weekStart:dayKey(weekFirst),weekEnd:dayKey(weekLast),
+    from:lower<=upper?dayKey(lower):null,through:lower<=upper?dayKey(upper):null};
+}
+function progress(plan,asOf,records) {
+  validate(plan);
+  const window=windowFor(plan,asOf);
+  if(!Array.isArray(records)) throw Error('Canonical recorded-log projection required');
+  // Adapter must use stable original log IDs (not allocations, vial actions, synthetic
+  // events or inferred compound matches). Same ID repeated identically counts once;
+  // contradictory duplicates fail closed, even when one refers to another plan.
+  const ids=new Map();
+  for(const r of records){
+    if(!r||!text(r.id)) throw Error('Stable original log ID required');
+    const projection=JSON.stringify([r.planId??null,r.compoundKey??null,r.date??null,r.state??null]);
+    if(ids.has(r.id)&&ids.get(r.id).projection!==projection) throw Error('Conflicting duplicate log identity');
+    ids.set(r.id,{projection,r});
+  }
+  let count=0;
+  for(const {r} of ids.values()){
+    if(r.planId!==plan.id)continue;
+    if(r.compoundKey!==plan.compoundKey) throw Error('Explicit plan attribution compound mismatch');
+    if(!['recorded','reversed'].includes(r.state)) throw Error('Unknown explicitly attributed log state');
+    dayNumber(r.date);
+    if(r.state==='recorded'&&window.from&&r.date>=window.from&&r.date<=window.through)count++;
+  }
+  return {type:plan.type,window,count,target:plan.type==='flexible'?plan.weeklyTarget:null};
+}
+// Only evaluate a fully enumerated ownership projection: active/planned/paused full
+// protocols, quick plans, and standalone legacy schedules. Unknown or missing data
+// blocks activation instead of assuming there is no current schedule. Draft/ended/
+// archived records do not reserve an owner. A paused owner remains reserved.
+function assertSingleOwner(plan,owners) {
+  validate(plan);
+  if(!Array.isArray(owners))throw Error('Complete ownership projection required');
+  const ids=new Set();
+  for(const owner of owners){
+    if(!owner||!text(owner.id)||!text(owner.compoundKey)||!STATUSES.has(owner.status)||
+       !['quick','full','legacy'].includes(owner.kind)) throw Error('Unknown schedule ownership');
+    const key=JSON.stringify([owner.kind,owner.id,owner.compoundKey]);
+    if(ids.has(key))throw Error('Duplicate ownership identity');
+    ids.add(key);
+    if(RESERVED.has(plan.status)&&RESERVED.has(owner.status)&&owner.compoundKey===plan.compoundKey&&
+       !(owner.kind==='quick'&&owner.id===plan.id))throw Error('Compound already has a reserved schedule owner');
+  }
+  return true;
+}
+return Object.freeze({validate,onCalendar,windowFor,progress,assertSingleOwner});
+
+})();
+const persistence=(()=>{
+// Candidate-only: uses real shared writer contract in tests. Not loaded in LIVE/DEMO.
+
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
+const text=v=>typeof v==='string'&&v.length>0&&v.trim()===v;
+const identity=v=>text(v)?v:Number.isSafeInteger(v)?String(v):null;
+const clone=v=>JSON.parse(JSON.stringify(v));
+const fullStatus=Object.freeze({draft:'draft',planned:'planned',active:'active',in_progress:'active',paused:'paused',completed:'ended',archived:'archived'});
+// Explicit history-only records are not legacy schedule owners. Reject ambiguous
+// shapes; an existing active/paused/archived record is never converted automatically.
+function isQuickLogOnly(data){
+  if(data?.status!=='log_only')return false;
+  if(data.quickProtocolLogOnly!==true||!Array.isArray(data.doses)||
+     Object.keys(data).some(k=>!['status','quickProtocolLogOnly','doses','unit','customColor'].includes(k)))
+    fail('Ambiguous Quick Protocol history-only container');
+  return true;
+}
+const legacyStatus=Object.freeze({active:'active',paused:'paused',archived:'archived'});
+function fail(message){throw Error(message);}
+function collections(snapshot){
+  if(!object(snapshot)||!object(snapshot.plans)||!object(snapshot.peptides)||!object(snapshot.customPeptides)||!Array.isArray(snapshot.protocols))fail('Complete Nexus state required');
+  // Existing migrate() reconstructs nested plans and drops unknown nested keys.
+  // Keep the additive collection at the top level of the SAME shared state key.
+  if(own(snapshot.plans,'quickPlans'))fail('Unexpected nested Quick Plans collection; review before saving');
+  const quick=own(snapshot,'quickPlans')?snapshot.quickPlans:[];
+  if(!Array.isArray(quick))fail('Quick Plan collection invalid');
+  return quick;
+}
+function compoundResolver(snapshot,catalog){
+  if(!Array.isArray(catalog))fail('Complete explicit compound catalogue required');
+  const exact=new Set(),folded=new Map();
+  for(const name of [...catalog,...Object.keys(snapshot.peptides),...Object.keys(snapshot.customPeptides)]){
+    if(!text(name))fail('Invalid compound identity');
+    const key=name.normalize('NFC').toLowerCase();
+    if(folded.has(key)&&folded.get(key)!==name)fail('Ambiguous compound spelling; review before saving');
+    exact.add(name);folded.set(key,name);
+  }
+  for(const name of Object.keys(snapshot.peptides))if(own(snapshot.customPeptides,name))fail('Compound exists in both storage buckets; reconcile before saving');
+  return name=>{if(!exact.has(name))fail('Unrecognized exact compound identity');return name;};
+}
+function projectOwners(snapshot,catalog){
+  const quick=collections(snapshot),resolve=compoundResolver(snapshot,catalog);
+  const result=[],ids=new Set();
+  for(const p of snapshot.protocols){
+    if(!object(p)||!identity(p.id)||!own(fullStatus,p.status)||!Array.isArray(p.compounds))fail('Unrecognized existing protocol');
+    const id=identity(p.id);if(ids.has(id))fail('Duplicate protocol identity');ids.add(id);
+    const compounds=new Set();
+    for(const c of p.compounds){
+      if(!object(c))fail('Invalid protocol compound');
+      const compoundKey=resolve(c.name);
+      if(compounds.has(compoundKey))fail('Duplicate compound inside protocol');compounds.add(compoundKey);
+      result.push({kind:'full',id,compoundKey,status:fullStatus[p.status]});
+    }
+  }
+  // Legacy compound schedule lacks reliable ownership for ordinary full protocols.
+  // Reserve it even when a full plan also names the compound; do not guess that it's safe to transfer.
+  for(const bucket of ['peptides','customPeptides']){
+    for(const [name,data] of Object.entries(snapshot[bucket])){
+      if(!object(data))fail('Invalid legacy compound record');
+      if(isQuickLogOnly(data)){resolve(name);continue;}
+      const status=own(data,'status')?data.status:'active'; // mirrors existing migration
+      if(!own(legacyStatus,status))fail('Unrecognized legacy compound status');
+      result.push({kind:'legacy',id:bucket+':'+name,compoundKey:resolve(name),status:legacyStatus[status]});
+    }
+  }
+  for(const plan of quick){
+    model.validate(plan);
+    resolve(plan.compoundKey);
+    if(ids.has(plan.id))fail('Duplicate plan identity');ids.add(plan.id);
+    if(!Number.isSafeInteger(plan.revision)||plan.revision<1)fail('Invalid plan revision');
+    result.push({kind:'quick',id:plan.id,compoundKey:plan.compoundKey,status:plan.status});
+  }
+  return result;
+}
+const FIELDS=new Set(['id','compoundKey','type','status','startDate','endDate','weekdays','weeklyTarget','name','notes']);
+function cleanDraft(draft){
+  if(!object(draft)||Object.keys(draft).some(k=>!FIELDS.has(k)))fail('Unexpected draft field');
+  if(!/^qp-[A-Za-z0-9_-]{1,100}$/.test(draft.id||'')||draft.status!=='draft')fail('Explicit draft identity required');
+  if(typeof draft.name!=='string'||draft.name.length>160||typeof draft.notes!=='string'||draft.notes.length>2000)fail('Invalid draft text');
+  model.validate(draft);
+  // No default compound, amount, frequency, time or clinical recommendations.
+  return clone(draft);
+}
+function planDraftChange(snapshot,operation,catalog){
+  if(!object(operation)||!['create-draft','edit-draft'].includes(operation.kind)||
+     Object.keys(operation).some(k=>!['kind','draft','expectedRevision'].includes(k)))fail('Unsupported draft operation');
+  const draft=cleanDraft(operation.draft),owners=projectOwners(snapshot,catalog);
+  const resolve=compoundResolver(snapshot,catalog);resolve(draft.compoundKey);
+  const quick=collections(snapshot);
+  const existing=quick.find(p=>p.id===draft.id);
+  let revision=1;
+  if(operation.kind==='create-draft'){
+    if(operation.expectedRevision!==undefined||existing||owners.some(o=>o.kind==='full'&&o.id===draft.id)||
+       snapshot.protocols.some(p=>identity(p.id)===draft.id))fail('Draft identity already exists or stale create');
+  }else{
+    if(!existing||existing.status!=='draft'||existing.revision!==operation.expectedRevision)fail('Draft changed; reopen before editing');
+    if(existing.compoundKey!==draft.compoundKey)fail('Compound identity cannot change on an existing draft');
+    if(!Number.isSafeInteger(existing.revision+1))fail('Draft revision limit reached');
+    revision=existing.revision+1;
+  }
+  // Unexpected historical links to a draft are anomalous; no modification or reattribution.
+  for(const bucket of ['peptides','customPeptides'])for(const data of Object.values(snapshot[bucket])){
+    if(data.doses!=null&&!Array.isArray(data.doses))fail('Dose history needs review');
+    if((data.doses||[]).some(log=>log&&log.quickPlanId===draft.id))fail('Draft already has attributed history; review required');
+  }
+  const next=clone(snapshot),list=collections(next);
+  const record={...draft,revision};
+  next.quickPlans=operation.kind==='create-draft'?[...list,record]:list.map(p=>p.id===record.id?record:p);
+  return {next,plan:clone(record)};
+}
+function previewActivation(snapshot,draftId,catalog){
+  const quick=collections(snapshot),owners=projectOwners(snapshot,catalog);
+  const plan=quick.find(p=>p.id===draftId);
+  if(!plan||plan.status!=='draft')fail('Only an existing draft can be reviewed');
+  const candidate={...plan,status:'active'};
+  model.assertSingleOwner(candidate,owners);
+  // Deliberately no activation mutation until schedule integration and reverse ownership
+  // guard in full/legacy paths are qualified.
+  return {eligible:true,planId:plan.id};
+}
+async function saveDraft(writer,snapshot,operation,catalog){
+  if(!writer||typeof writer.transaction!=='function')fail('Shared exclusive writer required');
+  // Capture the form before waiting; use unchanged current snapshot for CAS.
+  const command=clone(operation),names=clone(catalog),current=clone(snapshot);
+  return writer.transaction(current,prior=>planDraftChange(prior,command,names));
+}
+return Object.freeze({projectOwners,planDraftChange,previewActivation,saveDraft});
+
+})();
+const activation=(()=>{
+// Ownership and lifecycle contract. Activation is not exported through the browser
+// bundle or wired to UI; only the ownership checks support the staged log writer.
+
+
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
+const clone=v=>JSON.parse(JSON.stringify(v));
+const reserved=new Set(['planned','active','paused']);
+function fail(message){throw Error(message);}
+function quickList(snapshot){
+ if(!object(snapshot)||!object(snapshot.plans))fail('Complete Nexus state required');
+ if(own(snapshot.plans,'quickPlans'))fail('Unexpected nested Quick Protocol collection');
+ const list=own(snapshot,'quickPlans')?snapshot.quickPlans:[];
+ if(!Array.isArray(list))fail('Quick Protocol collection invalid');
+ const ids=new Set();
+ for(const plan of list){
+  model.validate(plan);
+  if(ids.has(plan.id)||!Number.isSafeInteger(plan.revision)||plan.revision<1)fail('Invalid Quick Protocol identity or revision');
+  ids.add(plan.id);
+ }
+ return list;
+}
+// Deliberately not a universal legacy uniqueness rule. Existing Full/Legacy
+// overlaps remain untouched; only a reserved Quick Protocol requires a
+// complete projection and exclusive ownership. Do not infer schedule transfer.
+function assertQuickOwnership(snapshot,catalog){
+ const plans=quickList(snapshot).filter(p=>reserved.has(p.status));
+ if(!plans.length)return true;
+ const owners=persistence.projectOwners(snapshot,catalog);
+ // projectOwners emits per-compound full records; also check empty drafts.
+ const fullIds=new Set(snapshot.protocols.map(p=>String(p.id)));
+ for(const plan of plans){
+  if(fullIds.has(plan.id))fail('Quick Protocol identity collides with Full Protocol');
+  model.assertSingleOwner(plan,owners);
+ }
+ return true;
+}
+// For an ordinary, non-Quick operation, the Quick collection must be unchanged
+// and the proposed result must not create an additional owner. Call inside the
+// same lock before any ordinary schedule write; scoped runtime callers use this contract.
+function assertOrdinaryTransition(prior,next,catalog){
+ quickList(prior);quickList(next);
+ if(own(prior,'quickPlans')!==own(next,'quickPlans')||
+    JSON.stringify(prior.quickPlans)!==JSON.stringify(next.quickPlans))
+  fail('Ordinary save cannot change Quick Protocol records');
+ return assertQuickOwnership(next,catalog);
+}
+function exactDay(value){
+ // Reuse canonical date validation via a deliberately inert validation probe.
+ model.validate({id:'date-check',compoundKey:'date-check',status:'draft',type:'as_needed',startDate:value});
+ return value;
+}
+function planActivation(snapshot,command,catalog){
+ if(!object(command)||!['activate-draft','start-draft-now'].includes(command.kind)||
+    Object.keys(command).some(k=>!['kind','planId','expectedRevision','asOf'].includes(k))||
+    typeof command.planId!=='string'||!command.planId||
+    !Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<1)
+  fail('Explicit draft activation and revision required');
+ const asOf=exactDay(command.asOf);
+ const current=quickList(snapshot).find(p=>p.id===command.planId);
+ if(!current||current.status!=='draft'||current.revision!==command.expectedRevision)
+  fail('Draft changed; reopen before activation');
+ // No retrospective obligations, silently adjusted dates, or expired activation.
+ // Future dates remain planned; promotion is a separate, not-yet-wired lifecycle step.
+ if(command.kind!=='start-draft-now'&&current.startDate<asOf)fail('Choose a start date on or after today before activation');
+ if(current.endDate!=null&&current.endDate<asOf)fail('Draft end date has passed');
+ persistence.previewActivation(snapshot,current.id,catalog);
+ // Reuse the existing strict draft shape/identity/revision/no historical link
+ // checks without any storage write; the returned draft is a copy.
+ const {revision,...draft}=current;
+ const result=persistence.planDraftChange(snapshot,{kind:'edit-draft',expectedRevision:revision,draft:command.kind==='start-draft-now'?{...draft,startDate:asOf}:draft},catalog);
+ const record={...result.plan,status:result.plan.startDate===asOf?'active':'planned'};
+ result.next.quickPlans=result.next.quickPlans.map(p=>p.id===record.id?record:p);
+ assertQuickOwnership(result.next,catalog);
+ return {next:result.next,plan:clone(record)};
+}
+async function saveActivation(writer,snapshot,command,catalog){
+ if(!writer||typeof writer.transaction!=='function')fail('Shared exclusive writer required');
+ const before=clone(snapshot),intent=clone(command),names=clone(catalog);
+ return writer.transaction(before,prior=>planActivation(prior,intent,names));
+}
+// Candidate lifecycle only: no automatic promotion, catch-up obligations,
+// retrospective log attribution, schedule transfer or UI exposure.
+function planLifecycle(snapshot,command,catalog){
+ if(!object(command)||Object.keys(command).some(k=>!['kind','planId','expectedRevision','asOf'].includes(k))||
+    !['start-planned','pause','resume','end','archive'].includes(command.kind)||
+    typeof command.planId!=='string'||!command.planId||!Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<1)
+  fail('Explicit lifecycle action and revision required');
+ const asOf=exactDay(command.asOf),current=quickList(snapshot).find(p=>p.id===command.planId);
+ if(!current||current.revision!==command.expectedRevision||!Number.isSafeInteger(current.revision+1))
+  fail('Plan changed; reopen before lifecycle action');
+ // Validate original ownership and identities even if the operation releases a reservation.
+ persistence.projectOwners(snapshot,catalog);assertQuickOwnership(snapshot,catalog);
+ if(snapshot.protocols.some(p=>String(p.id)===current.id))fail('Quick Protocol identity collides with Full Protocol');
+ const within=asOf>=current.startDate&&(current.endDate==null||asOf<=current.endDate);
+ const transition=(from,kind)=>({
+  'planned:start-planned':'active','active:pause':'paused','paused:resume':'active',
+  'planned:end':'ended','active:end':'ended','paused:end':'ended','ended:archive':'archived'
+ })[from+':'+kind];
+ const nextStatus=transition(current.status,command.kind);
+ if(!nextStatus)fail('Lifecycle action not available for current status');
+ if(['start-planned','pause','resume'].includes(command.kind)&&!within)fail('Lifecycle action outside chosen dates');
+ if(['active','paused'].includes(current.status)&&asOf<current.startDate)fail('Lifecycle action predates start');
+ const history=own(current,'lifecycleEvents')?current.lifecycleEvents:[];
+ if(!Array.isArray(history))fail('Lifecycle history needs review');
+ let last=null;
+ for(const event of history){
+  if(!object(event)||Object.keys(event).some(k=>!['kind','from','to','day','revision'].includes(k))||
+     transition(event.from,event.kind)!==event.to||!Number.isSafeInteger(event.revision)||event.revision<2||
+     exactDay(event.day)>asOf||(last&&(last.to!==event.from||last.day>event.day||last.revision+1!==event.revision)))
+   fail('Lifecycle history cannot be verified');
+  last=event;
+ }
+ if(last&&(last.to!==current.status||last.revision!==current.revision))fail('Lifecycle history differs from current plan');
+ // Record only the explicit state change, preserving original schedule dates,
+ // every dose and every inventory record. Pause intervals are not yet consumed
+ // by app schedule readers; do not expose activation until those are qualified.
+ const record={...clone(current),status:nextStatus,revision:current.revision+1,
+   lifecycleEvents:[...clone(history),{kind:command.kind,from:current.status,to:nextStatus,day:asOf,revision:current.revision+1}]};
+ const next=clone(snapshot);next.quickPlans=next.quickPlans.map(p=>p.id===record.id?record:p);
+ assertQuickOwnership(next,catalog);
+ return {next,plan:clone(record)};
+}
+async function saveLifecycle(writer,snapshot,command,catalog){
+ if(!writer||typeof writer.transaction!=='function')fail('Shared exclusive writer required');
+ const before=clone(snapshot),intent=clone(command),names=clone(catalog);
+ return writer.transaction(before,prior=>planLifecycle(prior,intent,names));
+}
+return Object.freeze({assertQuickOwnership,assertOrdinaryTransition,planActivation,saveActivation,planLifecycle,saveLifecycle});
+
+})();
+const tracking=(()=>{
+// Read/attribution contract. Bundled for explicit writer integration; activation remains disabled.
+
+const {projectOwners}=persistence;
+const {assertQuickOwnership,assertOrdinaryTransition}=activation;
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const copy=v=>JSON.parse(JSON.stringify(v));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const fail=m=>{throw Error(m)};
+const exactDay=d=>{model.validate({id:'day',compoundKey:'day',status:'draft',type:'as_needed',startDate:d});return d;};
+const identity=id=>typeof id==='string'&&id.trim()===id&&id.length?id:Number.isSafeInteger(id)?String(id):fail('Stable original dose identity required');
+function plans(snapshot,catalog){
+ projectOwners(snapshot,catalog);assertQuickOwnership(snapshot,catalog);
+ return snapshot.quickPlans||[];
+}
+function rows(snapshot){
+ const result=[];
+ for(const bucket of ['peptides','customPeptides'])for(const [compound,record] of Object.entries(snapshot[bucket])){
+  if(record.doses!=null&&!Array.isArray(record.doses))fail('Dose history needs review');
+  for(const dose of record.doses||[]){
+   if(!dose||typeof dose!=='object'||Array.isArray(dose))fail('Invalid original dose record');
+   result.push({bucket,compound,dose});
+  }
+ }
+ return result;
+}
+function key(row){return JSON.stringify([row.bucket,row.compound,identity(row.dose.id)]);}
+function attributed(snapshot,catalog){
+ const list=plans(snapshot,catalog),all=rows(snapshot),result=[];
+ const matches=new Map(),counts=new Map();
+ for(const row of all){
+  const d=row.dose;
+  if(d.id!=null){const id=key(row);counts.set(id,(counts.get(id)||0)+1);}
+  if(!own(d,'quickPlanId')&&!own(d,'quickPlanLocalDate'))continue;
+  const plan=list.find(p=>p.id===d.quickPlanId);
+  if(!plan||plan.status==='draft'||plan.compoundKey!==row.compound)fail('Invalid explicit Quick Protocol attribution');
+  const date=exactDay(d.quickPlanLocalDate);
+  if(date<plan.startDate||(plan.endDate!=null&&date>plan.endDate))fail('Attribution outside plan dates');
+  const id=key(row);matches.set(id,(matches.get(id)||0)+1);
+  result.push({id,planId:plan.id,compoundKey:row.compound,date,state:'recorded'});
+ }
+ // Reject duplicate original records (including an untagged duplicate of a tagged ID).
+ for(const id of matches.keys())if(counts.get(id)!==1)fail('Duplicate attributed original dose identity');
+ return result;
+}
+function projectDay(snapshot,{day,asOf},catalog){
+ exactDay(day);exactDay(asOf);
+ const list=plans(snapshot,catalog),records=attributed(snapshot,catalog);
+ // No retrospective reconstruction of expected tasks. Past rows are actual records only.
+ const fixed=day<asOf?[]:list.filter(p=>model.onCalendar(p,day)).map(p=>({planId:p.id,compoundKey:p.compoundKey,date:day}));
+ const tracking=list.filter(p=>['active','paused','planned'].includes(p.status)).map(p=>({
+  planId:p.id,compoundKey:p.compoundKey,status:p.status,type:p.type,
+  needsLifecycleReview:(p.status==='planned'&&p.startDate<=asOf)||(p.endDate!=null&&p.endDate<asOf),
+  progress:model.progress(p,asOf,records)
+ }));
+ return {fixed,tracking,history:records.filter(r=>r.date===day&&day<=asOf)};
+}
+// Trusted dose planner candidate only: annotates one newly appended original record,
+// never creates a log container, never relinks history, does not perform a write or
+// validate vial arithmetic. The caller must use the real locked writer and its
+// authoritative local-day resolver when eventually integrating this contract.
+function annotateNewDose(prior,next,command,catalog,resolveLocalDay){
+ if(!command||Object.keys(command).some(k=>!['planId','expectedRevision','bucket','compoundKey','doseId','localDate','asOf'].includes(k))||
+    !['peptides','customPeptides'].includes(command.bucket)||typeof resolveLocalDay!=='function')fail('Explicit dose attribution intent required');
+ const {planId,expectedRevision,bucket,compoundKey,doseId,localDate,asOf}=command;
+ exactDay(localDate);exactDay(asOf);
+ const current=plans(prior,catalog).find(p=>p.id===planId);
+ if(!current||current.status!=='active'||current.revision!==expectedRevision||current.compoundKey!==compoundKey)fail('Active matching plan revision required');
+ if(localDate<current.startDate||localDate>asOf||(current.endDate!=null&&localDate>current.endDate))fail('Dose date outside active date bounds');
+ assertOrdinaryTransition(prior,next,catalog);
+ const original=prior[bucket][compoundKey],candidate=next[bucket][compoundKey];
+ if(!original||!candidate)fail('Existing non-reserving log container required');
+ const before=rows(prior),after=rows(next),target=JSON.stringify([bucket,compoundKey,identity(doseId)]);
+ const found=after.filter(r=>key(r)===target);
+ if(before.some(r=>key(r)===target)||found.length!==1||after.length!==before.length+1)fail('Exactly one new original dose required');
+ if(!same(before.map(r=>[key(r),r.dose]),after.filter(r=>key(r)!==target).map(r=>[key(r),r.dose])))fail('Existing dose history changed');
+ const d=found[0].dose;
+ if(own(d,'quickPlanId')||own(d,'quickPlanLocalDate')||resolveLocalDay(d.date)!==localDate)fail('Original local day or attribution mismatch');
+ const result=copy(next);
+ const log=result[bucket][compoundKey].doses.find(r=>identity(r.id)===identity(doseId));
+ log.quickPlanId=planId;log.quickPlanLocalDate=localDate;
+ attributed(result,catalog);
+ return result;
+}
+// Explicit transaction adapter: stage an explicit non-scheduling container within
+// the same proposed transaction, then run the existing trusted dose planner.
+// No ordinary action or existing legacy record can be silently converted.
+function planQuickDose(prior,command,catalog,resolveLocalDay,planner){
+ if(typeof planner!=='function'||!command||!['peptides','customPeptides'].includes(command.bucket))fail('Trusted dose planner and explicit bucket required');
+ const plan=plans(prior,catalog).find(p=>p.id===command.planId);
+ if(!plan||plan.status!=='active'||plan.revision!==command.expectedRevision||plan.compoundKey!==command.compoundKey)fail('Active matching plan revision required');
+ const staged=copy(prior),bucket=staged[command.bucket],name=command.compoundKey;
+ if(!own(bucket,name)){
+  if(own(staged[command.bucket==='peptides'?'customPeptides':'peptides'],name))fail('Existing compound belongs to another bucket');
+  bucket[name]={status:'log_only',quickProtocolLogOnly:true,doses:[]};
+ }
+ const next=planner(copy(staged));
+ // A trusted planner may debit stock; it must not change the original container shape.
+ const before=staged[command.bucket][name],after=next?.[command.bucket]?.[name];
+ if(!after||!same(Object.fromEntries(Object.entries(before).filter(([k])=>k!=='doses')),Object.fromEntries(Object.entries(after).filter(([k])=>k!=='doses'))))fail('Log container metadata changed');
+ return annotateNewDose(staged,next,command,catalog,resolveLocalDay);
+}
+return Object.freeze({attributed,projectDay,annotateNewDose,planQuickDose});
+
+})();
+return Object.freeze({model,persistence,tracking,planActivation:activation.planActivation,planLifecycle:activation.planLifecycle,assertOrdinaryTransition:activation.assertOrdinaryTransition});
+})();
+// END GENERATED QUICK PLANS DOMAIN
+
+// Quick Protocol candidate. Existing full protocol builder remains untouched.
+function nexusQuickPlanCatalogue(){
+  return [...new Set([...Object.keys(PEPTIDES),...LIBRARY.map(x=>x.name),...Object.keys(state.peptides||{}),...Object.keys(state.customPeptides||{})])].sort((a,b)=>a.localeCompare(b));
+}
+// Read projection is independent of reviewed lifecycle and logging actions.
+// Corrupt ownership is visible as review-required, never guessed from names.
+function nexusQuickDisplayProjection(day){
+ if(!Array.isArray(state.quickPlans)||!state.quickPlans.some(p=>p?.status!=="draft"))return {fixed:[],tracking:[],history:[],error:false};
+ try{return {...nexusProjectQuickProtocolDay(state,day),error:false};}
+ catch(error){return {fixed:[],tracking:[],history:[],error:true};}
+}
+function nexusQuickPlanLabel(id){
+ const p=(Array.isArray(state.quickPlans)?state.quickPlans:[]).find(p=>p.id===id);
+ return p?.name||p?.compoundKey||"Quick Protocol";
+}
+function nexusQuickHistoryRows(projection){
+ return projection.history.map(r=>{
+   const [bucket,name,id]=JSON.parse(r.id);
+   const dose=(state[bucket]?.[name]?.doses||[]).find(d=>String(d.id)===id);
+   return {id:r.id,planId:r.planId,label:name,desc:"Quick Protocol · "+nexusQuickPlanLabel(r.planId)+(dose?.dose?" · "+dose.dose+" "+(cfg(name).unit||""):"")};
+ });
+}
+function nexusQuickScheduleRows(projection){
+ return projection.fixed.filter(p=>!projection.history.some(h=>h.planId===p.planId)).map(p=>({label:p.compoundKey,desc:"Quick Protocol · "+nexusQuickPlanLabel(p.planId)+" · Planned day"}));
+}
+// Quick Protocol actions use only explicit reviewed intent; no compound-name
+// matching is permitted to create a history link in an ordinary log transaction.
+function nexusQuickLogicalDay(){const n=Number(state.settings?.dayRolloverHour);return shiftedDayKey(new Date(),n>0&&n<=12?n:0);}
+function nexusQuickIntent(p){return {planId:p.id,expectedRevision:p.revision};}
+function nexusQuickActionChoices(p){
+ const day=nexusQuickLogicalDay(),within=day>=p.startDate&&(!p.endDate||day<=p.endDate);
+ return p.status==="draft"?[["activate-draft",p.startDate>day?"Schedule protocol":"Activate protocol"]]:
+ p.status==="planned"?[...(within?[["start-planned","Start protocol"]]:[]),["end","End protocol"]]:
+ p.status==="active"?[...(within?[["pause","Pause protocol"]]:[]),["end","End protocol"]]:
+ p.status==="paused"?[...(within?[["resume","Resume protocol"]]:[]),["end","End protocol"]]:p.status==="ended"?[["archive","Archive protocol"]]:[];
+}
+function nexusQuickManageMenu(p){
+ const m=openModal('<div class="nx-sprint2-action-head"><div class="nx-sprint2-action-heading"><span class="nx-sprint2-action-eyebrow">PROTOCOL ACTIONS</span><strong>Manage '+esc(p.name||p.compoundKey)+'</strong></div><button type="button" id="x" class="nx-sprint2-action-close" aria-label="Close protocol actions">✕</button></div>'+
+ nexusQuickActionChoices(p).map(([kind,label])=>'<button type="button" class="sheet-row nx-quick-life-action" data-id="'+esc(p.id)+'" data-kind="'+kind+'">'+label+'</button>').join(""),"#A78BFA");
+ m.querySelector("#x").onclick=closeModal;
+ m.querySelectorAll(".nx-quick-life-action").forEach(b=>b.onclick=()=>{closeModal();nexusQuickActionModal(p,b.dataset.kind);});
+}
+function nexusQuickActionModal(p,kind){
+ const labels={"activate-draft":p.startDate>nexusQuickLogicalDay()?"Schedule protocol":"Activate protocol","start-planned":"Start protocol",pause:"Pause protocol",resume:"Resume protocol",end:"End protocol",archive:"Archive protocol"};
+ const command={...nexusQuickIntent(p),kind};
+ try{nexusPlanQuickLifecycleChange(state,command);}catch(error){showErrorBanner(error.message);return;}
+ const label=labels[kind];if(!label)return;
+ const m=openModal('<section id="nx-quick-life-review"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">'+label+'</h2><div class="nx-dose-subtitle">'+esc(p.name||p.compoundKey)+'</div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><dl class="nx-shared-review-grid"><dt>Compound</dt><dd>'+esc(p.compoundKey)+'</dd><dt>Start</dt><dd>'+esc(p.startDate)+'</dd><dt>End</dt><dd>'+esc(p.endDate||"Not set")+'</dd><dt>Effective day</dt><dd>'+esc(nexusQuickLogicalDay())+'</dd></dl><p class="hint">Existing history and inventory remain unchanged. No past dates or doses are created.</p><p id="nx-quick-life-error" role="alert" hidden></p><div class="nx-unified-footer"><button type="button" id="nx-quick-life-confirm" class="btn-primary">'+label+'</button></div></section>',"#A78BFA");
+ m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");m.querySelector("#x").onclick=closeModal;
+ const b=m.querySelector("#nx-quick-life-confirm");b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await nexusCommitQuickLifecycleChange(command);closeModal();render();}catch(e){const x=m.querySelector("#nx-quick-life-error");x.textContent=e.message;x.hidden=false;b.disabled=false;}};
+}
+function nexusQuickGetVials(name){
+ const result=[];
+ for(const k of state.supplies||[])if(k.name===name&&k.activeKit){
+   for(const v of k.vials||[])if(["open","active"].includes(v.status)&&v.id!=null){
+     const route=v.intendedUse&&v.intendedUse!=="undecided"?v.intendedUse:k.preparationMethod||k.administrationMethod||k.route;
+     if(!["Injectable","Oral","Topical","Other"].includes(nexusPhysicalForm(route)))continue;
+     let balance=v.remainingMg;
+     if(k.isBlend){if((k.vials||[]).filter(x=>["open","active"].includes(x.status)).length!==1)continue;try{balance=getBlendOpenVialRemainingMg(JSON.parse(JSON.stringify(k)));}catch{continue;}}
+     if(Number.isFinite(balance)&&balance>0)result.push({kitId:k.id,vialId:v.id,kind:k.isBlend?"blend":"physical",route,balance,label:"Kit "+String(k.id)+" · Vial "+String(v.sequenceNumber??v.id)});
+   }
+ }
+ return result;
+}
+function nexusQuickComboPeers(p){
+ return (state.quickPlans||[]).filter(x=>x.status==="active"&&x.id!==p.id&&nexusQuickGetVials(x.compoundKey).some(v=>nexusPhysicalForm(v.route)==="Injectable")&&["mg","mcg"].includes(cfg(x.compoundKey).unit));
+}
+function nexusQuickLogChooser(p,occTime=null,formChoice=null){
+ if(p.status!=="active")return;
+ const name=p.compoundKey,intent=nexusQuickIntent(p),unit=cfg(name).unit,canMass=["mg","mcg"].includes(unit),vials=canMass?nexusQuickGetVials(name):[];
+ const containers=(state.formulationStocks||[]).filter(x=>x.compound===name&&x.status!=="finished");
+ const ready=(state.preparedDoses||[]).filter(x=>x.remainingCount>0&&getSyringeComponents(x).some(c=>c.compoundName===name));
+ const other=nexusQuickComboPeers(p);
+ // Honor the existing explicit tracking preference, never infer stock-free logging.
+ if(nexusUseSetupFor(name)?.trackingMode==="untracked")return doseModal(name,null,occTime,"legacy-route",intent);
+ const choices=[...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Injectable")?[["physical","Injectable vial · SubQ, IM or IV"]]:[]),
+ ...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Oral")?[["oral-physical","Oral vial · Log by amount"]]:[]),
+ ...(vials.some(v=>v.kind==="blend")?[["blend-physical","Blend vial"]]:[]),...(vials.some(v=>v.kind==="physical"&&["Topical","Other"].includes(nexusPhysicalForm(v.route)))?[["other-physical","Other vial"]]:[]),
+ ...(canMass&&containers.some(c=>c.containerType==="capsule-bottle"&&c.remainingCount>0)?[["capsule","Capsules · Log by count"]]:[]),
+ ...(canMass&&NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED&&containers.some(c=>c.containerType==="nasal-bottle"&&c.remainingMg>0&&c.remainingMl>0&&c.balanceStatus!=="unverified"&&c.mgPerSpray>0&&c.mlPerSpray>0)?[["nasal","Prepared nasal spray · Log sprays"]]:[]),
+ ...ready.map((x,i)=>["prepared-"+i,"Prepared syringe · "+getSyringeComponents(x).map(c=>c.compoundName).join(" + ")])];
+ const open=choice=>{
+   if(choice==="physical")return doseModal(name,null,occTime,"vial",intent);
+   if(choice==="oral-physical")return doseModal(name,null,occTime,"oral-vial",intent);
+   if(choice==="blend-physical"||choice==="other-physical")return nexusQuickRecordModal([p],true);
+   if(choice==="capsule")return nexusCapsuleDoseModal(name,occTime,intent);
+   if(choice==="nasal")return nexusNasalDoseModal(name,occTime,intent);
+   if(choice==="combo")return nexusQuickChooseCombo(p,other);
+   if(choice.startsWith("prepared-"))return nexusQuickPreparedReviewModal(ready[Number(choice.split("-")[1])]);
+ };
+ // No extra screen for a single actual form. With no verified usable form the
+ // common logger retains its stock guard and existing Dose preferences control.
+ if(!choices.length)return doseModal(name,null,occTime,formChoice||"legacy-route",intent);
+ if(choices.length===1)return open(choices[0][0]);
+ // Genuine competing physical forms use the ordinary form-selection treatment.
+ // Combination is a distinct reviewed session, never an alternative to stock.
+ if(other.length&&choices.some(x=>x[0]==="physical"))choices.push(["combo","Combination record"]);
+ const m=openModal('<div class="nx-dose-form"><div class="nx-dose-head nx-shared-sheet-header"><div><div class="nx-dose-kicker">PRODUCT FORM</div><h2 class="nx-dose-title">What did you use?</h2><div class="nx-dose-subtitle">'+esc(name)+'</div></div><button id="x" type="button" class="nx-dose-close" aria-label="Close">✕</button></div><p class="hint">Choose the physical form. Nexus will show only fields relevant to that source.</p>'+choices.map(([id,label])=>'<button type="button" class="btn-primary" style="width:100%;min-height:48px" data-quick-choice="'+id+'">'+esc(label)+'</button>').join("")+'</div>',"#A78BFA");
+ m.classList.add("nx-form-log-sheet","nx-form-choice-sheet","nx-shared-form-sheet");m.querySelector("#x").onclick=closeModal;
+ m.querySelectorAll("[data-quick-choice]").forEach(b=>b.onclick=()=>{closeModal();open(b.dataset.quickChoice);});
+}
+function nexusQuickChooseCombo(p,others){
+ const m=openModal('<section id="nx-quick-combo-select"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Combination record</h2><div class="nx-dose-subtitle">'+esc(p.name||p.compoundKey)+'</div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><p class="hint">Select the other protocols actually recorded in this session. This does not suggest combining products.</p>'+others.map((q,i)=>'<label class="nx-kit-type-choice nx-quick-radio"><input type="checkbox" value="'+i+'"><span><strong>'+esc(q.name||q.compoundKey)+'</strong></span></label>').join("")+'<div class="nx-unified-footer"><button id="nx-quick-combo-next" class="btn-primary" disabled>Continue</button></div></section>',"#A78BFA");
+ m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");m.querySelector("#x").onclick=closeModal;
+ const selected=()=>[...m.querySelectorAll("input:checked")].map(x=>others[Number(x.value)]),next=m.querySelector("#nx-quick-combo-next");
+ m.querySelectorAll("input").forEach(x=>x.onchange=()=>next.disabled=!selected().length);
+ next.onclick=()=>{const plans=[p,...selected()];if(plans.length<2)return;closeModal();nexusQuickRecordModal(plans,true);};
+}
+function nexusQuickRecordModal(plans,tracked){
+ const combo=plans.length>1,copy=v=>JSON.parse(JSON.stringify(v)),qplans=copy(plans),sources=plans.map(p=>tracked?nexusQuickGetVials(p.compoundKey):[]);
+ const options=methods=>'<option value="">Choose method</option>'+methods.map(x=>'<option value="'+x+'">'+esc(x)+'</option>').join("");
+ const m=openModal('<section id="nx-quick-record"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">'+(combo?"Review combination":"Log dose")+'</h2><div class="nx-dose-subtitle">'+esc(plans.map(p=>p.name||p.compoundKey).join(" + "))+'</div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div id="nx-quick-record-fields"><label class="field-label" for="nx-quick-record-date">DATE & TIME</label><input class="inp" type="datetime-local" id="nx-quick-record-date" value="'+esc(localDatetime())+'"><label class="field-label" for="nx-quick-record-method">METHOD</label><select id="nx-quick-record-method" class="inp">'+options(combo?["SubQ","IM"]:tracked?["SubQ","IM","Oral","Topical","Other"]:["SubQ","IM","IV","Oral","Nasal","Topical","Other"])+'</select><label class="field-label" for="nx-quick-record-site">SITE</label><select id="nx-quick-record-site" class="inp"><option value="">Not applicable</option></select>'+(combo?'<label class="field-label" for="nx-quick-group">RECORDED SESSION TYPE</label><select class="inp" id="nx-quick-group"><option value="">Choose recorded type</option><option value="separate_injection">Separate injections</option><option value="mixed_syringe">One mixed syringe</option></select>':'')+
+ plans.map((p,i)=>'<fieldset class="nx-quick-fieldset nx-quick-field"><legend class="field-label">'+esc(p.compoundKey)+'</legend>'+(tracked?'<p class="hint">Enter the amount actually drawn from each exact vial ('+esc(cfg(p.compoundKey).unit)+'). Leave unused sources blank.</p>'+sources[i].map((v,j)=>'<label class="field-label" for="nx-qsrc-'+i+'-'+j+'">'+esc(v.label)+' · '+esc(v.balance)+' mg available</label><input id="nx-qsrc-'+i+'-'+j+'" class="inp nx-qsrc" type="number" min="0" step="any" data-member="'+i+'" data-source="'+j+'" aria-label="'+esc(p.compoundKey+" "+v.label+" amount")+'">').join(""):'<label class="field-label" for="nx-quick-record-amount">RECORDED AMOUNT ('+esc(cfg(p.compoundKey).unit)+')</label><input id="nx-quick-record-amount" type="number" min="0" step="any" class="inp">')+'<label class="field-label" for="nx-qnotes-'+i+'">NOTES · OPTIONAL</label><textarea id="nx-qnotes-'+i+'" class="inp" rows="2"></textarea></fieldset>').join("")+'<button type="button" id="nx-quick-record-review" class="btn-primary">Review entry</button></div><div id="nx-quick-record-summary" hidden><div class="nx-shared-review-title">Confirm recorded details</div><dl class="nx-shared-review-grid" id="nx-quick-record-grid"></dl><p class="hint">No record or inventory changes until confirmation.</p><div class="nx-unified-footer"><button type="button" class="btn-ghost" id="nx-quick-record-back">Back</button><button type="button" class="btn-primary" id="nx-quick-record-confirm">Confirm & save</button></div></div><p id="nx-quick-record-error" role="alert" hidden></p></section>',"#A78BFA");
+ m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");const q=id=>m.querySelector(id),err=q("#nx-quick-record-error"),method=q("#nx-quick-record-method"),site=q("#nx-quick-record-site");
+ const setError=e=>{err.textContent=e.message||String(e);err.hidden=false;};
+ q("#x").onclick=closeModal;
+ method.onchange=()=>{site.innerHTML='<option value="">'+(nexusAdminSites(method.value).length?"Choose site":"Not applicable")+'</option>'+nexusAdminSites(method.value).map(x=>'<option value="'+esc(x)+'">'+esc(nexusAdminSiteLabel(x))+'</option>').join("");};
+ let reviewed=null;
+ q("#nx-quick-record-review").onclick=()=>{
+   try{
+     const date=q("#nx-quick-record-date").value,route=method.value,where=site.value,group=combo?q("#nx-quick-group").value:"separate_injection";
+     if(!Number.isFinite(Date.parse(date))||shiftedDayKey(date,Number(state.settings?.dayRolloverHour)||0)!==nexusQuickLogicalDay()||!route||(nexusAdminSites(route).length&&!nexusAdminSites(route).includes(where))||!group)throw Error("Review date, method, site and session type.");
+     const comboId="quick-"+uid(),entries=qplans.map((p,i)=>{
+       const name=p.compoundKey,nativeUnit=cfg(name).unit,divisor=nativeUnit==="mcg"?1000:1,chosen=[];
+       if(tracked)m.querySelectorAll('.nx-qsrc[data-member="'+i+'"]').forEach(input=>{if(input.value==="")return;const n=Number(input.value),s=sources[i][Number(input.dataset.source)];if(!Number.isFinite(n)||n<=0||!s||!nexusPhysicalVialCompatible(s.route,route)||n/divisor>s.balance+0.000001)throw Error("Review exact vial, entered amount and compatible method.");chosen.push({...s,mg:n/divisor});});
+       const expectedMassMg=tracked?chosen.reduce((a,b)=>a+b.mg,0):null,amount=tracked?expectedMassMg*divisor:Number(q("#nx-quick-record-amount").value);
+       if(!Number.isFinite(amount)||amount<=0||tracked&&!chosen.length)throw Error("Enter a positive recorded amount for every selected protocol.");
+       const kind=chosen.some(x=>x.kind==="blend")?"blend":"physical";
+       if(kind==="blend"&&(chosen.length!==1||!["SubQ","IM"].includes(route)))throw Error("A whole premix needs one exact source.");
+       const dose={id:uid(),date,dose:String(amount),method:route,site:where,notes:q("#nx-qnotes-"+i).value,symptoms:[],escalation:false,trackingMode:tracked?"backed":"untracked",...(combo||kind==="blend"?{comboId,comboAdministration:group}:{})};
+       return {kind,intent:nexusQuickIntent(p),entry:{name,builtin:!!PEPTIDES[name],dose,method:route,nativeUnit,expectedMassMg,steps:chosen.map(({kitId,vialId,mg})=>({kitId,vialId,mg})),},chosen};
+     });
+     reviewed={comboId,date,method:route,grouping:group,entries};
+     // Pure preflight for the same locked writer. No application mutation.
+     if(combo||entries[0].kind==="blend")nexusPlanQuickComboBatch(state,{...reviewed,kind:combo?"combo":"blend-session"});
+     else if(tracked){const e=entries[0];nexusPlanQuickAwareDose(state,e.entry.name,e.entry.builtin,e.entry.dose,false,e.intent,p=>nexusPlanQuickPhysicalDose(p,e.entry));}
+     q("#nx-quick-record-grid").innerHTML='<dt>Date & time</dt><dd>'+esc(date)+'</dd><dt>Method</dt><dd>'+esc(route+(where?" · "+where:""))+'</dd>'+entries.map(e=>'<dt>'+esc(e.entry.name)+'</dt><dd>'+esc(e.entry.dose.dose+' '+e.entry.nativeUnit)+(tracked?e.chosen.map(s=>'<div>'+esc(s.label)+' · '+esc(s.mg)+' mg</div>').join(""):'<div>Record only · stock unchanged</div>')+'</dd>').join("");
+     err.hidden=true;q("#nx-quick-record-fields").hidden=true;q("#nx-quick-record-summary").hidden=false;
+   }catch(e){setError(e);}
+ };
+ q("#nx-quick-record-back").onclick=()=>{reviewed=null;q("#nx-quick-record-fields").hidden=false;q("#nx-quick-record-summary").hidden=true;err.hidden=true;};
+ const button=q("#nx-quick-record-confirm");button.onclick=async()=>{
+   if(button.disabled||!reviewed)return;button.disabled=true;try{
+     const e=reviewed.entries[0];let r;
+     if(combo||e.kind==="blend")r=await nexusCommitQuickComboBatch({...reviewed,kind:combo?"combo":"blend-session"});
+     else if(tracked)r=await nexusCommitBackedPhysicalDose(e.entry,e.intent);
+     else r=await nexusCommitUntrackedDose(e.entry.name,e.entry.dose,false,e.intent);
+     if(!r)throw Error("No save confirmed. Check saved history and source.");
+     closeModal();render();
+   }catch(e){setError(e);button.disabled=false;}
+ };
+}
+
+// Render in the existing Your schedule filter, never as a separate floating section.
+function nexusQuickTodayEntries(view){
+ const projection=nexusQuickDisplayProjection(nexusQuickLogicalDay());
+ if(projection.error)return [];
+ const rows=[];
+ for(const t of projection.tracking){
+   const p=state.quickPlans.find(p=>p.id===t.planId),recorded=projection.history.filter(h=>h.planId===t.planId).length;
+   const due=projection.fixed.some(f=>f.planId===t.planId);
+   const active=p.status==="active"&&!t.needsLifecycleReview;
+   const visible=view==="today"?(active&&due)||recorded>0:view==="completed"?recorded>0:view==="active"?active:view==="all";
+   if(!visible)continue;
+   const sub=t.needsLifecycleReview?"Lifecycle review required":t.status==="planned"?"Planned · "+p.startDate:t.status==="paused"?"Paused":
+      t.type==="flexible"?t.progress.count+" / "+p.weeklyTarget+" recorded this week":t.type==="as_needed"?(recorded?recorded+" recorded today":"As needed · no schedule"):
+      recorded?recorded+" recorded today":due?"Planned day · no time assigned":"Fixed schedule";
+   const group=view==="today"||view==="completed"?(recorded?"completed":"due"):active?"active":p.status==="paused"?"paused":"notstarted";
+   const label=recorded?"Logged":active?(due?"Planned day":"Active"):p.status==="paused"?"Paused":"Planned";
+   const data=allPeptides()[p.compoundKey]||{doses:[]};
+   const html=renderCompoundCardCompact(p.compoundKey,data,view,false,{plan:p,sub,label,active,recorded,due});
+   rows.push({group,html,compoundKey:p.compoundKey});
+ }
+ const closed=new Map();
+ for(const h of nexusQuickHistoryRows(projection))if(!projection.tracking.some(t=>t.planId===h.planId)&&["today","completed"].includes(view)){
+   if(!closed.has(h.label)&&!rows.some(r=>r.compoundKey===h.label))closed.set(h.label,h);
+ }
+ for(const h of closed.values()){
+   const data=allPeptides()[h.label]||{doses:[]};
+   // A later ordinary schedule owns the card; its recorded history remains visible.
+   if(data.status!=="log_only"&&data.quickProtocolLogOnly!==true)continue;
+   const plan=state.quickPlans?.find(p=>p.id===h.planId);
+   rows.push({group:"completed",compoundKey:h.label,html:renderCompoundCardCompact(h.label,data,view,false,{plan,sub:"Recorded today",label:"Logged",active:false,recorded:1,due:false})});
+ }
+ return rows;
+}
+function nexusQuickCorrectionButtons(p,d){
+ if(p.status!=="active"||d.quickPlanLocalDate!==nexusQuickLogicalDay())return "";
+ if(d.preparedSessionId)return '<button type="button" class="btn-ghost nx-quick-prepared-undo" data-session="'+esc(d.preparedSessionId)+'">Undo syringe</button>';
+ const group=d.comboId!=null&&nexusIsProtectedQuickComboDose(state,d),edit=group||d.trackingMode==="untracked"||d.sourceKind==="formulation-container"||d.allocations?.length===1;
+ const button=(mode,label)=>'<button type="button" class="btn-ghost nx-quick-correction" data-plan="'+esc(p.id)+'" data-dose="'+esc(String(d.id))+'" data-mode="'+mode+'">'+label+'</button>';
+ return '<div class="nx-quick-actions">'+(edit?button("edit",group?"Edit session":"Edit"):"")+button("undo",group?"Undo session":"Undo")+'</div>';
+}
+function nexusQuickCorrectionModal(p,d,mode){
+ if(!d||!["edit","undo"].includes(mode))return;
+ const old=JSON.parse(JSON.stringify(d)),intent={...nexusQuickIntent(p),expectedDose:old},name=p.compoundKey,builtin=!!PEPTIDES[name],nativeUnit=cfg(name).unit;
+ const group=old.comboId!=null?nexusQuickComboLedger(state).find(e=>e.kind==="session"&&e.id===String(old.comboId)):null;
+ const container=old.sourceKind==="formulation-container"?(state.formulationStocks||[]).find(x=>String(x.id)===String(old.sourceContainerId)):null;
+ const formulation=container?.containerType==="capsule-bottle"?"capsule":container?.containerType==="nasal-bottle"?"nasal":null;
+ const transaction=formulation?container.transactions?.find(x=>String(x.doseId)===String(old.id)&&x.doseSnapshot):null;
+ const members=group?.members||[],isEdit=mode==="edit";
+ const capturedMembers=members.map(r=>({name:r.name,bucket:r.bucket,dose:r.dose,expectedRevision:r.dose.quickPlanId?state.quickPlans.find(x=>x.id===r.dose.quickPlanId)?.revision:null}));
+ const fields=isEdit?(group?members.map((r,i)=>'<fieldset class="nx-quick-fieldset"><legend class="field-label">'+esc(r.name)+'</legend>'+r.dose.allocations.map((a,j)=>'<label class="field-label" for="nx-qedit-'+i+'-'+j+'">Kit '+esc(String(a.kitId))+' · Vial '+esc(String(a.vialId))+' ('+esc(r.nativeUnit)+')</label><input class="inp" type="number" step="any" min="0" id="nx-qedit-'+i+'-'+j+'" value="'+esc(String(a.amount))+'">').join("")+'<label class="field-label" for="nx-qedit-note-'+i+'">Notes</label><textarea class="inp" id="nx-qedit-note-'+i+'">'+esc(r.dose.notes||"")+'</textarea></fieldset>').join(""):'<label class="field-label" for="nx-qedit-amount">'+(formulation==="capsule"?"Capsules":formulation==="nasal"?"Sprays":"Recorded amount ("+esc(nativeUnit)+")")+'</label><input class="inp" id="nx-qedit-amount" type="number" min="0" step="'+(formulation?"1":"any")+'" value="'+esc(String(formulation==="capsule"?old.capsuleCount??transaction?.count??"":formulation==="nasal"?old.sprayCount??transaction?.sprays??"":old.dose))+'"><label class="field-label" for="nx-qedit-notes">Notes</label><textarea class="inp" id="nx-qedit-notes">'+esc(old.notes||"")+'</textarea>'):"";
+ const m=openModal('<section id="nx-quick-correction"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">'+(isEdit?"Correct record":"Undo record")+'</h2><div class="nx-dose-subtitle">'+esc(group?members.map(x=>x.name).join(" + "):name)+'</div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div class="nx-unified-body"><p class="hint">'+(group?"The complete original session is corrected together.":formulation||old.trackingMode==="backed"?"Only the original verified source may be restored or corrected.":"No inventory movement.")+'</p><p class="hint">Original date: '+esc(old.date)+'</p>'+fields+'<p id="nx-qedit-error" role="alert" class="nx-quick-error" hidden></p></div><div class="nx-unified-footer"><button class="btn-primary" id="nx-qedit-confirm" type="button">'+(isEdit?"Confirm correction":"Confirm Undo")+'</button></div></section>',"#A78BFA");
+ m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");const q=x=>m.querySelector(x),b=q("#nx-qedit-confirm");q("#x").onclick=closeModal;
+ b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{
+   let result;
+   if(group){
+     const expectedMembers=capturedMembers;
+     const command={operation:mode,comboId:group.id,reversalId:"quick-reversal-"+uid(),expectedMembers};
+     if(isEdit){
+       const comboId="quick-"+uid();
+       command.replacement={comboId,date:group.date,method:group.method,grouping:group.grouping,kind:group.sessionKind,entries:members.map((r,i)=>{
+         const divisor=r.nativeUnit==="mcg"?1000:1,steps=r.dose.allocations.map((a,j)=>{const amount=Number(q("#nx-qedit-"+i+"-"+j).value);if(!Number.isFinite(amount)||amount<=0)throw Error("Enter a positive amount for every original source");return {kitId:a.kitId,vialId:a.vialId,mg:amount/divisor};});
+         const mass=steps.reduce((n,a)=>n+a.mg,0),dose={id:uid(),date:group.date,dose:String(mass*divisor),method:group.method,site:r.dose.site,notes:q("#nx-qedit-note-"+i).value,symptoms:r.dose.symptoms||[],escalation:!!r.dose.escalation,trackingMode:"backed",comboId,comboAdministration:group.grouping};
+         return {kind:r.kind,intent:r.dose.quickPlanId?{planId:r.dose.quickPlanId,expectedRevision:expectedMembers[i].expectedRevision}:null,entry:{name:r.name,builtin:r.bucket==="peptides",dose,method:group.method,nativeUnit:r.nativeUnit,expectedMassMg:mass,steps}};
+       })};
+     }
+     nexusPlanQuickComboCorrection(state,command);result=await nexusCommitQuickComboBatch(command);
+   }else if(old.sourceKind==="formulation-container"){
+     if(!formulation||!transaction)throw Error("Original container transaction unavailable");
+     const tx={sourceId:container.id,transactionId:transaction.id,reversalId:"quick-reversal-"+uid(),doseId:old.id,compound:name};
+     const command={type:isEdit?"edit":"reverse",tx};
+     if(isEdit){
+       const count=Number(q("#nx-qedit-amount").value);if(!Number.isSafeInteger(count)||count<=0)throw Error("Enter a positive whole count");
+       command.replacement={id:"quick-form-"+uid(),doseId:String(uid()),sourceId:container.id,compound:name,date:old.date,nativeUnit,notes:q("#nx-qedit-notes").value,...(formulation==="capsule"?{count}:{sprays:count,method:"Nasal",trackingMode:"backed",sourceKind:"formulation-container"})};
+     }
+     result=await nexusCommitQuickFormulationOperation(formulation,command,intent);
+   }else{
+     const patch=isEdit?{dose:q("#nx-qedit-amount").value,notes:q("#nx-qedit-notes").value}:{};
+     const entry={name,builtin,doseId:old.id,operation:mode,nativeUnit,patch};
+     result=old.trackingMode==="untracked"?await nexusCommitQuickUntrackedDoseChange(entry,intent):await nexusCommitBackedDoseChange(entry,intent);
+   }
+   if(!result)throw Error("No correction confirmed. Review the original record and source.");closeModal();render();
+ }catch(e){const error=q("#nx-qedit-error");error.hidden=false;error.textContent=e.message;b.disabled=false;}};
+}
+function nexusQuickProtocolCard(p,projection,sc){
+ const tracking=projection.tracking.find(t=>t.planId===p.id);
+ const schedule=p.type==="fixed"?(p.weekdays||[]).map(i=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]).join(", "):p.type==="flexible"?p.weeklyTarget+" per week":"As needed";
+ const records=[...Object.values(state.peptides||{}),...Object.values(state.customPeptides||{})].flatMap(r=>r.doses||[]).filter(d=>d.quickPlanId===p.id);
+ const labels={planned:"Planned",active:"In Progress",paused:"Paused",ended:"Completed",archived:"Archived"};
+ const history=(p.lifecycleEvents||[]).map(e=>'<div class="nx-cal-history-row"><div><strong>'+esc(labels[e.to]||e.to)+'</strong><span>'+esc(e.day)+'</span></div></div>').join("");
+ const doses=records.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(d=>'<div class="nx-cal-history-row"><div><strong>'+esc(d.quickPlanLocalDate)+'</strong><span>'+esc(d.dose+" "+(cfg(p.compoundKey).unit||"")+" · Recorded")+'</span></div>'+nexusQuickCorrectionButtons(p,d)+'</div>').join("");
+ const day=nexusQuickLogicalDay(),within=day>=p.startDate&&(!p.endDate||day<=p.endDate);
+ const more=nexusQuickActionChoices(p).length?'<button type="button" class="manage-proto-btn nx-quick-manage icon-btn" data-id="'+esc(p.id)+'" aria-label="Manage '+esc(p.name||p.compoundKey)+' protocol"><svg class="nx-unified-more-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>':"";
+ const chevron='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+ return '<article class="card nexus-protocol-card nx-protocol-2-card nx-quick-lifecycle" data-quick-plan="'+esc(p.id)+'"><div class="nexus-protocol-card-head"><div style="flex:1;min-width:0"><div class="nx-proto-title">'+esc(p.name||p.compoundKey)+'</div><div class="nx-card-status">'+statusBadge(sc.label,sc.color)+'</div></div>'+more+'</div><div class="nexus-protocol-summary">'+esc(p.compoundKey+" · "+schedule)+'</div>'+
+ (p.status==="draft"?'<button type="button" class="nx-proto-view-overview nx-quick-edit" data-id="'+esc(p.id)+'">Edit draft '+chevron+'</button>':'<details class="nx-quick-overview"><summary class="nx-proto-view-overview">View overview</summary><div class="nexus-protocol-muted">Started '+esc(p.startDate)+(p.endDate?" · Ends "+esc(p.endDate):"")+'</div><div class="nexus-protocol-muted">Protocol history · '+records.length+' recorded</div>'+history+doses+(!history&&!doses?'<p class="hint">No recorded history.</p>':'')+'</details>')+
+ (tracking?.needsLifecycleReview?'<p class="hint">Lifecycle review required.</p>':'')+
+ (p.status==="draft"&&(!p.endDate||day<=p.endDate)?'<button type="button" class="nx-proto-firstlog-action nx-quick-start-now" data-id="'+esc(p.id)+'" style="width:100%;min-height:48px;margin-top:10px">Start now</button><div class="nexus-protocol-muted" style="margin-top:6px">Sets today as the start date. Logging your first dose is optional.</div>':p.status==="planned"&&within?'<button type="button" class="nx-proto-firstlog-action nx-quick-start-now" data-id="'+esc(p.id)+'" style="width:100%;min-height:48px;margin-top:10px">Start now</button>':"")+'</article>';
+}
+// Reuse the shared form selection and product-sheet patterns; keep entry routes independent.
+function nexusProtocolCreationChooser(){
+  const option=(id,label,detail)=>`<button type="button" id="${id}" class="nx-kit-type-choice"><strong>${label}</strong><span>${detail}</span></button>`;
+  const m=openModal(`<section id="nx-protocol-create-menu"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Create a protocol</h2></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div class="nx-open-vial-form-options nx-quick-choices">${option("nx-quick-new","Quick Protocol","Simple single-compound tracking with a short setup.")}${option("nx-full-protocol-new","Full Protocol","Structured cycles, phases and multiple compounds.")}</div></section>`,"#A78BFA");
+  m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");
+  m.querySelector("#x").onclick=()=>closeModal();
+  m.querySelector("#nx-quick-new").onclick=()=>{closeModal();nexusQuickPlanWizard();};
+  m.querySelector("#nx-full-protocol-new").onclick=()=>{closeModal();protocolBuilderModal();};
+}
+function nexusQuickPlanWizard(existing){
+  const catalogue=nexusQuickPlanCatalogue();
+  if(existing&&existing.status!=="draft")return;
+  const editing=!!existing;
+  const draft=existing?JSON.parse(JSON.stringify(existing)):{id:"qp-"+(globalThis.crypto?.randomUUID?.()||String(uid())),compoundKey:"",type:"",status:"draft",startDate:localDate(),endDate:null,name:"",notes:""};
+  const revision=draft.revision;delete draft.revision;
+  let step=1,saving=false;
+  const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const typeLabel={fixed:"Fixed days",flexible:"Flexible weekly",as_needed:"As needed"};
+  const m=openModal(`<section id="nx-quick-wizard"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">${editing?"Edit Quick Protocol":"New Quick Protocol"}</h2><div id="nx-quick-step" class="nx-dose-subtitle" aria-live="polite"></div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div id="nx-quick-fields" class="nx-dose-form"></div><p id="nx-quick-error" class="nx-validation-inline" role="alert" hidden></p></section><div><button type="button" id="nx-quick-back" class="btn-ghost">Back</button><button type="button" id="nx-quick-next" class="btn-primary">Continue</button></div>`,"#A78BFA");
+  m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");
+  const field=m.querySelector("#nx-quick-fields"),err=m.querySelector("#nx-quick-error"),next=m.querySelector("#nx-quick-next");
+  function issue(message){err.hidden=!message;err.textContent=message||"";}
+  // Editing a schedule clears stale validation; Continue still runs the full guard.
+  for(const event of ["input","change"])field.addEventListener(event,()=>{if(step===1&&!saving&&!err.hidden)issue("");});
+  function draw(){
+    issue("");m.querySelector(".nx-unified-body")?.scrollTo(0,0);m.querySelector("#nx-quick-step").textContent=step+" of 2 · "+(step===1?"Schedule":"Review and save");
+    m.querySelector("#nx-quick-back").hidden=step===1;next.textContent=step===1?"Continue":"Save draft";
+    if(step===1){
+      field.innerHTML=`<div class="nx-quick-field"><label class="field-label" for="nx-quick-compound">Compound</label><select class="inp" id="nx-quick-compound" ${editing?"disabled":""}><option value="">Choose a compound</option>${catalogue.map(n=>`<option value="${esc(n)}" ${n===draft.compoundKey?"selected":""}>${esc(n)}</option>`).join("")}</select></div><fieldset class="nx-quick-fieldset"><legend class="field-label">Schedule type</legend><div class="nx-quick-options">${[["fixed","Fixed days","Choose specific weekdays."],["flexible","Flexible weekly","Track a weekly target without assigning days."],["as_needed","As needed","No scheduled or overdue tasks."]].map(([key,label,detail])=>`<label class="nx-kit-type-choice nx-quick-radio"><input type="radio" name="nx-quick-type" value="${key}" ${draft.type===key?"checked":""}/><span><strong>${label}</strong><span>${detail}</span></span></label>`).join("")}</div></fieldset><div id="nx-quick-cadence"></div>`;
+      field.querySelector("#nx-quick-compound").onchange=e=>{draft.compoundKey=e.target.value;};
+      const cadence=field.querySelector("#nx-quick-cadence");
+      function drawCadence(){
+        cadence.innerHTML=draft.type==="fixed"?`<fieldset class="nx-quick-fieldset nx-quick-field"><legend class="field-label">Weekdays</legend><div class="nx-quick-weekdays">${wd.map((day,i)=>`<label class="nx-kit-type-choice nx-quick-day"><input type="checkbox" data-day="${i}" ${draft.weekdays?.includes(i)?"checked":""}>${day}</label>`).join("")}</div></fieldset>`:draft.type==="flexible"?`<div class="nx-quick-field"><label class="field-label" for="nx-quick-target">Weekly tracking target</label><input class="inp" id="nx-quick-target" type="number" min="1" step="1" inputmode="numeric" value="${esc(draft.weeklyTarget??"")}" placeholder="Enter count"><p class="hint">Tracks your recorded count; no make-up instructions.</p></div>`:"";
+        cadence.querySelectorAll("[data-day]").forEach(el=>el.onchange=()=>{const set=new Set(draft.weekdays||[]);el.checked?set.add(+el.dataset.day):set.delete(+el.dataset.day);draft.weekdays=[...set].sort((a,b)=>a-b);});
+        const target=cadence.querySelector("#nx-quick-target");if(target)target.oninput=()=>{draft.weeklyTarget=target.value===""?undefined:Number(target.value);};
+      }
+      field.querySelectorAll('input[name="nx-quick-type"]').forEach(el=>el.onchange=()=>{if(draft.type!==el.value){draft.type=el.value;delete draft.weekdays;delete draft.weeklyTarget;if(draft.type==="fixed")draft.weekdays=[];drawCadence();}});
+      drawCadence();
+    }else{
+      const cadence=draft.type==="fixed"?(draft.weekdays||[]).map(i=>wd[i]).join(", "):draft.type==="flexible"?draft.weeklyTarget+" per week":"No scheduled days";
+      field.innerHTML=`<section class="nx-dose-section"><h3 class="nx-shared-review-title">Schedule summary</h3><dl class="nx-shared-review-grid"><dt>Compound</dt><dd>${esc(draft.compoundKey)}</dd><dt>Schedule</dt><dd>${esc(typeLabel[draft.type])}</dd><dt>Frequency</dt><dd>${esc(cadence)}</dd></dl></section><div class="nx-quick-field"><label class="field-label" for="nx-quick-name">Name (optional)</label><input class="inp" id="nx-quick-name" maxlength="160" value="${esc(draft.name)}" placeholder="${esc(draft.compoundKey)}"></div><div class="nx-quick-field"><label class="field-label" for="nx-quick-start">Start date</label><input class="inp" id="nx-quick-start" type="date" value="${esc(draft.startDate)}"></div><div class="nx-quick-field"><label class="field-label" for="nx-quick-end">End date (optional)</label><input class="inp" id="nx-quick-end" type="date" value="${esc(draft.endDate||"")}"></div><div class="nx-quick-field"><label class="field-label" for="nx-quick-notes">Notes (optional)</label><textarea class="inp" id="nx-quick-notes" maxlength="2000" rows="2">${esc(draft.notes)}</textarea></div><p class="nx-shared-review-footnote">Saved as a draft only. Existing schedules, logs and inventory remain unchanged.</p>`;
+      for(const [id,key] of [["name","name"],["start","startDate"],["end","endDate"],["notes","notes"]])field.querySelector("#nx-quick-"+id).oninput=e=>{draft[key]=key==="endDate"?(e.target.value||null):e.target.value;};
+    }
+  }
+  m.querySelector("#x").onclick=()=>{if(!saving)closeModal();};
+  m.querySelector("#nx-quick-back").onclick=()=>{if(!saving){step=1;draw();}};
+  next.onclick=async()=>{
+    if(saving)return;
+    try{
+      if(step===1){
+        if(!draft.compoundKey)throw Error("Choose a compound.");
+        if(!draft.type)throw Error("Choose a schedule type.");
+        if(draft.type==="fixed"&&!draft.weekdays?.length)throw Error("Choose at least one weekday.");
+        if(draft.type==="flexible"&&(!Number.isSafeInteger(draft.weeklyTarget)||draft.weeklyTarget<1))throw Error("Enter a whole-number weekly tracking target of at least 1.");
+      }
+      NexusQuickPlans.model.validate(draft);
+      if(step===1){step=2;draw();return;}
+      saving=true;next.disabled=true;next.textContent="Saving…";
+      const operation=editing?{kind:"edit-draft",expectedRevision:revision,draft}:{kind:"create-draft",draft};
+      // Existing shared verified-state snapshot is required for LIVE; DEMO uses
+      // the same scoped transform in isolated in-memory state, never live storage.
+      let result;
+      if(_demoActive){nexusDemoQuickVerifyCurrent();result=NexusQuickPlans.persistence.planDraftChange(state,operation,catalogue);}
+      else{
+        const writer=nexusWriter(),serialized=writer.expected();
+        if(typeof serialized!=="string")throw Error("Durable state unavailable; reload before saving.");
+        const durable=JSON.parse(serialized);
+        const persistent=value=>JSON.stringify(Object.fromEntries(Object.entries(value).filter(([key])=>!key.startsWith("_"))));
+        if(persistent(state)!==persistent(durable))throw Error("Unsaved persistent changes are pending; reload before saving.");
+        const transient=Object.fromEntries(Object.entries(state).filter(([key])=>key.startsWith("_")));
+        result=await NexusQuickPlans.persistence.saveDraft(writer,durable,operation,catalogue);
+        result.next={...result.next,...transient};
+        _nexusLastSavedSnapshot=writer.expected();
+        clearSaveWarningAfterVerifiedWrite();
+      }
+      if(_demoActive)nexusDemoQuickRemember(result.next);else state=result.next;
+      const showSavedDraft=tab==="home"&&modalEl?.querySelector(".modal")===m;
+      if(modalEl?.querySelector(".modal")===m)closeModal();
+      if(showSavedDraft){tab="protocols";render();window.scrollTo(0,0);}
+      else renderBody();
+    }catch(error){
+      if(saving&&!_demoActive)showSaveWarning();
+      if(modalEl?.querySelector(".modal")===m){saving=false;next.disabled=false;next.textContent=step===1?"Continue":"Save draft";issue(String(error?.message||"Draft could not be saved.").replace(/\bQuick Plans\b/g,"Quick Protocols").replace(/\bQuick Plan\b/g,"Quick Protocol"));}
+    }
+  };
+  draw();
 }
 
 function renderBody() {

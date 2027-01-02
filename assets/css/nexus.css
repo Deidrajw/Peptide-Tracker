@@ -2928,7 +2928,8 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 #proto-builder-wrap .pb-addphase { font: 600 13px 'DM Sans', system-ui, sans-serif; }
 
 /* Issue157: consistent, accessible feedback and optional phases; no nested switch. */
-#proto-builder-wrap .nx-pb-inline-error:not([hidden]) {
+#proto-builder-wrap .nx-pb-inline-error:not([hidden]),
+.nx-quick-protocol-sheet .nx-pb-inline-error:not([hidden]) {
   display: block;
   margin: 8px 0 12px;
   padding: 12px 14px;
@@ -3007,6 +3008,7 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 
 /* Planned/future protocol primary Start Now: match the accepted DS2 lavender CTA. */
 .nx2-page--protocols .proto-start-now,
+.nx2-page--protocols .nx-quick-start-now,
 .nx2-page--protocols .proto-finish-setup{
   display:block;width:100%;min-height:48px;padding:12px 18px;
   border:1px solid transparent;border-radius:12px;
@@ -3015,6 +3017,7 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
   text-align:center;cursor:pointer;
 }
 .nx2-page--protocols .proto-start-now:focus-visible,
+.nx2-page--protocols .nx-quick-start-now:focus-visible,
 .nx2-page--protocols .proto-finish-setup:focus-visible{
   outline:2px solid #A78BFA;outline-offset:3px;
 }
@@ -3097,3 +3100,53 @@ body .modal .nx-sym-picker .nx-search-clear-wrap > button.nx-search-clear {
 
 /* Guided vial amount explanations should wrap comfortably on narrow iPhones. */
 .nx2-dose-modal .nx-dose-source-exception .nx-allocation-help{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Quick Protocol: layout adaptations of existing DS2 choice, sheet, field and card
+   components. Scoped only; no new tokens or global style overrides. */
+.nx-quick-protocol-sheet .nx-quick-choices{grid-template-columns:1fr}
+.nx-quick-protocol-sheet .nx-quick-choices .nx-kit-type-choice{min-height:76px;padding:14px}
+.nx-quick-protocol-sheet .nx-quick-field{margin:0 0 14px;min-width:0}
+.nx-quick-protocol-sheet .nx-quick-fieldset{border:0;padding:0;margin:0;min-width:0}
+.nx-quick-protocol-sheet .nx-quick-field .inp{width:100%;min-width:0;box-sizing:border-box}
+.nx-quick-protocol-sheet .nx-quick-field .field-label{display:block}
+.nx-quick-protocol-sheet .nx-quick-options{display:grid;gap:8px;margin-bottom:14px}
+.nx-quick-protocol-sheet .nx-quick-radio{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:56px;width:100%;box-sizing:border-box}
+.nx-quick-protocol-sheet .nx-quick-radio input,.nx-quick-protocol-sheet .nx-quick-day input{flex:none;accent-color:var(--accent-purple,#A78BFA);margin:0}
+.nx-quick-protocol-sheet .nx-quick-radio>span{min-width:0;flex:1}
+.nx-quick-protocol-sheet .nx-quick-radio strong,.nx-quick-protocol-sheet .nx-quick-radio span span{display:block;overflow-wrap:anywhere}
+.nx-quick-protocol-sheet :is(.nx-quick-radio,.nx-quick-day):has(input:checked){border-color:var(--accent-purple,#A78BFA);background:var(--surface-3)}
+.nx-quick-protocol-sheet :is(.nx-quick-radio,.nx-quick-day):focus-within{outline:2px solid var(--accent-purple,#A78BFA);outline-offset:2px}
+.nx-quick-protocol-sheet .nx-quick-weekdays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.nx-quick-protocol-sheet .nx-quick-day{flex-direction:row;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:6px 3px;font-size:12px}
+.nx-quick-protocol-sheet .nx-unified-footer>button{min-height:48px}
+.nx-quick-protocol-sheet [hidden]{display:none!important}
+.nx-quick-protocol-sheet #nx-quick-error{overflow-wrap:anywhere}
+.nx-quick-lifecycle .nx-quick-edit{min-height:48px}
+.nx-quick-overview > summary{list-style:none}
+.nx-quick-overview > summary::-webkit-details-marker{display:none}
+.nx-quick-overview[open] > summary svg{transform:rotate(90deg)}
+.nx-quick-schedule-row{margin-bottom:9px}
+.nx-quick-schedule-row .nx-compound-primary{min-height:44px}
+
+.nx-quick-protocol-sheet #nx-quick-prepared-review .nx-quick-radio{margin-bottom:8px}
+.nx-quick-protocol-sheet #nx-quick-prepared-review .field-label{margin-top:14px}
+.nx-quick-lifecycle .nx-quick-prepared-undo{min-height:44px;flex:none}
+
+.nx-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.nx-quick-actions>button,.nx-quick-log{min-height:44px}
+.nx-quick-protocol-sheet :is(#nx-quick-record,#nx-quick-life-review,#nx-quick-combo-select) .field-label{margin-top:14px}
+.nx-quick-protocol-sheet #nx-quick-record-review{width:100%;min-height:48px}
+.nx-quick-protocol-sheet :is(#nx-quick-record-error,#nx-quick-life-error){color:var(--t1);overflow-wrap:anywhere}
+.nx-quick-protocol-sheet #nx-quick-combo-select .nx-quick-radio{margin:8px 0}
+.nx-quick-protocol-sheet #nx-quick-correction .field-label{margin-top:14px}
+.nx-quick-protocol-sheet #nx-quick-correction .nx-quick-fieldset{min-width:0}
+.nx-quick-protocol-sheet #nx-qedit-error{color:var(--t1);overflow-wrap:anywhere}
+.nx-quick-lifecycle .nx-cal-history-row{flex-wrap:wrap}
+.nx-quick-lifecycle .nx-cal-history-row .nx-quick-actions{margin:4px 0}
+
+.nx-quick-protocol-sheet .nx-unified-footer>button:not(.btn-primary){border:1px solid var(--border);color:var(--t2);background:var(--surface-2);border-radius:11px}
+
+/* Use the common modal validation treatment for wizard field feedback. */
+.nx-validation-inline:not([hidden]){margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid #e6a34a;background:rgba(230,163,74,.12);color:var(--t1);font-size:13px;line-height:1.45}
+.nx-allocation-card .alloc-draw{font:600 13px/1.3 'DM Sans',system-ui,sans-serif!important;min-height:44px;border:1px solid var(--border)!important;background:var(--surface-2)!important;color:var(--t1)!important}
+.nx-allocation-card .alloc-remove{min-width:44px;min-height:44px;border:1px solid var(--border)!important;border-radius:10px;background:var(--surface-2)!important;color:var(--t2)!important}

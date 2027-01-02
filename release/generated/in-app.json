@@ -1,39 +1,98 @@
 {
-  "version": "v0.9.27-beta.7.3",
+  "version": "v0.9.27-beta.8",
   "channel": "beta",
-  "publicationStatus": "published",
-  "publishedAt": "2026-12-30T19:27:21.651Z",
-  "title": "More reliable protocol pauses and resumes",
+  "publicationStatus": "pending",
+  "publishedAt": null,
+  "title": "Quick Protocols, integrated with your existing dose and inventory workflows",
   "changes": [
     {
-      "key": "verified-protocol-pause",
-      "title": "Pause and resume with verified saves",
-      "detail": "Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.",
-      "screen": "Protocols",
+      "key": "quick-protocol-setup",
+      "title": "Create Quick Protocols",
+      "detail": "Choose Quick Protocol from Create protocol or the optional Quick Access shortcut. Set a schedule or use as needed, save as a draft, then start when ready.",
+      "screen": "Protocol / Today",
+      "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-lifecycle",
+      "title": "Manage Quick Protocols alongside Full Protocols",
+      "detail": "Start, pause, resume, end and archive in the existing status groups using the shared design and validation patterns.",
+      "screen": "Protocol",
+      "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-today-calendar-history",
+      "title": "One compound card with integrated history",
+      "detail": "See eligible compounds in the existing Today filters, Calendar and protocol history without a separate Quick Protocol card or duplicate entry.",
+      "screen": "Today / Calendar / Protocol",
+      "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-shared-log-dose",
+      "title": "Use the existing Log Dose workflow",
+      "detail": "Record through the shared form, with actual source selection and reviewed confirmation. Dose-only tracking remains an explicit ordinary preference.",
+      "screen": "Log Dose",
+      "kind": "ux"
+    },
+    {
+      "key": "quick-protocol-source-accounting",
+      "title": "Protect exact source attribution",
+      "detail": "Review single or multiple vial, combination, blend, capsule, prepared nasal and prepared syringe records with exact source checks and guarded inventory movement.",
+      "screen": "Log Dose / Stash",
       "kind": "safety"
     },
     {
-      "key": "independent-pause-isolation",
-      "title": "Keep independently paused protocols paused",
-      "detail": "Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.",
-      "screen": "Protocols",
+      "key": "quick-protocol-correction",
+      "title": "Preserve recorded history and Undo",
+      "detail": "Guard corrections against the original attributed record and exact stock checkpoints; grouped corrections preserve the original session.",
+      "screen": "History / Stash",
       "kind": "safety"
     },
     {
-      "key": "pause-history-protection",
-      "title": "Preserve your history during protocol changes",
-      "detail": "Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.",
-      "screen": "Protocols / Today / Calendar",
+      "key": "quick-protocol-restore",
+      "title": "Protect backups and existing schedules",
+      "detail": "Use reviewed restore and exclusive ownership checks to prevent conflicting schedule ownership or unverified history changes.",
+      "screen": "Settings / Protocol",
       "kind": "safety"
     }
   ],
-  "dataImpact": "No storage key or schema migration, automatic correction, change to dosage calculations or inventory deductions. Explicit verified pause/resume actions update only eligible protocol lifecycle records and linked pause history. Fictional isolated DEMO does not write or sync live data.",
+  "dataImpact": "No storage key change or automatic migration, stock repair or historical rewrite. New Quick Protocols and explicit reviewed record changes use existing storage and exclusive writer protections.",
   "limitations": [
-    "Versioned candidate 5662cf56 passed 9/9 workflows, 8/8 dedicated pause browser scenarios, 24/24 comprehensive browser scripts, 80/80 synthetic math, 4/4 fictional loopback. User-reported physical iPhone 10/10 including VoiceOver at unchanged accepted functional source f3e2747a; no real records tested. Synthetic tests are not clinical certification.",
-    "PR178 app merge 29efb606 verified primary Cloudflare and secondary GitHub Pages 28/28 application source parity. Dedicated primary parity #52823370092 16/16; final generated publication metadata parity tracked separately.",
-    "PR184 Quick Plans remains separate."
+    "Corrections are limited to the current logical day and require active original ownership and exact source checkpoints. Multi-vial and prepared syringe records support grouped Undo rather than amount editing.",
+    "Prepared syringe records require one exact recorded syringe with every component explicitly attributed; no inferred batch allocation or partial member correction.",
+    "Restore accepts internally consistent closed source chains only; ambiguous or changed source history requires review.",
+    "Bulk Full Protocol pause/resume retains its existing scope. Multi-vial source row layout polish is a separate UX follow-up."
   ],
   "history": [
+    {
+      "version": "v0.9.27-beta.7.3",
+      "publishedAt": "2026-12-30T19:27:21.651Z",
+      "title": "More reliable protocol pauses and resumes",
+      "sourceCommit": "29efb6060b22772db627b916d2a0e0a231700424",
+      "verification": "Both hosts independently verified 28/28 against 4c1e0fce; application merge #52823370018 PASS; final metadata #52823801146 attempt 3 all source/browser jobs passed, independent exact-attempt strict collector 24/24 PASS; official artifact consolidation failed selecting older visual artifact. No official green claim.",
+      "changes": [
+        {
+          "key": "verified-protocol-pause",
+          "title": "Pause and resume with verified saves",
+          "detail": "Individual and bulk pause or resume actions now verify durable storage before confirming a change. Successfully verified saves clear stale storage warnings.",
+          "screen": "Protocols",
+          "kind": "safety"
+        },
+        {
+          "key": "independent-pause-isolation",
+          "title": "Keep independently paused protocols paused",
+          "detail": "Resume all only restores protocols paused by the bulk action; completed, planned and independently paused protocols remain unchanged.",
+          "screen": "Protocols",
+          "kind": "safety"
+        },
+        {
+          "key": "pause-history-protection",
+          "title": "Preserve your history during protocol changes",
+          "detail": "Stale or failed saves do not silently replace unrelated records. Existing pause history, dose logs and stock remain protected.",
+          "screen": "Protocols / Today / Calendar",
+          "kind": "safety"
+        }
+      ]
+    },
     {
       "version": "v0.9.27-beta.7.2",
       "publishedAt": "2026-12-30T05:51:06.331Z",

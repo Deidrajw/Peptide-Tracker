@@ -873,7 +873,7 @@ function logsView() {
     (compound.doses||[]).forEach(d=>{
       if(!d.date)return;
       const unit=cfg(name).unit||"";
-      put(d.date,"Dose",name,(d.dose?d.dose+" "+unit+" · ":"")+"Recorded dose","",
+      put(d.quickPlanId&&d.quickPlanLocalDate?d.quickPlanLocalDate:d.date,"Dose",name,(d.dose?d.dose+" "+unit+" · ":"")+(d.quickPlanId?"Quick Protocol · "+nexusQuickPlanLabel(d.quickPlanId):"Recorded dose"),"",
         '<p>'+esc([d.site?"Site: "+d.site:"",d.notes||""].filter(Boolean).join(" · ")||"View compound history for full dose details.")+'</p>');
     });
   });
