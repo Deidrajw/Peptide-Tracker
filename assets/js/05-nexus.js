@@ -1525,7 +1525,7 @@ function doseModal(name, existing, occTime, formChoice) {
     </details>
     </section>
     <section class="nx-dose-section nx-dose-source-exception" aria-label="Select physical vial sources" style="${isEdit||isUntracked?"display:none":""}">
-      <div class="nx-dose-section-title">Vial source</div>
+      <div class="nx-dose-section-title">${eligibleSources.length+unlabelledOpenSources.length>1?"Which vial did you use?":"Vial source"}</div>
       <p class="nx-dose-guidance">Confirm the vial used. Stock changes only when you save.</p>
       ${!isUntracked && !isEdit && eligibleSources.length>1 && selectedSource==="fresh" ? `<button type="button" id="toggle-multi" class="nx-multi-vial-toggle" aria-pressed="${multiMode}">${multiMode?"✓ Using multiple vials · choose amounts below":"+ Use more than one vial"}</button>` : ""}
       <div id="alloc-panel" style="margin-bottom:14px"></div>

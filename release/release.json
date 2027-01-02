@@ -1,5 +1,5 @@
 {
-  "version": "v0.9.27-beta.8-dev.23",
+  "version": "v0.9.27-beta.8-dev.24",
   "channel": "beta",
   "publication": {
     "status": "pending",
@@ -174,6 +174,13 @@
       "detail": "Retest changes: Start now, compound labels on Today, single disclosure, unified validation and vial review, explicit Quick Protocol source attribution and guarded sealed-form confirmation. Physical device and fresh CI qualification pending.",
       "screen": "Protocol / Today / Log Dose",
       "kind": "fix"
+    },
+    {
+      "key": "physical-source-choice-heading",
+      "title": "Keep the direct vial choice when multiple sources exist",
+      "detail": "Restores the approved question for multiple eligible or explicitly confirmable open vials; retains compact single-source wording. Allocation, ownership, review, Save and Undo remain unchanged.",
+      "screen": "Log Dose",
+      "kind": "fix"
     }
   ],
   "dataImpact": "Development candidate only; explicit reviewed writes using existing storage and exact source checkpoints. No production migration or real data changes.",
@@ -182,7 +189,7 @@
     "Prepared support only for one exact recorded syringe, every component explicitly attributed to one active plan. No inferred batch allocation, missing vial, partial member, or amount edit. Undo and re-log only after verified exact review.",
     "Fresh exact-source restore accepts internally consistent closed source chains only. Later unrelated source edits, ambiguous sequences or unverifiable provenance still require review.",
     "Never deploy this development checkpoint. Exact-head CI and final physical acceptance pending.",
-    "Physical dev.20 failed design consistency and multi-vial continuation. Dev.21 fresh browser and physical acceptance required. Bulk full-protocol actions retain their existing scope; short physical stock discrepancies require separate reviewed reconciliation."
+    "Physical dev.20 and dev.22 were rejected. Dev.24 exact-head CI, visual evidence review and physical acceptance remain pending. Bulk full-protocol actions retain their existing scope; stock discrepancies require separate reviewed reconciliation."
   ],
   "privacyChanged": false,
   "permissionsChanged": false

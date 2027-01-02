@@ -176,3 +176,6 @@ Retain prior passing dev.20 observations as historical evidence only; retest cor
 
 ### 2027-01-02 — Quick Protocol parity is mandatory, dev.22 physical feedback
 User specifies direct Start now, same Protocol card lifecycle/action hierarchy, one overview chevron, no Log dose CTA on Protocol cards, compound (not protocol title) on Today. Use shared normal dose entry and compact review, common validation and draw/reconstitution controls; exact vial identity stays in ledger and review without raw IDs. Start now explicitly anchors a draft to today while keeping chosen end date and all history. User explicitly has not authorized merge/deploy. No bypass of attribution or compatibility checks.
+
+### 2027-01-02 — Shared source picker wording
+A single available source needs compact confirmation; multiple eligible or explicitly confirmable open sources retain the existing direct question 'Which vial did you use?'. Do not hide the meaningful choice or weaken stock/attribution guards. No new product-design exception or deployment approval.

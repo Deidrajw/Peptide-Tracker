@@ -529,3 +529,6 @@ Accepted application source `b2e046312e5dcb4ab487ec1c3a20e62d1eaf580f`, version 
 
 ### 2027-01-02 — PR184 dev.22 iPhone DS2 exception, candidate dev.23
 Device feedback requires direct standard Start now, only one overview chevron and no redundant Protocol Log dose CTA. Today displays compound identity. Use shared validation, draw and reconstitution headers, standard physical logger and compact review; source IDs/amount integrity retained. Dev.23 coded, no device/visual acceptance claim pending exact CI. Full Protocol and existing protected screens remain unchanged except shared logging feedback/visual corrections.
+
+### 2027-01-02 — dev.24 shared source choice
+Keep direct question for actual multiple-vial choice, simpler confirmation for a single eligible source; do not introduce a separate Quick Protocol visual system. Dev.23 browser suite passed but inherited multiple-source question test failed in three workflows. Dev.24 adds targeted assertions and settled linked draw/reconstitution/review, active card and Today screenshots; fresh visual/device review pending.

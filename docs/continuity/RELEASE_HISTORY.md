@@ -169,3 +169,6 @@ Exact source `8bc5e5540f015a60539fbae03bf6a345a4516e45`: final CI 12/12 success;
 
 #### v0.9.27-beta.8-dev.23 — draft (2027-01-02)
 Supersedes dev.22 failed physical retest; explicit Start now, compound Today title, shared physical logging + attributed Save/Undo and guarded sealed-form selection, compact review and shared feedback. Local domain bundle/build and 67 writer tests, restore and nasal gate PASS. Automated browser qualification and physical retest pending. No production change or migration; no authorization to merge/deploy.
+
+#### v0.9.27-beta.8-dev.24 — draft (2027-01-02)
+Dev.23 exact `33de0131` 9/12 CI; same missing direct multiple-vial question across three workflows, no official comprehensive release artifact. Dev.24 corrects only conditional source heading, expands screenshot/test evidence, regenerates release metadata. Local build and runtime 67/67, restore/nasal checks pass. Fresh CI and physical acceptance pending; no production writes, migration, merge or deploy.
