@@ -2778,7 +2778,7 @@ function showErrorBanner(msg) {
     const notice=document.createElement("div");
     notice.id="nx-validation-message";
     notice.setAttribute("role","alert");
-    notice.style.cssText="margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid #e6a34a;background:rgba(230,163,74,.12);color:var(--t1);font-size:13px;line-height:1.45";
+    notice.classList.add("nx-validation-inline");
     notice.textContent=String(msg);
     const footer=active.querySelector(".btn-primary")?.parentElement;
     if(footer)footer.insertBefore(notice,footer.firstChild);else active.appendChild(notice);

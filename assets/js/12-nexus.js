@@ -356,6 +356,18 @@ function wireBody() {
   document.querySelectorAll(".nx-quick-correction").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.plan);if(p){const d=(state[PEPTIDES[p.compoundKey]?"peptides":"customPeptides"]?.[p.compoundKey]?.doses||[]).find(x=>String(x.id)===btn.dataset.dose);if(d)nexusQuickCorrectionModal(p,d,btn.dataset.mode);}});
   document.querySelectorAll(".nx-quick-manage").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickManageMenu(p);});
   document.querySelectorAll(".nx-quick-life-action").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickActionModal(p,btn.dataset.kind);});
+  document.querySelectorAll(".nx-quick-start-now").forEach(btn=>btn.onclick=()=>{
+    const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(!p)return;
+    const day=nexusQuickLogicalDay(),kind=p.status==="draft"?"start-draft-now":"start-planned";
+    const command={...nexusQuickIntent(p),kind};
+    try{nexusPlanQuickLifecycleChange(state,command);}catch(e){showErrorBanner(e.message);return;}
+    confirmAction("Start "+(p.name||p.compoundKey)+" today ("+day+")? Existing history will not change.",async()=>{
+      try{
+        const result=await nexusCommitQuickLifecycleChange(command);renderBody();
+        confirmAction("Protocol started today. Would you like to log a dose now?",()=>nexusQuickLogChooser(result.plan),{confirmLabel:"Log Dose",cancelLabel:"Not now",tone:"success"});
+      }catch(e){showErrorBanner(e.message);}
+    },{confirmLabel:"Start now",cancelLabel:"Cancel",tone:"success"});
+  });
   document.querySelectorAll(".nx-quick-log").forEach(btn=>btn.onclick=()=>{const p=state.quickPlans?.find(x=>x.id===btn.dataset.id);if(p)nexusQuickLogChooser(p);});
   document.querySelectorAll(".nx-quick-edit").forEach(btn=>btn.onclick=()=>{const p=(state.quickPlans||[]).find(x=>x.id===btn.dataset.id);if(p)nexusQuickPlanWizard(p);});
   const esp=$("#empty-setup-protocol"); if(esp) esp.onclick=()=>{tab="protocols";render();window.scrollTo(0,0);};

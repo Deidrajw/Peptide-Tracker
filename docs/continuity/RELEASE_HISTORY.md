@@ -166,3 +166,6 @@ Corrected confirmed generic Injectable kit form eligibility in guided ordinary L
 
 #### dev.22 qualification (2027-01-02; draft, not released)
 Exact source `8bc5e5540f015a60539fbae03bf6a345a4516e45`: final CI 12/12 success; comprehensive 24/24, official artifact 18451142705, CRC 593, LIVE 28/28 exact local source matches; retest artifacts delivered. No merge/deploy, physical acceptance pending. Documentation-only checkpoint separate from tested application source.
+
+#### v0.9.27-beta.8-dev.23 — draft (2027-01-02)
+Supersedes dev.22 failed physical retest; explicit Start now, compound Today title, shared physical logging + attributed Save/Undo and guarded sealed-form selection, compact review and shared feedback. Local domain bundle/build and 67 writer tests, restore and nasal gate PASS. Automated browser qualification and physical retest pending. No production change or migration; no authorization to merge/deploy.

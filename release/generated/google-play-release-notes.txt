@@ -1,4 +1,4 @@
-Quick Protocol integration and guided vial continuation corrections
+Quick Protocol shared dose entry and iPhone acceptance corrections
 - Create a lightweight Quick Protocol draft: Use Create protocol to choose Quick Protocol or Full Protocol. The short setup saves a draft without creating a schedule.
 - Optional Quick Protocol shortcut: Customize Quick access on Today to open the same two-step draft setup directly; existing choices and four-shortcut limit stay intact.
 - Quick Protocol design consistency: Reuse the established Nexus selection sheet, common form controls, review summary and Protocol card styles. The two-step draft flow and shortcut are unchanged.
@@ -21,3 +21,4 @@ Quick Protocol integration and guided vial continuation corrections
 - Activate, pause, resume, end and archive Quick Protocols: Connect reviewed lifecycle actions and explicit current-day record, exact vial, whole blend, combination, formulation and prepared source selections. History corrections preserve original sources and attribution.
 - Integrate Quick Protocols and preserve guided source selection: Place Quick Protocols in existing status groups and Today schedule filters, share protocol action rows and compact schedule styles, and return to Select vials after a nested draw or vial opening; final reviewed save owns the debit.
 - Recognize confirmed physical vial form: The guided Log Dose source picker uses the same explicit physical-form compatibility check as review and saving. A confirmed Injectable form is not mistaken for an unlabelled source; an incompatible or unverified form remains blocked.
+- Use shared physical Log Dose and protocol actions: Retest changes: Start now, compound labels on Today, single disclosure, unified validation and vial review, explicit Quick Protocol source attribution and guarded sealed-form confirmation. Physical device and fresh CI qualification pending.

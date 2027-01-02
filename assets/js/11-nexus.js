@@ -2638,7 +2638,7 @@ function exactDay(value){
  return value;
 }
 function planActivation(snapshot,command,catalog){
- if(!object(command)||command.kind!=='activate-draft'||
+ if(!object(command)||!['activate-draft','start-draft-now'].includes(command.kind)||
     Object.keys(command).some(k=>!['kind','planId','expectedRevision','asOf'].includes(k))||
     typeof command.planId!=='string'||!command.planId||
     !Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<1)
@@ -2649,14 +2649,14 @@ function planActivation(snapshot,command,catalog){
   fail('Draft changed; reopen before activation');
  // No retrospective obligations, silently adjusted dates, or expired activation.
  // Future dates remain planned; promotion is a separate, not-yet-wired lifecycle step.
- if(current.startDate<asOf)fail('Choose a start date on or after today before activation');
+ if(command.kind!=='start-draft-now'&&current.startDate<asOf)fail('Choose a start date on or after today before activation');
  if(current.endDate!=null&&current.endDate<asOf)fail('Draft end date has passed');
  persistence.previewActivation(snapshot,current.id,catalog);
  // Reuse the existing strict draft shape/identity/revision/no historical link
  // checks without any storage write; the returned draft is a copy.
  const {revision,...draft}=current;
- const result=persistence.planDraftChange(snapshot,{kind:'edit-draft',expectedRevision:revision,draft},catalog);
- const record={...result.plan,status:current.startDate===asOf?'active':'planned'};
+ const result=persistence.planDraftChange(snapshot,{kind:'edit-draft',expectedRevision:revision,draft:command.kind==='start-draft-now'?{...draft,startDate:asOf}:draft},catalog);
+ const record={...result.plan,status:result.plan.startDate===asOf?'active':'planned'};
  result.next.quickPlans=result.next.quickPlans.map(p=>p.id===record.id?record:p);
  assertQuickOwnership(result.next,catalog);
  return {next:result.next,plan:clone(record)};
@@ -2895,7 +2895,9 @@ function nexusQuickLogChooser(p){
  const containers=(state.formulationStocks||[]).filter(x=>x.compound===name&&x.status!=="finished");
  const ready=(state.preparedDoses||[]).filter(x=>x.remainingCount>0&&getSyringeComponents(x).some(c=>c.compoundName===name));
  const other=(state.quickPlans||[]).filter(x=>x.status==="active"&&x.id!==p.id&&nexusQuickGetVials(x.compoundKey).some(v=>nexusPhysicalForm(v.route)==="Injectable")&&["mg","mcg"].includes(cfg(x.compoundKey).unit));
- const choices=[["untracked","Record only","No inventory movement."],...(vials.length?[["physical","Open vial","Select exact source and amount."]]:[]),
+ const choices=[["untracked","Record only","No inventory movement."],...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Injectable")?[["physical","Injectable vial","Log from your open vial or use more than one vial."]]:[]),
+ ...(vials.some(v=>v.kind==="physical"&&nexusPhysicalForm(v.route)==="Oral")?[["oral-physical","Oral vial","Log from your open oral vial."]]:[]),
+ ...(vials.some(v=>v.kind==="blend")?[["blend-physical","Blend vial","Review the recorded blend source."]]:[]),...(vials.some(v=>v.kind==="physical"&&["Topical","Other"].includes(nexusPhysicalForm(v.route)))?[["other-physical","Other vial","Review exact recorded source."]]:[]),
  ...(canMass&&containers.some(c=>c.containerType==="capsule-bottle"&&c.remainingCount>0)?[["capsule","Capsules","Record from the exact capsule container."]]:[]),
  ...(canMass&&NEXUS_PREPARED_NASAL_ADMINISTRATION_ENABLED&&containers.some(c=>c.containerType==="nasal-bottle"&&c.remainingMg>0&&c.remainingMl>0)?[["nasal","Prepared nasal bottle","Record from the exact bottle."]]:[]),
  ...ready.map((x,i)=>["prepared-"+i,"Prepared syringe",getSyringeComponents(x).map(c=>c.compoundName).join(" + ")]),
@@ -2904,7 +2906,9 @@ function nexusQuickLogChooser(p){
  m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");m.querySelector("#x").onclick=closeModal;
  m.querySelectorAll("[data-quick-choice]").forEach(b=>b.onclick=()=>{const choice=b.dataset.quickChoice;closeModal();
    if(choice==="untracked")nexusQuickRecordModal([p],false);
-   else if(choice==="physical")nexusQuickRecordModal([p],true);
+   else if(choice==="physical"){if(vials.some(v=>v.kind==="blend"))nexusQuickRecordModal([p],true);else doseModal(name,null,null,"vial",nexusQuickIntent(p));}
+   else if(choice==="oral-physical"){if(vials.some(v=>v.kind==="blend"))nexusQuickRecordModal([p],true);else doseModal(name,null,null,"oral-vial",nexusQuickIntent(p));}
+   else if(choice==="blend-physical"||choice==="other-physical")nexusQuickRecordModal([p],true);
    else if(choice==="capsule")nexusCapsuleDoseModal(name,null,nexusQuickIntent(p));
    else if(choice==="nasal")nexusNasalDoseModal(name,null,nexusQuickIntent(p));
    else if(choice==="combo")nexusQuickChooseCombo(p,other);
@@ -2979,14 +2983,14 @@ function nexusQuickTodayEntries(view){
       recorded?recorded+" recorded today":due?"Planned day · no time assigned":"Fixed schedule";
    const group=view==="today"||view==="completed"?(recorded?"completed":"due"):active?"active":p.status==="paused"?"paused":"notstarted";
    const label=recorded?"Logged":active?(due?"Planned day":"Active"):p.status==="paused"?"Paused":"Planned";
-   const html='<div class="card nx-compound-card nx-quick-schedule-row" data-quick-plan="'+esc(p.id)+'"><div class="nx-card-top"><div><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(nexusQuickPlanLabel(t.planId))+'</strong>'+statusBadge(label,recorded||active?"#7DF9C0":"var(--t4)")+'</div><div class="nx-card-frequency">'+esc(sub)+'</div></div></div>'+(active&&view!=="completed"?'<div class="nx-compound-actions"><button type="button" class="nx-compound-primary nx-quick-log" data-id="'+esc(p.id)+'" style="--nx-compound-accent:'+esc(cfg(p.compoundKey).color)+'">Log dose</button></div>':'')+'</div>';
-   rows.push({group,html});
+   const html='<div class="card nx-compound-card nx-quick-schedule-row" data-quick-plan="'+esc(p.id)+'"><div class="nx-card-top"><div><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(p.compoundKey)+'</strong>'+statusBadge(label,recorded||active?"#7DF9C0":"var(--t4)")+'</div><div class="nx-card-frequency">'+esc(sub)+'</div></div></div>'+(active&&view!=="completed"?'<div class="nx-compound-actions"><button type="button" class="nx-compound-primary nx-quick-log" data-id="'+esc(p.id)+'" style="--nx-compound-accent:'+esc(cfg(p.compoundKey).color)+'">Log dose</button></div>':'')+'</div>';
+   rows.push({group,html,compoundKey:p.compoundKey});
  }
  const closed=new Map();
  for(const h of nexusQuickHistoryRows(projection))if(!projection.tracking.some(t=>t.planId===h.planId)&&["today","completed"].includes(view)){
-   if(!closed.has(h.planId))closed.set(h.planId,h);
+   if(!closed.has(h.label)&&!rows.some(r=>r.compoundKey===h.label))closed.set(h.label,h);
  }
- for(const h of closed.values())rows.push({group:"completed",html:'<div class="card nx-compound-card nx-quick-schedule-row"><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(nexusQuickPlanLabel(h.planId))+'</strong>'+statusBadge("Logged","#7DF9C0")+'</div><div class="nx-card-frequency">Recorded today</div></div>'});
+ for(const h of closed.values())rows.push({group:"completed",html:'<div class="card nx-compound-card nx-quick-schedule-row"><div class="nx-card-title"><strong class="nx-today-compound-name">'+esc(state.quickPlans?.find(p=>p.id===h.planId)?.compoundKey||h.label||"Compound")+'</strong>'+statusBadge("Logged","#7DF9C0")+'</div><div class="nx-card-frequency">Recorded today</div></div>'});
  return rows;
 }
 function nexusQuickCorrectionButtons(p,d){
@@ -3050,9 +3054,9 @@ function nexusQuickProtocolCard(p,projection,sc){
  const more=nexusQuickActionChoices(p).length?'<button type="button" class="manage-proto-btn nx-quick-manage icon-btn" data-id="'+esc(p.id)+'" aria-label="Manage '+esc(p.name||p.compoundKey)+' protocol"><svg class="nx-unified-more-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>':"";
  const chevron='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
  return '<article class="card nexus-protocol-card nx-protocol-2-card nx-quick-lifecycle" data-quick-plan="'+esc(p.id)+'"><div class="nexus-protocol-card-head"><div style="flex:1;min-width:0"><div class="nx-proto-title">'+esc(p.name||p.compoundKey)+'</div><div class="nx-card-status">'+statusBadge(sc.label,sc.color)+'</div></div>'+more+'</div><div class="nexus-protocol-summary">'+esc(p.compoundKey+" · "+schedule)+'</div>'+
- (p.status==="draft"?'<button type="button" class="nx-proto-view-overview nx-quick-edit" data-id="'+esc(p.id)+'">Edit draft '+chevron+'</button>':'<details class="nx-quick-overview"><summary class="nx-proto-view-overview">View overview '+chevron+'</summary><div class="nexus-protocol-muted">Started '+esc(p.startDate)+(p.endDate?" · Ends "+esc(p.endDate):"")+'</div><div class="nexus-protocol-muted">Protocol history · '+records.length+' recorded</div>'+history+doses+(!history&&!doses?'<p class="hint">No recorded history.</p>':'')+'</details>')+
+ (p.status==="draft"?'<button type="button" class="nx-proto-view-overview nx-quick-edit" data-id="'+esc(p.id)+'">Edit draft '+chevron+'</button>':'<details class="nx-quick-overview"><summary class="nx-proto-view-overview">View overview</summary><div class="nexus-protocol-muted">Started '+esc(p.startDate)+(p.endDate?" · Ends "+esc(p.endDate):"")+'</div><div class="nexus-protocol-muted">Protocol history · '+records.length+' recorded</div>'+history+doses+(!history&&!doses?'<p class="hint">No recorded history.</p>':'')+'</details>')+
  (tracking?.needsLifecycleReview?'<p class="hint">Lifecycle review required.</p>':'')+
- (p.status==="active"&&within?'<div class="nexus-protocol-start"><button type="button" class="nx-proto-firstlog-action nx-quick-log" data-id="'+esc(p.id)+'">Log dose</button></div>':'')+'</article>';
+ (p.status==="draft"&&(!p.endDate||day<=p.endDate)?'<button type="button" class="nx-proto-firstlog-action nx-quick-start-now" data-id="'+esc(p.id)+'" style="width:100%;min-height:48px;margin-top:10px">Start now</button><div class="nexus-protocol-muted" style="margin-top:6px">Sets today as the start date. Logging your first dose is optional.</div>':p.status==="planned"&&within?'<button type="button" class="nx-proto-firstlog-action nx-quick-start-now" data-id="'+esc(p.id)+'" style="width:100%;min-height:48px;margin-top:10px">Start now</button>':"")+'</article>';
 }
 // Reuse the shared form selection and product-sheet patterns; keep entry routes independent.
 function nexusProtocolCreationChooser(){
@@ -3072,7 +3076,7 @@ function nexusQuickPlanWizard(existing){
   let step=1,saving=false;
   const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const typeLabel={fixed:"Fixed days",flexible:"Flexible weekly",as_needed:"As needed"};
-  const m=openModal(`<section id="nx-quick-wizard"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">${editing?"Edit Quick Protocol":"New Quick Protocol"}</h2><div id="nx-quick-step" class="nx-dose-subtitle" aria-live="polite"></div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div id="nx-quick-fields" class="nx-dose-form"></div><p id="nx-quick-error" class="nx-pb-inline-error" role="alert" hidden></p></section><div><button type="button" id="nx-quick-back" class="btn-ghost">Back</button><button type="button" id="nx-quick-next" class="btn-primary">Continue</button></div>`,"#A78BFA");
+  const m=openModal(`<section id="nx-quick-wizard"><div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">${editing?"Edit Quick Protocol":"New Quick Protocol"}</h2><div id="nx-quick-step" class="nx-dose-subtitle" aria-live="polite"></div></div><button type="button" id="x" class="nx-dose-close" aria-label="Close">✕</button></div><div id="nx-quick-fields" class="nx-dose-form"></div><p id="nx-quick-error" class="nx-validation-inline" role="alert" hidden></p></section><div><button type="button" id="nx-quick-back" class="btn-ghost">Back</button><button type="button" id="nx-quick-next" class="btn-primary">Continue</button></div>`,"#A78BFA");
   m.classList.add("nx-shared-form-sheet","nx-quick-protocol-sheet");
   const field=m.querySelector("#nx-quick-fields"),err=m.querySelector("#nx-quick-error"),next=m.querySelector("#nx-quick-next");
   function issue(message){err.hidden=!message;err.textContent=message||"";}

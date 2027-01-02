@@ -173,3 +173,6 @@ User rejected floating Quick Protocol cards outside Protocol filters/Today sched
 
 ### 2027-01-02 — PR184 retest scope and release guard
 Retain prior passing dev.20 observations as historical evidence only; retest corrected Protocol/Today integration and shared lifecycle controls, ordinary multi-vial continuation with stock and Undo, plus protected-flow spot checks on dev.22. Exact-source CI success does not replace physical acceptance or explicit merge/deploy approval. No new design or data migration approved.
+
+### 2027-01-02 — Quick Protocol parity is mandatory, dev.22 physical feedback
+User specifies direct Start now, same Protocol card lifecycle/action hierarchy, one overview chevron, no Log dose CTA on Protocol cards, compound (not protocol title) on Today. Use shared normal dose entry and compact review, common validation and draw/reconstitution controls; exact vial identity stays in ledger and review without raw IDs. Start now explicitly anchors a draft to today while keeping chosen end date and all history. User explicitly has not authorized merge/deploy. No bypass of attribution or compatibility checks.

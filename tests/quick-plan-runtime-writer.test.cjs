@@ -669,5 +669,13 @@ async function test(n,f){await f();count++;console.log('PASS '+n);}
   const s=preparedFixture(),h=harness(s,{demo:true});await preparedCall(h,preparedCommand(s));assert.equal(h.state().preparedDoses[0].remainingCount,0);assert.deepEqual(h.raw(),s);assert.equal(h.writes(),0);
   await preparedCall(h,preparedUndo(h.state()));assert.deepEqual(h.state().preparedDoses,s.preparedDoses);assert.equal(h.writes(),0);
  });
+ await test("explicit Start now changes only reviewed draft start, keeps end, history, inventory and revision guards",async()=>{
+  const s=seed();Object.assign(s.quickPlans[0],{status:"draft",revision:1,name:"Fictional start",notes:"",startDate:"2027-01-02",endDate:"2027-01-10"});
+  const h=harness(s);
+  const start=()=>vm.runInContext('nexusCommitQuickLifecycleChange({kind:"start-draft-now",planId:"qp-a",expectedRevision:1})',h.c);
+  await start();const next=h.raw();assert.equal(next.quickPlans[0].startDate,today);assert.equal(next.quickPlans[0].endDate,"2027-01-10");assert.equal(next.quickPlans[0].status,"active");assert.equal(next.quickPlans[0].revision,2);
+  assert.deepEqual(next.supplies,s.supplies);assert.deepEqual(next.dailyLogs,s.dailyLogs);assert.deepEqual(next.peptides,s.peptides);
+  await assert.rejects(start());assert.equal(h.writes(),1);
+ });
  console.log(count+'/'+count+' real runtime writer contract checks PASS; runtime contract only');
 })().catch(e=>{console.error(e);process.exitCode=1;});

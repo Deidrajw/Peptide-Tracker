@@ -792,10 +792,7 @@ function drawFromVialModal(kit, vial, targetAmount, onComplete, onCancel, draftO
   // leave that vial open with its true remainder, not force it closed.
   const intendedDraw = Math.min(targetAmount, vialRemaining);
   const m = openModal(`
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-      <span class="mono" style="font-size:13px;color:${c.color};letter-spacing:1.5px">DRAW — ${esc(kit.name.toUpperCase())}</span>
-      <button id="x" style="color:var(--t4);font-size:18px">✕</button>
-    </div>
+    <div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Confirm draw</h2><div class="nx-dose-subtitle">${esc(kit.name)} · Vial ${esc(String(vial.sequenceNumber||"?"))}</div></div><button id="x" type="button" class="nx-dose-close" aria-label="Close">✕</button></div>
     <div id="draw-step-1">
       <div style="font-size:12px;color:var(--t4);margin-bottom:12px">Vial has ~${vialRemaining.toFixed(1)}${c.unit} remaining. Drawing ~${intendedDraw.toFixed(1)}${c.unit} for this syringe — enter what you actually got, it doesn't need to match exactly. ${draftOnly?"This updates your allocation only. Inventory changes on final dose confirmation. If the physical balance is incorrect, reconcile it separately in Stash.":""}</div>
       <label class="field-label">HOW MUCH DID YOU ACTUALLY DRAW? (${c.unit})</label>
@@ -804,6 +801,7 @@ function drawFromVialModal(kit, vial, targetAmount, onComplete, onCancel, draftO
     </div>
     <div id="draw-step-2" style="display:none"></div>
   `, c.color);
+  m.classList.add("nx-shared-form-sheet");
   // v0.8.0: Escape/backdrop must behave exactly like the Draw X-button.
   // Do not reconcile or decrement inventory from these dismissal paths.
   if (modalEl) modalEl._nexusOnUserDismiss = () => {
@@ -1345,6 +1343,14 @@ function nexusChoosePhysicalForm(name,occTime){
 }
 
 function doseModal(name, existing, occTime, formChoice) {
+ const quickIntent=arguments[4]??null;
+ if(!existing&&!quickIntent){
+   const owner=(state.quickPlans||[]).find(p=>p.compoundKey===name&&["planned","active","paused"].includes(p.status));
+   if(owner){
+     if(owner.status==="active")return nexusQuickLogChooser(owner);
+     showErrorBanner("Start or resume this protocol before recording a linked dose. Nothing was saved.");return;
+   }
+ }
  // Container-backed events have an immutable exact-source audit. Never route
  // them through the legacy vial editor or silently rewrite stock/history.
  if(existing?.sourceKind==="formulation-container"&&(existing.capsuleTransactionId||existing.preparedTransactionId)){
@@ -1367,7 +1373,7 @@ function doseModal(name, existing, occTime, formChoice) {
   const draft = state._pendingDoseDraft && state._pendingDoseDraft.name===name ? state._pendingDoseDraft : null;
   const lastDoseAmt = draft?.dose || occAmt || doseHistory[0]?.dose || "";
   const useSetup=nexusUseSetupFor(name);
-  const isUntracked=!existing&&useSetup?.trackingMode==="untracked";
+  const isUntracked=!existing&&!quickIntent&&useSetup?.trackingMode==="untracked";
   const editingUntracked=!!existing&&existing.trackingMode==="untracked";
   const setupMethod=useSetup?.form==="Injectable"?"SubQ":useSetup?.form||useSetup?.method;
   // A physical injectable vial can only be logged through an injectable route.
@@ -1410,7 +1416,7 @@ function doseModal(name, existing, occTime, formChoice) {
   const occLabel = (occIndex>=0 && cData.dosesPerDay>1) ? ` — ${occIndex===0?"MORNING":occIndex===getOccurrenceTimes(cData).length-1?"EVENING":"DOSE "+(occIndex+1)}` : "";
   state._pendingDoseDraft = null; // consumed — cleared unless we re-save it below on "Open New Vial"
 
-  const preparedBatches = !isEdit ? (state.preparedDoses||[]).filter(pd=>pd.remainingCount>0 && !(pd.components&&pd.components.length>1) && getSyringeComponents(pd).some(c=>c.compoundName===name)) : [];
+  const preparedBatches = !isEdit && !quickIntent ? (state.preparedDoses||[]).filter(pd=>pd.remainingCount>0 && !(pd.components&&pd.components.length>1) && getSyringeComponents(pd).some(c=>c.compoundName===name)) : [];
   let selectedSource = draft ? "fresh" : (preparedBatches.length===1) ? preparedBatches[0].id : "fresh";
   // When the only prepared syringe is selected automatically, its measured
   // amount must be displayed immediately. Previously Review was blocked by a
@@ -1512,15 +1518,15 @@ function doseModal(name, existing, occTime, formChoice) {
       <summary class="field-label">ADDITIONAL DOSE OPTIONS</summary>
       <div class="nx-dose-options-body">
         ${!isEdit?`<button id="nx-dose-use-setup" type="button" class="nx-dose-pref-link">Dose preferences · unit, tracking and usual source</button>`:""}
-        <label class="nx-dose-option-check"><input id="nx-dose-as-needed" type="checkbox"${f.asNeeded?" checked":""}><span>Log independently of a protocol</span></label>
+        <label class="nx-dose-option-check"${quickIntent?" hidden":""}><input id="nx-dose-as-needed" type="checkbox"${f.asNeeded?" checked":""}><span>Log independently of a protocol</span></label>
         
         <label class="nx-dose-option-check nx-dose-escalation-row"><input id="esc" type="checkbox"${f.escalation?" checked":""}><span>Mark as dose escalation</span></label>
       </div>
     </details>
     </section>
     <section class="nx-dose-section nx-dose-source-exception" aria-label="Select physical vial sources" style="${isEdit||isUntracked?"display:none":""}">
-      <div class="nx-dose-section-title">Which vial did you use?</div>
-      <p class="nx-dose-guidance">Choose the exact open vial used for this dose. Multiple vials still create one dose record; stock changes only after final confirmation.</p>
+      <div class="nx-dose-section-title">Vial source</div>
+      <p class="nx-dose-guidance">Confirm the vial used. Stock changes only when you save.</p>
       ${!isUntracked && !isEdit && eligibleSources.length>1 && selectedSource==="fresh" ? `<button type="button" id="toggle-multi" class="nx-multi-vial-toggle" aria-pressed="${multiMode}">${multiMode?"✓ Using multiple vials · choose amounts below":"+ Use more than one vial"}</button>` : ""}
       <div id="alloc-panel" style="margin-bottom:14px"></div>
     ${!isEdit && !preparedBatches.length && eligibleSources.length===0 && unlabelledOpenSources.length===0 ? `<div class="nx-dose-source-readout" role="status"><span class="nx-dose-source-dot" aria-hidden="true"></span><div><strong>No eligible vial for ${esc(initialMethod)}</strong><small>Vials may be empty, sealed, or assigned to another administration method. Check Stash; no dose or inventory change has occurred.</small></div></div>` : ""}
@@ -1663,17 +1669,17 @@ function doseModal(name, existing, occTime, formChoice) {
       reviewRow("Method",m.querySelector("#nx-dose-method")?.value||initialMethod)+
       (["SubQ","IM"].includes(m.querySelector("#nx-dose-method")?.value)?reviewRow("Administration site",doseVal("site")||"Not recorded"):"");
     const sourceRows=plan?
-      '<div class="nx-dose-allocation-summary"><strong>Exact inventory sources</strong>'+plan.sources.map(item=>
-        reviewRow(item.kit.name+" · Vial "+(item.vial.sequenceNumber||"?"),
+      plan.sources.map(item=>
+        reviewRow(item.kit.name+" · "+((state.supplies||[]).filter(k=>k.name===item.kit.name).length>1?"Kit "+((state.supplies||[]).filter(k=>k.name===item.kit.name).findIndex(k=>String(k.id)===String(item.kit.id))+1)+" · ":"")+"Vial "+(item.vial.sequenceNumber||"?"),
           fmt(item.mg)+" used · "+fmt(item.available)+" → "+fmt(Math.max(0,item.available-item.mg))+" left")
-      ).join("")+reviewRow("Total allocated",fmt(plan.allocated)+" of "+fmt(plan.requiredMg))+"</div>":
+      ).join("")+(plan.sources.length>1?reviewRow("Total allocated",fmt(plan.allocated)+" of "+fmt(plan.requiredMg)):""):
       reviewRow("Vial used",isEdit?"Original source retained":sourceLabel);
     const warning=plan&&!plan.valid?
       '<div class="nx-dose-allocation-warning" role="alert">'+
         "<strong>Resolve inventory before confirming</strong><p>"+esc(plan.errors.join(" "))+"</p>"+
         "<p>Use Edit details to correct the amount or select another source. Nothing has been saved.</p></div>":"";
     review.querySelector("#nx-dose-review-rows").innerHTML=standard+sourceRows+warning+
-      (m.querySelector("#nx-dose-as-needed")?.checked?reviewRow("Protocol","Independent log"):"");
+      (quickIntent?reviewRow("Protocol",state.quickPlans?.find(p=>p.id===quickIntent.planId)?.name||name):m.querySelector("#nx-dose-as-needed")?.checked?reviewRow("Protocol","Independent log"):"");
     saveButton.disabled=!!plan&&!plan.valid;
     saveButton.setAttribute("aria-disabled",String(saveButton.disabled));
   };
@@ -1772,7 +1778,7 @@ function doseModal(name, existing, occTime, formChoice) {
       symptoms:f.symptoms,rows:rows.map(r=>({...r}))
     };
     closeModal();
-    nexusUseSetupModal(name,()=>doseModal(name));
+    nexusUseSetupModal(name,()=>doseModal(name,null,occTime,formChoice,quickIntent));
   };
   const reactionLink=m.querySelector("#nx-record-reaction");
   if(reactionLink)reactionLink.onclick=()=>nexusDoseReactionModal(name,f.id);
@@ -1815,7 +1821,7 @@ function doseModal(name, existing, occTime, formChoice) {
       rows:rows.map(r=>({...r}))
     };
     vial.intendedUse=nexusDoseMethodForm(initialMethod);
-    if(!await nexusCommitCurrentState())return;closeModal();doseModal(name);
+    if(!await nexusCommitCurrentState())return;closeModal();doseModal(name,null,occTime,formChoice,quickIntent);
   });
   m.querySelectorAll(".kit-opt").forEach(b=>b.onclick=()=>{
     selectedKitId = b.dataset.kit;
@@ -1840,7 +1846,7 @@ function doseModal(name, existing, occTime, formChoice) {
     site:m.querySelector("#site").value,notes:m.querySelector("#notes").value,
     escalation:!!m.querySelector("#esc")?.checked,asNeeded:!!m.querySelector("#nx-dose-as-needed")?.checked,
     symptoms:[...f.symptoms],rows:rows.map(r=>({...r})),enteredUnit:m.querySelector("#nx-dose-unit")?.value,
-    sourceStep:guidedSources&&guidedStep===2,selectedKitId,selectedVialId});
+    sourceStep:guidedSources&&guidedStep===2,selectedKitId,selectedVialId,quickIntent});
   function renderAllocPanel() {
     const panel = m.querySelector("#alloc-panel");
     if (!panel) return;
@@ -1974,7 +1980,7 @@ function doseModal(name, existing, occTime, formChoice) {
               <span style="font-size:10px;color:var(--t5);width:34px">${c.unit}</span>
               ${units!=null?`<span style="font-size:10px;color:var(--t5);min-width:50px">${units.toFixed(1)}u</span>`:`<span style="width:50px"></span>`}
               ${kitHasStock?`<button class="alloc-draw" data-i="${i}" title="Confirm the amount actually obtained from this source vial" aria-label="Confirm draw from source ${i+1}" style="font-size:9px;color:#F9C87D;background:#F9C87D14;border:1px solid #F9C87D33;border-radius:5px;padding:4px 6px;white-space:nowrap">Confirm draw</button>`:""}
-              <button class="alloc-remove" data-i="${i}" style="color:var(--t5);font-size:13px;background:transparent;border:none;padding:2px 4px">✕</button></div><details class="nx2-source-identifiers"><summary>Source identifiers</summary><div class="nx2-source-id-hint">These numbers are internal inventory references, not labels printed on the vial.</div><div>Kit ID: ${esc(String(kit?.id??"Unavailable"))}</div><div>Vial ID: ${esc(String(sourceVial?.id??r.vialId??"Unavailable"))}</div></details>
+              <button type="button" class="alloc-remove" aria-label="Remove source ${i+1}" data-i="${i}" style="color:var(--t5);font-size:13px;background:transparent;border:none;padding:2px 4px">✕</button></div><details class="nx2-source-identifiers"><summary>Source identifiers</summary><div class="nx2-source-id-hint">These numbers are internal inventory references, not labels printed on the vial.</div><div>Kit ID: ${esc(String(kit?.id??"Unavailable"))}</div><div>Vial ID: ${esc(String(sourceVial?.id??r.vialId??"Unavailable"))}</div></details>
             `;
           }).join("")}
         </div>
@@ -2024,8 +2030,8 @@ function doseModal(name, existing, occTime, formChoice) {
         r.finished = !guidedSources&&!kit.isBlend;
         if(guidedSources)r.drawConfirmed=true;
         state._pendingDoseDraft.rows = rows.map(r2=>({...r2}));
-        doseModal(name,null,occTime,formChoice);
-      }, () => doseModal(name,null,occTime,formChoice),guidedSources);
+        doseModal(name,null,occTime,formChoice,quickIntent);
+      }, () => doseModal(name,null,occTime,formChoice,quickIntent),guidedSources);
     });
     const addKitBtn = panel.querySelector("#alloc-add-kit");
     if(addKitBtn)addKitBtn.onclick=()=>addExactSource(availableNextSources()[0]);
@@ -2039,13 +2045,19 @@ function doseModal(name, existing, occTime, formChoice) {
       // Preserve everything about this in-progress dose, then hand off to Reconstitute —
       // its own save flow will reopen this exact dose modal afterward with the new vial
       // available and already suggested for the remaining amount.
-      const sealedChoices = state.supplies.filter(s=>s.name===name && getSealedVials(s).length>0 &&
-        (!guidedSources||(nexusPhysicalVialCompatible(s.preparationMethod||s.administrationMethod||s.route,initialMethod) && !s.isBlend)));
+      const method=m.querySelector("#nx-dose-method")?.value||initialMethod;
+      const sealedChoices = state.supplies.filter(s=>{
+        if(s.name!==name)return false;
+        const v=getSealedVials(s)[0];if(!v)return false;
+        if(!guidedSources)return true;
+        const label=v.intendedUse&&v.intendedUse!=="undecided"?v.intendedUse:s.preparationMethod||s.administrationMethod||s.route;
+        return !s.isBlend&&(nexusPhysicalVialCompatible(label,method)||(!label||label==="undecided")&&["SubQ","IM"].includes(method));
+      });
       const sealedKit=sealedChoices.find(s=>String(s.id)===String(selectedKitId))||sealedChoices[0];
       if(guidedSources&&!sealedKit){showErrorBanner("No compatible sealed vial is available. Your dose remains open.");return;}
       const continuation=captureSourceDraft();
       state._pendingDoseDraft=guidedSources?null:continuation;
-      const resume=()=>{state._pendingDoseDraft=continuation;doseModal(name,null,occTime,formChoice);};
+      const resume=()=>{state._pendingDoseDraft=continuation;doseModal(name,null,occTime,formChoice,quickIntent);};
       closeModal();
       // A kit qualifies if IT has a sealed vial available — not "has this kit never been
       // opened at all," which is wrong the moment a vial is already active (this exact
@@ -2068,8 +2080,8 @@ function doseModal(name, existing, occTime, formChoice) {
             const take = Math.round(Math.min(stillNeeded, vialRemaining)*100)/100;
             if (take>0) draft.rows.push({ kitId: sealedKit.id, vialId: newVial.id, mg: take });
           }
-          if(guidedSources)resume();else doseModal(name,null,occTime,formChoice);
-        },guidedSources?resume:undefined);
+          if(guidedSources)resume();else doseModal(name,null,occTime,formChoice,quickIntent);
+        },guidedSources?resume:undefined,guidedSources?method:null);
       }
       else { supplyModal(null, name); }
     };
@@ -2147,8 +2159,8 @@ function doseModal(name, existing, occTime, formChoice) {
       notes:m.querySelector("#notes")?.value||f.notes,
       escalation:!!m.querySelector("#esc")?.checked,
       asNeeded:!!m.querySelector("#nx-dose-as-needed")?.checked,
-      symptoms:f.symptoms,rows:[]};
-    closeModal();doseModal(name,null,null,["SubQ","IM","IV"].includes(nextMethod)?"vial":"legacy-route");
+      symptoms:f.symptoms,rows:[],quickIntent};
+    closeModal();doseModal(name,null,null,["SubQ","IM","IV"].includes(nextMethod)?"vial":"legacy-route",quickIntent);
   });
   methodInput.onchange=()=>{
     // Nasal spray conversion is currently a compound-level mode. Never silently
@@ -2373,7 +2385,7 @@ function doseModal(name, existing, occTime, formChoice) {
         result=await nexusCommitBackedPhysicalDose({
           name,dose:sourceDose,method:methodInput.value,
           steps:sourceSteps,nativeUnit:c.unit,expectedMassMg,builtin:!!PEPTIDES[name]
-        });
+        },quickIntent);
       }finally{saveButton.disabled=false;}
       if(!result){
         showErrorBanner(_nexusBackedPhysicalDoseFailure||"Exact vial, amount or saved state could not be verified. No dose was committed. Keep this draft open and check history before retrying.");
@@ -2385,11 +2397,11 @@ function doseModal(name, existing, occTime, formChoice) {
       showUndoToast(name+" dose logged · Undo",async()=>{
         const undone=await nexusCommitBackedDoseChange({
           name,doseId:result.dose.id,operation:"undo",nativeUnit:c.unit,builtin:!!PEPTIDES[name]
-        });
+        },quickIntent?{...quickIntent,expectedDose:result.dose}:null);
         if(!undone){showErrorBanner("Undo blocked: original vial or saved history changed. Nothing was reversed; reload and review the source.");return;}
         render();
       });
-      if(!nexusPostProtocolDoseFollowup(name,result.dose,true))nexusPostDoseReactionPrompt(name,result.dose.id);
+      if(!quickIntent&&!nexusPostProtocolDoseFollowup(name,result.dose,true))nexusPostDoseReactionPrompt(name,result.dose.id);
       return;
     }
     const ak = activeKit();
@@ -3427,16 +3439,16 @@ function prepareDosesModal(name) {
 // Reconstitute Vial — an explicit action independent of dose logging, so a vial can be
 // marked "reconstituted / in use" days before its first dose is ever administered. Reuses
 // the existing kit edit form's fields rather than building a second reconstitution UI.
-function reconstituteVialModal(kit, onDone, onCancel) {
+function reconstituteVialModal(kit, onDone, onCancel, doseMethod=null) {
   if(kit.isBlend)return openNewVialModal(kit.id,onDone);
   const c = cfg(kit.name);
   const expectedSealed=onCancel?getSealedVials(kit)[0]?.id:null;
+  const sealed=getSealedVials(kit)[0];
+  const savedForm=sealed?.intendedUse&&sealed.intendedUse!=="undecided"?sealed.intendedUse:kit.preparationMethod||kit.administrationMethod||kit.route;
+  const needsForm=!!doseMethod&&(!savedForm||savedForm==="undecided");
   const m = openModal(`
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-      <span class="mono" style="font-size:13px;color:${c.color};letter-spacing:1.5px">RECONSTITUTE — ${esc(kit.name.toUpperCase())}</span>
-      <button id="x" style="color:var(--t4);font-size:18px">✕</button>
-    </div>
-    ${onDone?`<div class="hint" style="margin-bottom:14px">Your in-progress ${esc(kit.name)} dose is saved — you'll come right back to it after this.</div>`:""}
+    <div class="nx-dose-head nx-shared-sheet-header"><div><h2 class="nx-dose-title">Reconstitute vial</h2><div class="nx-dose-subtitle">${esc(kit.name)}</div></div><button id="x" type="button" class="nx-dose-close" aria-label="Close">✕</button></div>
+    ${onDone?`<div class="hint" style="margin-bottom:14px">Your in-progress ${esc(kit.name)} entry will return after this. No dose has been saved.</div>`:""}
     <label class="field-label">RECONSTITUTION DATE & TIME</label>
     <div style="display:flex;gap:8px;margin-bottom:14px">
       <input id="rc-date" type="datetime-local" class="inp" value="${esc(localDatetime())}" style="flex:1">
@@ -3447,8 +3459,9 @@ function reconstituteVialModal(kit, onDone, onCancel) {
     <div id="rc-conc" style="font-size:11px;color:var(--t4);margin-bottom:16px"></div>
     <label class="field-label">NOTES <span style="color:var(--t5);font-weight:400">(optional)</span></label>
     <textarea id="rc-notes" class="inp" style="min-height:44px;resize:vertical;margin-bottom:16px"></textarea>
-    <button id="rc-save" class="btn-primary" style="background:${c.color}">Confirm Reconstitution</button>
+    ${needsForm?'<label class="nx-dose-option-check"><input id="rc-confirm-form" type="checkbox"><span>Confirm this sealed vial is for injectable use.</span></label>':""}<button id="rc-save" class="btn-primary" style="background:${c.color}">Confirm Reconstitution</button>
   `, c.color);
+  m.classList.add("nx-shared-form-sheet");
   if(onCancel&&modalEl)modalEl._nexusOnUserDismiss=onCancel;
   m.querySelector("#x").onclick = () => { if(onDone&&!onCancel) state._pendingDoseDraft=null; closeModal(); if(onCancel)onCancel(); };
   const updateConc = () => { const bac=parseFloat(m.querySelector("#rc-bac").value)||0; const conc = bac>0 ? (kit.vialMg/bac).toFixed(2) : "—"; m.querySelector("#rc-conc").textContent = `Concentration: ${conc} ${c.unit}/mL`; };
@@ -3457,11 +3470,19 @@ function reconstituteVialModal(kit, onDone, onCancel) {
   const rcDateNowBtn = m.querySelector("#rc-date-now");
   if (rcDateNowBtn) rcDateNowBtn.onclick = () => { m.querySelector("#rc-date").value = localDatetime(); };
   m.querySelector("#rc-save").onclick = async () => {
+    if(needsForm&&!m.querySelector("#rc-confirm-form")?.checked){showErrorBanner("Confirm the physical form of this sealed vial first.");return;}
     confirmOpenIfOtherKitOpen(kit, async () => {
       if(onCancel&&(!expectedSealed||!state.supplies.includes(kit)||String(getSealedVials(kit)[0]?.id)!==String(expectedSealed))){showErrorBanner("The sealed source changed. No vial was opened.");onCancel();return;}
+      if(doseMethod){
+        const v=getSealedVials(kit)[0],label=v?.intendedUse&&v.intendedUse!=="undecided"?v.intendedUse:kit.preparationMethod||kit.administrationMethod||kit.route;
+        if(!v||(!nexusPhysicalVialCompatible(label,doseMethod)&&!(needsForm&&(!label||label==="undecided")&&["SubQ","IM"].includes(doseMethod)))){showErrorBanner("The sealed vial form changed. No vial was opened.");return;}
+        const bac=Number(m.querySelector("#rc-bac").value),date=m.querySelector("#rc-date").value;
+        if(!Number.isFinite(bac)||bac<=0||!date||!Number.isFinite(Date.parse(date))){showErrorBanner("Enter valid reconstitution details.");return;}
+      }
       const prevVials = JSON.parse(JSON.stringify(ensureKitVials(kit)));
       const prevAgg = { reconDate:kit.reconDate, activeKit:kit.activeKit, bacMl:kit.bacMl, openedVials:kit.openedVials, totalVials:kit.totalVials };
       const newVial = activateVial(kit, m.querySelector("#rc-date").value, parseFloat(m.querySelector("#rc-bac").value)||kit.bacMl, m.querySelector("#rc-notes").value);
+      if(doseMethod&&needsForm)newVial.intendedUse=nexusDoseMethodForm(doseMethod);
       if(!await nexusCommitCurrentState())return;closeModal();render();
       // Pass the exact vial that was just created through to onDone. getActiveVial(kit)
       // is ambiguous the instant a kit has more than one vial with status "active" at once

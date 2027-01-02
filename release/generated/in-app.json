@@ -1,9 +1,9 @@
 {
-  "version": "v0.9.27-beta.8-dev.22",
+  "version": "v0.9.27-beta.8-dev.23",
   "channel": "beta",
   "publicationStatus": "pending",
   "publishedAt": null,
-  "title": "Quick Protocol integration and guided vial continuation corrections",
+  "title": "Quick Protocol shared dose entry and iPhone acceptance corrections",
   "changes": [
     {
       "key": "quick-plan-drafts",
@@ -157,6 +157,13 @@
       "title": "Recognize confirmed physical vial form",
       "detail": "The guided Log Dose source picker uses the same explicit physical-form compatibility check as review and saving. A confirmed Injectable form is not mistaken for an unlabelled source; an incompatible or unverified form remains blocked.",
       "screen": "Log Dose",
+      "kind": "fix"
+    },
+    {
+      "key": "quick-protocol-iphone-retest",
+      "title": "Use shared physical Log Dose and protocol actions",
+      "detail": "Retest changes: Start now, compound labels on Today, single disclosure, unified validation and vial review, explicit Quick Protocol source attribution and guarded sealed-form confirmation. Physical device and fresh CI qualification pending.",
+      "screen": "Protocol / Today / Log Dose",
       "kind": "fix"
     }
   ],

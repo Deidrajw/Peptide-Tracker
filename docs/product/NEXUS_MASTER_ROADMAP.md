@@ -364,3 +364,6 @@ Remaining release gates: generic legacy DEMO save guard, prepared syringe attrib
 **One next action:** qualify exact dev.17 browser/CI and complete all remaining lifecycle activation, explicit source-aware log/edit/Undo entry points as one integrated feature, then full regression/device acceptance. Never merge or deploy without explicit scoped approval.
 
 - Quick Protocol PR184 dev.18: lifecycle and explicit source-aware capture/correction interface coded; qualification in progress. Current-day exact-original source limits, no inferred dose/source; remaining gates exact-head CI, specialized source UI regression, official artifact parity, final iPhone acceptance. No release authorization.
+
+### 2027-01-02 — Quick Protocol PR184 release gate
+Dev.22 user acceptance failed 2/8 plus UI findings; dev.23 shared physical logging and DS2 fixes under qualification. No release until exact GitHub CI and physical retest pass, followed by explicit approval.

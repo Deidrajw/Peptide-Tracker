@@ -526,3 +526,6 @@ Accepted application source `b2e046312e5dcb4ab487ec1c3a20e62d1eaf580f`, version 
 **One next action:** qualify exact dev.17 browser/CI and complete all remaining lifecycle activation, explicit source-aware log/edit/Undo entry points as one integrated feature, then full regression/device acceptance. Never merge or deploy without explicit scoped approval.
 
 - PR184 dev.18: reviewed lifecycle action, source chooser, record review and correction use shared modal header, inputs, review grid, action footer and existing protocol cards. 44px action minimum. Visual/browser and physical iPhone qualification pending; no DS2 exception approved.
+
+### 2027-01-02 — PR184 dev.22 iPhone DS2 exception, candidate dev.23
+Device feedback requires direct standard Start now, only one overview chevron and no redundant Protocol Log dose CTA. Today displays compound identity. Use shared validation, draw and reconstitution headers, standard physical logger and compact review; source IDs/amount integrity retained. Dev.23 coded, no device/visual acceptance claim pending exact CI. Full Protocol and existing protected screens remain unchanged except shared logging feedback/visual corrections.

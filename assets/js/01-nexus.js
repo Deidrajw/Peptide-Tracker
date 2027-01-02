@@ -892,7 +892,7 @@ function nexusPlanQuickLifecycleChange(prior,command){
    ...Object.keys(prior.peptides||{}),...Object.keys(prior.customPeptides||{})])];
  // Existing malformed attribution must not be hidden by ending a plan.
  NexusQuickPlans.tracking.attributed(prior,catalogue);
- const planner=command.kind==="activate-draft"?NexusQuickPlans.planActivation:NexusQuickPlans.planLifecycle;
+ const planner=["activate-draft","start-draft-now"].includes(command.kind)?NexusQuickPlans.planActivation:NexusQuickPlans.planLifecycle;
  const result=planner(prior,{...command,asOf},catalogue);
  NexusQuickPlans.tracking.attributed(result.next,catalogue);
  return result;
@@ -1539,6 +1539,8 @@ function nexusBackedDoseFailureMessage(error){
     return "Saved data changed or an earlier save is uncertain. No dose was saved. Keep your backup and reload before checking the exact vial.";
   if(/Inventory operation already pending/i.test(message))
     return "Another save is still pending. Nothing was saved. Keep this draft and check the recorded history before retrying.";
+  if(/Quick Protocol dose requires explicit attribution|Invalid Quick Protocol dose intent/i.test(message))
+    return "This compound is linked to a Quick Protocol. Reopen its Log dose action and review the protocol before saving. No dose was saved.";
   if(/Duplicate dose ID/i.test(message))
     return "This dose already has a saved record ID. Nothing was added. Check today's history to avoid a duplicate.";
   if(/Insufficient exact vial balance|Open migrated vial required|Unidentified physical vial|Incompatible physical kit|Vial formulation incompatible/i.test(message))

@@ -52,7 +52,7 @@ function exactDay(value){
  return value;
 }
 function planActivation(snapshot,command,catalog){
- if(!object(command)||command.kind!=='activate-draft'||
+ if(!object(command)||!['activate-draft','start-draft-now'].includes(command.kind)||
     Object.keys(command).some(k=>!['kind','planId','expectedRevision','asOf'].includes(k))||
     typeof command.planId!=='string'||!command.planId||
     !Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<1)
@@ -63,14 +63,14 @@ function planActivation(snapshot,command,catalog){
   fail('Draft changed; reopen before activation');
  // No retrospective obligations, silently adjusted dates, or expired activation.
  // Future dates remain planned; promotion is a separate, not-yet-wired lifecycle step.
- if(current.startDate<asOf)fail('Choose a start date on or after today before activation');
+ if(command.kind!=='start-draft-now'&&current.startDate<asOf)fail('Choose a start date on or after today before activation');
  if(current.endDate!=null&&current.endDate<asOf)fail('Draft end date has passed');
  persistence.previewActivation(snapshot,current.id,catalog);
  // Reuse the existing strict draft shape/identity/revision/no historical link
  // checks without any storage write; the returned draft is a copy.
  const {revision,...draft}=current;
- const result=persistence.planDraftChange(snapshot,{kind:'edit-draft',expectedRevision:revision,draft},catalog);
- const record={...result.plan,status:current.startDate===asOf?'active':'planned'};
+ const result=persistence.planDraftChange(snapshot,{kind:'edit-draft',expectedRevision:revision,draft:command.kind==='start-draft-now'?{...draft,startDate:asOf}:draft},catalog);
+ const record={...result.plan,status:result.plan.startDate===asOf?'active':'planned'};
  result.next.quickPlans=result.next.quickPlans.map(p=>p.id===record.id?record:p);
  assertQuickOwnership(result.next,catalog);
  return {next:result.next,plan:clone(record)};
