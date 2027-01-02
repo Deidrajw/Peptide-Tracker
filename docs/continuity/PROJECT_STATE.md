@@ -198,3 +198,5 @@ Application `bbbe33c30f3f8a3d04970e0991d6760babb7ab99` exact 12/12 CI success. C
 
 ### dev.26 qualification checkpoint — 2027-01-02
 Exact application head `bbd82c3e` 10/12 workflows PASS, including Quick domain/browser; comprehensive build and shared inventory safety blocked by static assertions still expecting pre-dev.26 paused card guard and three-argument untracked commit call. Verified current guard preserves normal paused recorded history and explicit Quick attribution passes through the same fail-closed writer. Updated assertions, both local PASS, runtime writer 67/67 PASS. No application changed. Main `4c1e0fce` unchanged. Next fresh exact-head CI, official artifacts, iPhone acceptance. No merge/deploy.
+
+- Qualification follow-up `fce16b0c`: comprehensive source gate progressed to obsolete compact chevron call-site assertion. Updated exact inventory to one fixed collapsed call and one shared dynamic expanded/collapsed call; exact SVGs, call count, action hooks, globals, normal paused status and source contract all PASS locally. No app change. Fresh exact-head CI required.

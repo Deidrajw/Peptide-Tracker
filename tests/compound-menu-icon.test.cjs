@@ -111,7 +111,9 @@ for(const file of fs.readdirSync(jsDir).filter(n=>n.endsWith('.js')).sort()){
 }
 assert.equal(disclosureRefs.length,5,'One definition plus four static disclosure references');
 assert.equal(disclosureRefs.filter(x=>x.file===moduleOwner&&x.line.includes('function nxTodayDisclosureInner(expanded)')).length,1);
-assert.equal(disclosureRefs.filter(x=>x.file==='07-nexus.js'&&x.line.includes('nxTodayDisclosureInner(false)')&&x.line.includes('nx-compact-disclosure')).length,2);
+assert.equal(disclosureRefs.filter(x=>x.file==='07-nexus.js'&&x.line.includes('nxTodayDisclosureInner(false)')&&x.line.includes('nx-compact-disclosure')).length,1);
+assert.equal(disclosureRefs.filter(x=>x.file==='07-nexus.js'&&x.line.includes('nxTodayDisclosureInner(!!quick&&isExpanded)')&&x.line.includes('nx-compact-disclosure')).length,1);
 assert.equal(disclosureRefs.filter(x=>x.file===owner&&x.line.includes('nxTodayDisclosureInner(true)')&&x.line.includes('compound-collapse-btn')&&x.line.includes('min-height:44px')).length,2);
 assert.deepEqual(Object.getOwnPropertyNames(context).sort(), [...initialGlobals,'nxCompoundMenuIcon','nxTodayDisclosureInner'].sort());
 console.log('PASS: exact collapsed/expanded markup, 7 deterministic input cases, four call sites, action hooks, isolated globals');
+

@@ -227,3 +227,5 @@ Add browser assertions for no mandatory Quick-only chooser, common dose preferen
 
 ### dev.26 exact-head `bbd82c3e`
 Quick browser model/wizard PASS; 10/12 workflows pass. Source-validation #53276366264 and shared writer #53276366287 failed on obsolete static expectations; neither assertion indicates a failed transaction. Updated exact paused guard and verified four-argument writer call remains guarded; both checks and native writer 67/67 locally PASS. Full CI required again; physical acceptance pending.
+
+- Qualification follow-up `fce16b0c`: comprehensive source gate progressed to obsolete compact chevron call-site assertion. Updated exact inventory to one fixed collapsed call and one shared dynamic expanded/collapsed call; exact SVGs, call count, action hooks, globals, normal paused status and source contract all PASS locally. No app change. Fresh exact-head CI required.
